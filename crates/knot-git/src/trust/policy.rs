@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock, PoisonError};
 
-use super::detect::{Detection, RepositoryPrograms, detect};
+use super::detect::{Detection, RepositoryPrograms, detect, resolve_dirs};
 use crate::error::{GitError, Result};
 
 /// Decides whether git may run in a repository whose configuration names
@@ -37,19 +37,25 @@ pub fn configure_trust(policy: Box<dyn TrustPolicy>) -> bool {
 
 /// The repository `folder` is in and the programs its configuration names,
 /// or `None` outside a repository.
+///
+/// Where the folder's repository is, is resolved again on every call - two
+/// cheap `rev-parse`s that run no configured program - so a cached answer
+/// stands only while the folder still leads to the same repository: a
+/// worktree whose `.git` now points somewhere else is read afresh.
 pub fn repository_programs(folder: &Path) -> Result<Option<RepositoryPrograms>> {
+    let Some(dirs) = resolve_dirs(folder)?
+    else {
+        return Ok(None);
+    };
     let cached = DETECTIONS.lock()
                            .unwrap_or_else(PoisonError::into_inner)
                            .get(folder)
-                           .filter(|detection| detection.is_current())
+                           .filter(|detection| detection.is_current(&dirs))
                            .cloned();
     if let Some(detection) = cached {
         return Ok(Some(detection.programs));
     }
-    let Some(detection) = detect(folder)?
-    else {
-        return Ok(None);
-    };
+    let detection = detect(folder, dirs)?;
     let programs = detection.programs.clone();
     DETECTIONS.lock()
               .unwrap_or_else(PoisonError::into_inner)

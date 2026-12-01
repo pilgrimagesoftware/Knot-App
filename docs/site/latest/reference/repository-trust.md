@@ -40,6 +40,12 @@ Trust covers exactly the settings that were shown. If the repository's settings
 change later, for example a pulled file that the repository includes adds a
 filter, Knot asks again.
 
+Knot works out which repository a folder belongs to each time it checks, so a
+worktree whose `.git` file is changed to point at another repository is checked
+as that repository. If git can't open a folder that holds a `.git` - a broken
+pointer, or a git too old for the options Knot uses (it needs git 2.31 or
+later) - Knot runs no git there rather than running it unchecked.
+
 ## Settings checked
 
 Only the repository's own settings are checked, including those of its
