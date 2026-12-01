@@ -1,4 +1,26 @@
 
+## 1.45.0 - 2026-12-01
+
+### Added
+- Pin messages in an agent's conversation
+
+
+### Changed
+- Share one display escaper with the trust banner
+- Build the credential redaction pattern from the prefixes
+
+
+### Fixed
+- Open only web links from rendered Markdown
+- Re-resolve git dirs on every trust check
+- Log hooks only when debugging, privately
+- Expire confirmations whose call stopped waiting
+- Remove the legacy hook log folder at startup
+- Carry the schedule when duplicating an agent
+- Count a turn's tool calls and context growth in its tokens
+
+
+
 ## 1.44.0 - 2026-11-26
 
 ### Added
