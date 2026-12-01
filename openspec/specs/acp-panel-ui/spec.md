@@ -1604,13 +1604,36 @@ agent has a permission request pending, as for any other prompt under
 ### Requirement: The working turn shows its time and approximate size
 
 While a turn is running, the working row SHALL show how long the turn has run,
-and once the agent has streamed text in it, an approximate token count marked as
-an estimate. The count SHALL cover only the running turn.
+and once the turn has sent or received anything, an approximate token count marked
+as an estimate. The count SHALL cover only the running turn.
+
+The count SHALL be what the turn has sent and received, read as the larger of:
+
+- the growth of the context window the agent reported (`usage_update`) since the
+  turn began, where a reading below the previous one (a compaction) starts a new
+  baseline instead of reducing the count; and
+- an estimate at four characters to a token over everything the turn streamed to
+  the panel: the agent's and its subagents' text, and each tool call's input and
+  current output. A tool call's output SHALL count once at its latest size, since
+  each update replaces the previous content.
 
 #### Scenario: A turn that has run 42 seconds
 
 - **WHEN** a turn has run for 42 seconds and streamed about 4,800 characters
 - **THEN** the working row reads "42s · ~1.2k tokens"
+
+#### Scenario: A turn spent in a tool call
+
+- **WHEN** a turn has written one short line and then run a command whose output
+  streamed 12,000 characters over three updates
+- **THEN** the count includes the command's input and its 12,000 characters of
+  output once, about 3k tokens, not only the line of text
+
+#### Scenario: The agent reports the context growing
+
+- **WHEN** the context held 50,000 tokens as the turn began and the agent
+  reports 58,000 while the turn has streamed little text
+- **THEN** the working row reads about "~8.0k tokens"
 
 #### Scenario: A new turn
 
