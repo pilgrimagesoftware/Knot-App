@@ -17,7 +17,8 @@ impl AgentStore {
     /// `CreateOptions`, and the registry metadata (description,
     /// capabilities, cost tier), the activation mode and the session
     /// setup were each added to `Agent` after it and silently left out
-    /// (#556).
+    /// (#556). The schedule was named here and wrongly decided against
+    /// (#532).
     pub fn duplicate(&mut self, source: Uuid) -> Option<Uuid> {
         let Agent { // The new agent's own identity.
                     id: _,
@@ -41,9 +42,12 @@ impl AgentStore {
                     cost_tier,
                     session_config,
                     startup_prompt,
-                    // Not copied: two agents running the same script at the
-                    // same moment is not what duplicating means (#404).
-                    schedule: _,
+                    // Copied (#532): when it starts on its own is part of how
+                    // it is set up. Set through `set_schedule` below, so the
+                    // copy waits for the next occurrence like any schedule
+                    // just set, rather than catching up on one its source
+                    // already ran.
+                    schedule,
                     // Copied: how long it may idle is part of how it is set
                     // up, and harmless to share.
                     idle_policy,
@@ -103,6 +107,7 @@ impl AgentStore {
             copy.session_config = session_config;
             copy.idle_policy = idle_policy;
         }
+        self.set_schedule(id, schedule);
         Some(id)
     }
 }

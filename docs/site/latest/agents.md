@@ -143,7 +143,11 @@ opening (Open In…, Markdown Files, Config Files), and session actions (Deactiv
 Lock Agent or Unlock Agent, Restart Agent, Remove Agent), showing the items that apply. A companion
 shows only Edit Agent…, Open In…, and Remove Agent; a shell agent hides Register Agent. Fork carries
 the source's conversation into a new agent, Duplicate copies the agent without it, and Register Agent
-re-sends the registration prompt by hand.
+re-sends the registration prompt by hand. A duplicate is set up like its source: folder, type, avatar,
+persona, activation mode, description, capabilities, cost tier, model and other session settings,
+startup prompt, schedule and idle policy. Its schedule waits for the next occurrence, so a run the
+source has just had doesn't start the copy too. It isn't locked, and it follows the Autopilot setting
+in Settings, whatever the source's.
 
 **Config Files** lists where the agent's type keeps its configuration: the user-level files first
 (for Claude, `~/.claude.json` and `~/.claude/settings.json`; for Codex, `config.toml` under
