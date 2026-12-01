@@ -208,12 +208,17 @@ mod tests {
     /// Start `watch` and wait until a sentinel write has fired its callback,
     /// so the tree is being watched before the test's own writes. FSEvents
     /// under notify 9 can deliver a new stream's first events up to about
-    /// half a second late (#541); events are delayed, not lost.
+    /// half a second late (#541); events are delayed, not lost. FSEvents may
+    /// also split the sentinel's create and modify across two deliveries
+    /// further apart than the debounce, so the sentinel can fire more than
+    /// once: wait for it to go quiet, then reset `count` to zero so each test
+    /// counts only its own writes.
     async fn start_and_wait_until_ready(watch: &Watch, dir: &Path, count: &AtomicUsize) {
         watch.start().unwrap();
         fs::write(dir.join("ready-sentinel"), "x").unwrap();
         let fired = settle(count, 1, StdDuration::from_millis(500)).await;
-        assert_eq!(fired, 1, "the sentinel write fires exactly one callback");
+        assert!(fired >= 1, "the sentinel write fires a callback");
+        count.store(0, Ordering::SeqCst);
     }
 
     #[tokio::test(flavor = "multi_thread")]
@@ -258,10 +263,8 @@ mod tests {
             fs::write(dir.path().join(format!("f{i}.txt")), "x").unwrap();
         }
 
-        let fired = settle(&count, 2, StdDuration::from_millis(500)).await;
-        assert_eq!(fired - 1,
-                   1,
-                   "expected the burst to collapse to one callback");
+        let fired = settle(&count, 1, StdDuration::from_millis(500)).await;
+        assert_eq!(fired, 1, "expected the burst to collapse to one callback");
         watch.stop();
     }
 
@@ -290,7 +293,7 @@ mod tests {
         // paused write must not have survived to fire a callback.
         tokio::time::sleep(consts::RESUME_SETTLE + StdDuration::from_millis(300)).await;
         assert_eq!(count.load(Ordering::SeqCst),
-                   1,
+                   0,
                    "own write during pause must not self-trigger after resume");
         watch.stop();
     }
