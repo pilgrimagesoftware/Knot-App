@@ -10,6 +10,7 @@ use gpui_kit::px;
 
 use super::find::FindHighlight;
 use super::markdown_rows::MarkdownRows;
+use super::pins::PinStripState;
 use super::render::LIST_OVERDRAW;
 
 /// The list one agent's conversation scrolls in, and the Markdown state of
@@ -26,6 +27,9 @@ pub(crate) struct PanelList {
     /// the list draws, and read by the rows it lays out. `None` while no
     /// find is open.
     pub(crate) find:     Rc<RefCell<Option<FindHighlight>>>,
+    /// The pin strip's own state: whether it is expanded, and the message
+    /// last jumped to from it (#526).
+    pub(crate) pins:     PinStripState,
 }
 
 impl PanelList {
@@ -34,6 +38,7 @@ impl PanelList {
     pub(crate) fn new() -> Self {
         Self { list:     ListState::new(0, ListAlignment::Top, px(LIST_OVERDRAW)),
                markdown: MarkdownRows::default(),
-               find:     Rc::default(), }
+               find:     Rc::default(),
+               pins:     PinStripState::default(), }
     }
 }

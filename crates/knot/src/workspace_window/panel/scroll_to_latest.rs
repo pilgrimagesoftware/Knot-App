@@ -5,6 +5,8 @@
 //! under it - a collapsed tool call, most often - shares its pixels. GPUI
 //! hit-tests every hitbox under the pointer, not just the topmost, so without
 //! blocking the click reached that row as well and expanded it (#594).
+//!
+//! Also where the window asks whether a reader is at the tail at all.
 
 use gpui_kit::App;
 use gpui_kit::ClickEvent;
@@ -16,6 +18,10 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::Sizable;
 use gpui_kit::component::button::Button;
 use gpui_kit::div;
+use uuid::Uuid;
+
+use crate::panel_view;
+use crate::workspace_window::WorkspaceWindow;
 
 /// The control, positioned in the bottom-right corner of a `relative`
 /// parent, calling `on_click` when pressed.
@@ -35,6 +41,20 @@ pub(super) fn scroll_to_latest(on_click: impl Fn(&mut App) + 'static) -> impl In
                                                      .on_click(move |_: &ClickEvent, _, cx| {
                                                          on_click(cx)
                                                      }))
+}
+
+impl WorkspaceWindow {
+    /// Whether `id`'s conversation is showing its newest message, so a
+    /// prompt Knot sends of its own accord may follow its answer without
+    /// taking the reader anywhere (#246). True with no list yet: a pane
+    /// nobody has opened has no place to lose.
+    pub(in crate::workspace_window) fn reader_at_tail(&self, id: Uuid) -> bool {
+        self.panel_lists
+            .get(&id)
+            .is_none_or(|panel| {
+                !panel_view::scrolled_away_from_tail(&panel.list, panel.list.item_count())
+            })
+    }
 }
 
 #[cfg(test)]

@@ -12,3 +12,7 @@ pub(crate) const FUZZY_MAX_RESULTS: usize = 50;
 pub(crate) const FILE_SEARCH_BATCH: usize = 4096;
 /// The finder's wait after the query last changed: the reference's debounce.
 pub(crate) const FILE_FINDER_DEBOUNCE_MS: u64 = 150;
+
+/// How many characters of a pinned message's first line the pin strip copies
+/// (#526). Only bounds the per-frame copy: the strip truncates to its width.
+pub(crate) const PIN_PREVIEW_MAX_CHARS: usize = 160;

@@ -4,6 +4,7 @@
 //! - [`session`] starts, stops and probes the ACP connection.
 //! - [`startup`] hands a fresh session its startup prompt and queues it.
 //! - [`pane`] draws the conversation and the panes that replace it.
+//! - [`pins`] draws the pin strip over the conversation.
 //! - [`input`] draws the composer.
 //! - [`lookup`] completes slash commands and skills inside the composer.
 //! - [`prompt`] moves text from the composer to the agent.
@@ -28,6 +29,7 @@ pub(in crate::workspace_window) mod marked;
 mod mcp_launch;
 pub(crate) mod mentions;
 mod pane;
+mod pins;
 pub(crate) mod prompt;
 mod prompt_expansion;
 mod prompt_inputs_sheet;

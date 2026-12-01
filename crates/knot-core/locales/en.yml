@@ -168,6 +168,15 @@ panel:
   save_prompt: "Save to prompt library"
   copied_response: "Copied response to clipboard"
   reply_to_response: "Reply"
+  # Pinning messages (#526). The strip above the conversation lists them; each
+  # row starts with whether it is a prompt or the agent's response.
+  pin_message: "Pin"
+  unpin_message: "Unpin"
+  pin_author_prompt: "Prompt"
+  pin_author_response: "Response"
+  pins_more_one: "+%{count} more"
+  pins_more_other: "+%{count} more"
+  pins_fewer: "Show fewer"
   copy_code: "Copy code"
   copied_code: "Copied code to clipboard"
   queued: "Queued"

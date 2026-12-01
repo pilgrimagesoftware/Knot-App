@@ -290,10 +290,10 @@ each agent remembers the mode you last chose.
 Resting the pointer on a link in a response, or in a Markdown pane, shows the address it goes to
 beside the pointer, so you can see where a link leads before you click it.
 
-Point at a message to act on it. A prompt you sent shows a copy button and a save button, which opens
-the prompt editor with that prompt's text so you can name it and keep it in your prompt library; an
-agent's response shows
-its controls - Copy, Reply (quotes it into the composer), Scroll to your message, and Scroll to
+Point at a message to act on it. A prompt you sent shows a copy button, a save button, which opens
+the prompt editor with that prompt's text so you can name it and keep it in your prompt library, and
+a pin button; an agent's response shows
+its controls - Copy, Reply (quotes it into the composer), Pin, Scroll to your message, and Scroll to
 top. The latest response keeps its controls in view, so you can copy or reply to the answer you
 just got without hunting for them; earlier ones show theirs only while you point at them, and
 showing them moves nothing.
@@ -306,6 +306,26 @@ prompt - leaves your place alone unless you were already at the bottom.
 The composer grows with your draft and does not scroll past its last line, so a draft cannot be
 scrolled out of view. The control bar's model and effort pickers open at a fixed width, so long
 model names fit whichever one is selected.
+
+### Pinning messages
+
+When an agent is busy, a reply you need to come back to - its question, or a message another agent
+sent it - can scroll a long way up. Pin it with the pin button on the message, and it is listed in a
+strip at the top of the agent's panel, most recently pinned first:
+
+```
+Response  2m   Should I drop the legacy table, or migrate it?        [unpin]
+Prompt    9m   From Builder 1: PR #540 is ready for review           [unpin]
+Response  14m  Two options for the cache key:                       [unpin]
++2 more
+```
+
+Click a row to jump to the message: the conversation scrolls to it, highlights it briefly, and stops
+following new output so you stay there. **+N more** shows the rest. Unpin from the strip, or with the
+same button on the message; a pinned prompt keeps its pin button in view.
+
+Prompts and responses can be pinned; tool calls, `!` command cards and notices cannot. Pins last as
+long as the agent's session: restarting the agent, or Knot, starts with none.
 
 ### Answering an agent's question
 

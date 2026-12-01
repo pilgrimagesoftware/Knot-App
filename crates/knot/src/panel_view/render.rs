@@ -12,8 +12,8 @@ use gpui_kit::component::button::ButtonVariants;
 use gpui_kit::component::kbd::Kbd;
 use gpui_kit::component::text::TextViewState;
 use gpui_kit::{
-    App, ClickEvent, Entity, IntoElement, ListState, ParentElement, SharedString, Styled, Window,
-    div, rgb,
+    Animation, AnimationExt, App, ClickEvent, Entity, IntoElement, ListState, ParentElement,
+    SharedString, Styled, Window, div, rgb,
 };
 use knot_acp::PermissionDecision;
 use knot_acp::PermissionOptionKind;
@@ -33,6 +33,7 @@ use super::summary_row::*;
 use crate::app_bootstrap::PanelPermissionAllow;
 use crate::app_bootstrap::PanelPermissionAllowAlways;
 use crate::app_bootstrap::PanelPermissionDeny;
+use crate::consts::{PIN_FLASH_ALPHA, PIN_FLASH_DURATION};
 use crate::panel_state::PanelMessage;
 use crate::panel_state::PanelState;
 
@@ -68,10 +69,15 @@ pub(crate) fn render_panel(state: Arc<Mutex<PanelState>>, panel: PanelList, styl
         if reply.is_some() {
             row_panel.markdown.highlight(index, find.as_ref(), cx);
         }
+        let flash = match row_at(&state, index) {
+            Some(PanelRow::Message(message)) => row_panel.pins.flash_for(message),
+            _ => None,
+        };
         let frame = RowFrame { window,
                                cmd_held,
                                reply,
-                               find };
+                               find,
+                               flash };
         render_row(index,
                    &state,
                    &row_style,
@@ -108,6 +114,9 @@ struct RowFrame<'a> {
     reply:    Option<Entity<TextViewState>>,
     /// The open find (#251), if any.
     find:     Option<FindHighlight>,
+    /// The highlight of a message just jumped to from the pin strip, keyed
+    /// by the jump (#526).
+    flash:    Option<u64>,
 }
 
 /// The Markdown state for the row at `index`, when it is an assistant
@@ -148,7 +157,8 @@ fn render_row(index: usize, state: &PanelState, style: &PanelStyle, list: &ListS
     let RowFrame { window,
                    cmd_held,
                    reply,
-                   find, } = frame;
+                   find,
+                   flash, } = frame;
     let row = match row_at(state, index) {
         Some(PanelRow::Message(message_index)) => {
             match compact_row(message_index, state, style.compact_tool_calls) {
@@ -216,12 +226,20 @@ fn render_row(index: usize, state: &PanelState, style: &PanelStyle, list: &ListS
         }
         None => return div().into_any_element(),
     };
-    div().w_full()
-         .min_w_0()
-         .px_4()
-         .py_2()
-         .child(row)
-         .into_any_element()
+    let row = div().w_full().min_w_0().px_4().py_2().child(row);
+    match flash {
+        // Fades out on its own; the animation repaints the row until it ends.
+        Some(jump) => {
+            let color = style.info_color;
+            row.with_animation(("panel-pin-flash", jump),
+                               Animation::new(PIN_FLASH_DURATION),
+                               move |row, delta| {
+                                   row.bg(color.opacity(PIN_FLASH_ALPHA * (1. - delta)))
+                               })
+               .into_any_element()
+        }
+        None => row.into_any_element(),
+    }
 }
 
 /// An inline permission request with a control for each option the agent

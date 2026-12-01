@@ -2,7 +2,6 @@
 //! in-flight response's auto-scroll toggle, and a finished response's action
 //! bar.
 
-use std::rc::Rc;
 use std::time::SystemTime;
 
 use gpui_kit::ClickEvent;
@@ -10,7 +9,6 @@ use gpui_kit::ClipboardItem;
 use gpui_kit::Entity;
 use gpui_kit::InteractiveElement;
 use gpui_kit::IntoElement;
-use gpui_kit::ListOffset;
 use gpui_kit::ListState;
 use gpui_kit::ParentElement;
 use gpui_kit::StatefulInteractiveElement;
@@ -34,6 +32,10 @@ use gpui_kit::rgb;
 use crate::panel_state::PanelMessage;
 use crate::panel_state::PanelState;
 use crate::panel_view::callbacks::PanelCallbacks;
+use crate::panel_view::pins::pin_button;
+use crate::panel_view::response_actions::ResponseActions;
+use crate::panel_view::response_actions::render_response_actions;
+use crate::panel_view::response_actions::render_track_toggle;
 use crate::panel_view::shell_card::render_shell_card;
 use crate::panel_view::style::ERROR_COLOR;
 use crate::panel_view::style::MUTED;
@@ -54,7 +56,7 @@ const PROMPT_HOVER_GROUP: &str = "panel-prompt";
 /// the whole response, so pointing anywhere on it shows its controls. One
 /// name serves every response for the reason given on
 /// [`PROMPT_HOVER_GROUP`].
-const RESPONSE_HOVER_GROUP: &str = "panel-response";
+pub(super) const RESPONSE_HOVER_GROUP: &str = "panel-response";
 
 /// One message's render inputs, grouped so `render_message` keeps a short
 /// parameter list as the panel gains styling.
@@ -199,6 +201,19 @@ pub(super) fn render_message(ctx: Message<'_>, message: &PanelMessage,
                                             });
                                         })
                                 })
+                                .child({
+                                    // A pinned prompt keeps its control in view:
+                                    // it is how the reader sees it is pinned (#526).
+                                    let pinned = state.is_pinned(index);
+                                    pin_button("panel-pin-prompt",
+                                               index,
+                                               pinned,
+                                               callbacks.on_toggle_pin.clone())
+                                        .when(!pinned, |button| {
+                                            button.invisible()
+                                                  .group_hover(PROMPT_HOVER_GROUP, |style| style.visible())
+                                        })
+                                })
                                 .child(
                                     div()
                                         .min_w_0()
@@ -265,6 +280,7 @@ pub(super) fn render_message(ctx: Message<'_>, message: &PanelMessage,
                             text: text.clone(),
                             user_index,
                             index,
+                            pinned: state.is_pinned(index),
                             // The latest response keeps its bar in view: it is
                             // the one most often copied or replied to, and the
                             // controls should not vanish the moment a turn ends.
@@ -324,129 +340,4 @@ pub(super) fn render_message(ctx: Message<'_>, message: &PanelMessage,
 pub(super) fn preceding_user_message(state: &PanelState, index: usize) -> Option<usize> {
     state.messages[..index].iter()
                            .rposition(|message| matches!(message, PanelMessage::User(_)))
-}
-
-/// The in-flight response's auto-scroll toggle, per the track toggle
-/// design's per-response scope - shown only on the currently streaming
-/// response, replaced by the response action bar once it finalizes.
-pub(super) fn render_track_toggle(tracking: bool, on_toggle: Rc<dyn Fn()>) -> impl IntoElement {
-    h_flex().child(Button::new("panel-track-toggle").icon(if tracking {
-                                                              IconName::CircleDot
-                                                          }
-                                                          else {
-                                                              IconName::Circle
-                                                          })
-                                                    .tooltip(if tracking {
-                                                                 "Following new output"
-                                                             }
-                                                             else {
-                                                                 "Not following new output"
-                                                             })
-                                                    .ghost()
-                                                    .small()
-                                                    .on_click(move |_: &ClickEvent, _, _| {
-                                                        on_toggle()
-                                                    }))
-}
-
-/// What one response's action bar acts on.
-pub(super) struct ResponseActions {
-    /// The response's text, for copy and reply.
-    pub(super) text:            String,
-    /// The user message that prompted it, if any, for "scroll to user input".
-    pub(super) user_index:      Option<usize>,
-    /// The response's own index, which keys its buttons.
-    pub(super) index:           usize,
-    /// Whether the bar shows only while the response is hovered (#313).
-    pub(super) reveal_on_hover: bool,
-}
-
-/// A finalized response's action bar: copy, reply, scroll to the user message
-/// that prompted it, and scroll to the top of the conversation.
-///
-/// On an earlier response the bar appears only while the response is
-/// hovered, as a prompt's copy control does. It is `Visibility::Hidden`, not
-/// absent, so its row is reserved and revealing it moves nothing; a hidden
-/// element paints none of its children and registers none of their
-/// listeners, so the hidden buttons cannot be clicked either.
-///
-/// The two scroll buttons drive the `ListState` directly (rather than a
-/// `ScrollHandle`) so they also stop tail-following - `scroll_to` on an
-/// earlier item does that on its own - and then call `on_manual_scroll` so
-/// the caller clears its own tracking flag, keeping the reconciler from
-/// pulling the view straight back to the tail. Button ids carry `index` so
-/// each response's bar is a distinct hit target under virtualization.
-pub(super) fn render_response_actions(actions: ResponseActions, list: &ListState,
-                                      callbacks: &PanelCallbacks)
-                                      -> impl IntoElement {
-    let ResponseActions { text,
-                          user_index,
-                          index,
-                          reveal_on_hover, } = actions;
-    let scroll_to_user = list.clone();
-    let scroll_to_top = list.clone();
-    let manual_to_user = callbacks.on_manual_scroll.clone();
-    let manual_to_top = callbacks.on_manual_scroll.clone();
-    let on_reply = callbacks.on_reply.clone();
-    let reply_text = text.clone();
-    h_flex()
-        .id(("panel-response-actions", index as u64))
-        .debug_selector(move || format!("panel-response-actions-{index}"))
-        .gap_1()
-        .when(reveal_on_hover, |bar| {
-            bar.invisible()
-               .group_hover(RESPONSE_HOVER_GROUP, |style| style.visible())
-        })
-        .child(
-            Button::new(("panel-copy-response", index as u64))
-                .icon(IconName::Copy)
-                .tooltip(knot_core::l10n::t("panel.copy_response"))
-                .ghost()
-                .small()
-                .on_click(move |_: &ClickEvent, window, cx| {
-                    cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
-                    window.push_notification(
-                        Notification::info(knot_core::l10n::t("panel.copied_response")),
-                        cx,
-                    );
-                }),
-        )
-        .child(
-            Button::new(("panel-reply-response", index as u64))
-                .icon(IconName::Reply)
-                .tooltip(knot_core::l10n::t("panel.reply_to_response"))
-                .ghost()
-                .small()
-                .on_click(move |_: &ClickEvent, window, cx| {
-                    on_reply(reply_text.clone(), window, cx)
-                }),
-        )
-        .children(user_index.map(|user_index| {
-            Button::new(("panel-scroll-to-user", index as u64))
-                .icon(IconName::ArrowUp)
-                .tooltip(knot_core::l10n::t("panel.scroll_to_your_message"))
-                .ghost()
-                .small()
-                .on_click(move |_: &ClickEvent, _, _| {
-                    scroll_to_user.scroll_to(ListOffset {
-                        item_ix: user_index,
-                        offset_in_item: px(0.),
-                    });
-                    manual_to_user();
-                })
-        }))
-        .child(
-            Button::new(("panel-scroll-to-top", index as u64))
-                .icon(IconName::ChevronsUp)
-                .tooltip(knot_core::l10n::t("panel.scroll_to_top"))
-                .ghost()
-                .small()
-                .on_click(move |_: &ClickEvent, _, _| {
-                    scroll_to_top.scroll_to(ListOffset {
-                        item_ix: 0,
-                        offset_in_item: px(0.),
-                    });
-                    manual_to_top();
-                }),
-        )
 }

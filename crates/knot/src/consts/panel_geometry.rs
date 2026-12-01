@@ -85,3 +85,10 @@ pub(crate) const GIT_DIFF_LIST_OVERDRAW: f32 = 400.;
 /// One hint works here and would not for a conversation: diff rows are
 /// uniform - one line each, one text size, no wrapping.
 pub(crate) const GIT_DIFF_LINE_HEIGHT: f32 = 19.;
+
+/// How many pinned messages the pin strip shows before "+N more" (#526).
+pub(crate) const PIN_STRIP_VISIBLE: usize = 3;
+
+/// The tallest the expanded pin strip grows before it scrolls, so a long list
+/// of pins cannot push the conversation off the pane (#526).
+pub(crate) const PIN_STRIP_MAX_HEIGHT: f32 = 180.;

@@ -107,6 +107,8 @@ pub struct PanelState {
     /// Subagent updates waiting for the delegation card they belong to,
     /// with that card's id, in arrival order. See `subagent`.
     pub(super) subagent_orphans:    Vec<(String, super::message::SubagentItem)>,
+    /// The pinned messages' indices, most recently pinned first. See `pins`.
+    pub(super) pins:                Vec<usize>,
 }
 
 impl PanelState {
