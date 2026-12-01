@@ -6,10 +6,8 @@ source "$(dirname "$0")/post.sh"
 input=$(cat)
 source_type=$(echo "$input" | jq -r '.source')
 session_id=$(echo "$input" | jq -r '.session_id')
-cwd=$(pwd)
 
-skwad_log "SessionStart" "agent_id=$KNOT_AGENT_ID session_id=$session_id source=$source_type cwd=$cwd"
-skwad_log "SessionStart" "payload=$input"
+knot_hook_log "SessionStart" "agent_id=$KNOT_AGENT_ID source=$source_type"
 
 # Process startup and resume events (others are ignored)
 if [ "$source_type" != "startup" ] && [ "$source_type" != "resume" ]; then
@@ -30,7 +28,7 @@ if [ "$health" = "200" ]; then
   register_response=$(knot_post /api/v1/agent/register \
     "{\"agent_id\":\"${KNOT_AGENT_ID}\",\"agent\":\"claude\",\"source\":\"${source_type}\",\"session_id\":\"${session_id}\",\"payload\":${input:-\{\}}}")
 
-  skwad_log "SessionStart" "register_response=$register_response"
+  knot_hook_log "SessionStart" "registered=$([ -n "$register_response" ] && echo yes || echo no)"
 
   # Only return context to Claude on startup (not resume)
   if [ "$source_type" = "startup" ]; then

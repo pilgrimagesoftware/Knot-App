@@ -11,8 +11,7 @@ hook="$1"
 status="$2"
 input=$(cat)
 
-skwad_log "Activity" "hook=$hook status=$status agent_id=$KNOT_AGENT_ID"
-skwad_log "Activity" "payload=$input"
+knot_hook_log "Activity" "hook=$hook status=$status agent_id=$KNOT_AGENT_ID"
 
 if [ -z "$hook" ] || [ -z "$status" ] || [ -z "$KNOT_AGENT_ID" ]; then
   exit 0

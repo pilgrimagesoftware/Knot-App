@@ -221,9 +221,13 @@ pub(crate) fn markdown_view_for(state: &Entity<TextViewState>, ui_font_family: S
 }
 
 /// Everything both constructors share, so the two cannot drift apart.
+///
+/// Every Markdown view follows Knot's link policy rather than gpui-kit's
+/// default, which hands any scheme to the system: see `crate::link_policy`.
 fn configured(view: TextView, ui_font_family: SharedString, style: &MarkdownStyle) -> TextView {
     view.font_family(ui_font_family)
         .style(style.text_view_style().clone())
+        .on_link_click(crate::link_policy::open_link)
         .code_block_actions(|block: &CodeBlock, _window: &mut Window, _cx: &mut App| {
             code_block_copy_button(block)
         })

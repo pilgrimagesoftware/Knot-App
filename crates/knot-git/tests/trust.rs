@@ -312,3 +312,47 @@ fn a_repository_whose_only_program_is_a_textconv_is_not_asked_about() {
     assert_eq!(refusals_for(dir.path()), 0);
     assert!(!ran.exists(), "the textconv ran");
 }
+
+/// A worktree checked while it named no programs, whose `.git` is then
+/// rewritten to point at another repository that does: the next call reads
+/// the new repository rather than the cached answer, and its filter does not
+/// run. Nothing the first answer was read from changes - only the pointer.
+#[test]
+fn a_worktree_whose_git_file_is_swapped_is_read_again() {
+    let (dir, tools) = repository();
+    let worktree = tools.path().join("feature");
+    Runner::new(dir.path()).run(&["worktree", "add", "-q", worktree.to_str().unwrap()])
+                           .unwrap();
+    fs::write(worktree.join("f.txt"), "changed\n").unwrap();
+    let before = repository_programs(&worktree).unwrap()
+                                               .expect("a repository");
+    assert!(before.settings.is_empty(), "{:?}", before.settings);
+
+    let (other, _other_tools) = repository();
+    let ran = marker(&tools);
+    configure_clean_filter(other.path(), &ran);
+    fs::write(worktree.join(".git"),
+              format!("gitdir: {}\n", other.path().join(".git").display())).unwrap();
+
+    let after = repository_programs(&worktree).unwrap()
+                                              .expect("a repository");
+    assert!(!after.settings.is_empty(),
+            "the swapped repository's filter was missed");
+    let error = Repository::open(&worktree).stage(&["f.txt"]).unwrap_err();
+    assert!(matches!(error, GitError::Untrusted { .. }), "{error}");
+    assert!(!ran.exists(), "the clean filter ran");
+}
+
+/// A folder git cannot open although it holds a `.git` is not taken for "no
+/// repository", which git would be allowed to run in: the check fails, and
+/// so does the call it guards.
+#[test]
+fn a_repository_git_cannot_resolve_fails_closed() {
+    install_policy();
+    let dir = tempfile::tempdir().unwrap();
+    fs::write(dir.path().join(".git"),
+              "gitdir: /nonexistent/knot-trust-test\n").unwrap();
+
+    assert!(repository_programs(dir.path()).is_err());
+    assert!(Repository::open(dir.path()).status().is_err());
+}

@@ -1413,3 +1413,8 @@ mcp_confirm:
   # Shown in place of the request once the agent's call stopped waiting
   # for an answer (it timed out); Allow is disabled.
   expired: "This request expired: the agent stopped waiting for an answer, so nothing will run."
+markdown:
+  # A link in rendered Markdown (a reply, the Markdown pane) that is not a web
+  # address: Knot does not open it. %{url} is the address, with any hidden
+  # characters written out.
+  link_refused: "Knot opens only web links (http or https). Not opened: %{url}"
