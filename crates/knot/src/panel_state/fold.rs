@@ -13,6 +13,7 @@ use super::message::ToolCallCard;
 use super::message::render_json;
 use super::state::PanelState;
 use super::subagent::parent_tool_use_id;
+use super::turn_progress::tool_call_chars;
 
 impl PanelState {
     /// Applies one event from the session's ordered stream.
@@ -48,16 +49,35 @@ impl PanelState {
         }
     }
 
+    /// Records a tool call's size, `measured` while its card was borrowed,
+    /// in the running turn's tally; `None` when no card had that id.
+    fn remeasure(&mut self, id: &str, measured: Option<usize>) {
+        if let Some(chars) = measured
+           && self.turn_active
+        {
+            self.turn_tally.record_tool_call(id, chars);
+        }
+    }
+
     fn apply_update(&mut self, update: SessionUpdate) {
         match update {
             SessionUpdate::Usage { used, size } if size > 0 => {
                 self.context_usage = Some((used, size));
+                if self.turn_active {
+                    self.turn_tally.note_context(used);
+                }
             }
             SessionUpdate::Usage { .. } => {}
-            SessionUpdate::TextDelta { text, meta } => match parent_tool_use_id(meta.as_ref()) {
-                Some(parent) => self.deliver_to_subagent(parent, SubagentItem::Text(text)),
-                None => self.append_text(text),
-            },
+            SessionUpdate::TextDelta { text, meta } => {
+                // A subagent's text counts too: it is work the turn did.
+                if self.turn_active {
+                    self.turn_tally.add_text(&text);
+                }
+                match parent_tool_use_id(meta.as_ref()) {
+                    Some(parent) => self.deliver_to_subagent(parent, SubagentItem::Text(text)),
+                    None => self.append_text(text),
+                }
+            }
             SessionUpdate::UserMessageChunk { text, meta } => {
                 self.append_user_chunk(text, meta.as_ref());
             }
@@ -78,6 +98,9 @@ impl PanelState {
                                           raw_input,
                                           meta,
                                           subagent: Vec::new() };
+                if self.turn_active {
+                    self.turn_tally.measure_tool_call(&card);
+                }
                 match parent {
                     Some(parent) => {
                         self.deliver_to_subagent(parent, SubagentItem::ToolCall(Box::new(card)))
@@ -97,6 +120,7 @@ impl PanelState {
                                             meta, } => {
                 self.note_pull_requests_in(&content);
                 let mut failed_now = false;
+                let mut measured = None;
                 if let Some(card) = self.tool_call_mut(&tool_call_id) {
                     // Absent fields mean "unchanged", per the ACP spec's
                     // partial updates - only overwrite what arrived.
@@ -122,7 +146,9 @@ impl PanelState {
                     if meta.is_some() {
                         card.meta = meta;
                     }
+                    measured = Some(tool_call_chars(card));
                 }
+                self.remeasure(&tool_call_id, measured);
                 if failed_now {
                     self.failure_reopens(&tool_call_id);
                 }
@@ -136,9 +162,12 @@ impl PanelState {
                                             output, } => {
                 let rendered = render_json(&output);
                 self.note_pull_request_urls(&rendered);
-                if let Some(card) = self.tool_call_mut(&tool_call_id) {
-                    card.content.push(ToolCallContent::Text(rendered));
-                }
+                let measured = self.tool_call_mut(&tool_call_id).map(|card| {
+                                                                    card.content
+                                                             .push(ToolCallContent::Text(rendered));
+                                                                    tool_call_chars(card)
+                                                                });
+                self.remeasure(&tool_call_id, measured);
             }
             SessionUpdate::Diff { path, diff } => {
                 if let Some(PanelMessage::ToolCall(card)) =
@@ -150,6 +179,8 @@ impl PanelState {
                     card.content.push(ToolCallContent::Diff { path,
                                                               old_text: None,
                                                               new_text: diff });
+                    let (id, chars) = (card.id.clone(), tool_call_chars(card));
+                    self.remeasure(&id, Some(chars));
                 }
             }
             // The tool call/message list already reflects the turn's last
@@ -210,9 +241,6 @@ impl PanelState {
     /// or this is the first message) - per the "Rapid successive text
     /// deltas" scenario: deltas accumulate into one message, not several.
     fn append_text(&mut self, text: String) {
-        if self.turn_active {
-            self.turn_text_chars += text.chars().count();
-        }
         if let Some(PanelMessage::Assistant(existing)) = self.messages.last_mut() {
             existing.push_str(&text);
         }
