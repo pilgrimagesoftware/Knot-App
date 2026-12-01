@@ -260,3 +260,29 @@ fn the_refusal_table_has_a_hard_cap_on_named_agents() {
     assert_eq!(snapshot.len(), consts::REFUSAL_AGENTS_MAX + 1);
     assert!(snapshot.contains(&(RefusalSource::Other, 50)));
 }
+
+/// `ALL` lists every kind: a new variant fails to compile here until it is
+/// added to the list the redaction pattern is built from.
+#[test]
+fn every_credential_kind_is_listed() {
+    let listed = |kind: CredentialKind| match kind {
+        CredentialKind::AgentTool | CredentialKind::AgentHooks | CredentialKind::Client => {
+            CredentialKind::ALL.contains(&kind)
+        }
+    };
+    assert!(listed(CredentialKind::AgentTool));
+    assert!(listed(CredentialKind::AgentHooks));
+    assert!(listed(CredentialKind::Client));
+}
+
+/// The redaction pattern names every kind's prefix, so a credential of any
+/// kind matches it.
+#[test]
+fn the_redaction_pattern_names_every_prefix() {
+    let pattern = credential_pattern();
+    for kind in CredentialKind::ALL {
+        assert!(pattern.contains(kind.prefix()), "{kind:?}: {pattern}");
+    }
+    assert!(!pattern.starts_with("\\b"),
+            "no word boundary: a credential glued to a word is still caught");
+}

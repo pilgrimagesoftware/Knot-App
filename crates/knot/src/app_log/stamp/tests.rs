@@ -103,10 +103,8 @@ fn a_flush_waits_for_the_marker_and_gives_up_after_its_timeout() {
 /// credential reaches the log file without it.
 #[test]
 fn a_credential_in_a_logged_line_is_replaced() {
-    for kind in [knot_mcp::CredentialKind::AgentTool,
-                 knot_mcp::CredentialKind::AgentHooks,
-                 knot_mcp::CredentialKind::Client]
-    {
+    // Every kind there is: the pattern is built from the same list.
+    for kind in knot_mcp::CredentialKind::ALL {
         let secret = knot_mcp::Secret::generate(kind);
         let line = format!("[claude-agent-acp 42] invalid mcp config: {{\"headers\":[{{\"value\":\"Bearer {}\"}}]}}",
                            secret.expose());

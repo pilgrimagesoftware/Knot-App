@@ -1401,3 +1401,6 @@ mcp_confirm:
   distant_note: "This folder is a new worktree outside the repository's folder."
   allow: "Allow"
   deny: "Deny"
+  # Shown in place of the request once the agent's call stopped waiting
+  # for an answer (it timed out); Allow is disabled.
+  expired: "This request expired: the agent stopped waiting for an answer, so nothing will run."
