@@ -78,7 +78,6 @@ mod test_repo;
 mod tests;
 mod timestamp;
 mod view_menu;
-mod visible_text;
 mod window_actions;
 mod window_menu;
 mod window_options;

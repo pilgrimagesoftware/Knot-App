@@ -34,7 +34,8 @@ impl WorkspaceWindow {
         let programs = self.repository_trust.as_ref()?.next_pending()?;
         let message = knot_core::l10n::t_with("repository_trust.banner",
                                               &[("repository",
-                                                 &programs.repository.to_string_lossy())]);
+                                                 &knot_git::visible(&programs.repository
+                                                                             .to_string_lossy()))]);
         let mono = cx.theme().mono_font_family.clone();
         let settings = v_flex().gap_0p5()
                                .font_family(mono)

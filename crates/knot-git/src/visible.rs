@@ -1,16 +1,19 @@
-//! Showing untrusted text so that none of it can hide: values from an MCP
-//! call in a confirmation dialog, a refused link's address.
+//! Showing untrusted text for approval so that none of it can hide.
 //!
-//! A confirmation dialog is only as good as what it shows. A carriage
-//! return or a run of backspaces can overwrite the visible command, an
-//! escape sequence can restyle it, and a bidirectional override or a
-//! zero-width character can reorder or hide part of it - so the person
-//! approving sees something other than what would run (security review of
-//! #516 and #522).
+//! An approval screen is only as good as what it shows. A carriage return
+//! or a run of backspaces can overwrite the visible command, an escape
+//! sequence can restyle it, and a bidirectional override or a zero-width
+//! character can reorder or hide part of it - so the person approving sees
+//! something other than what would run (security review of #516 and #522).
+//!
+//! One escaper for every such screen: the MCP confirmation dialog and the
+//! repository trust banner each had their own, and they had drifted. It
+//! lives here rather than in `knot-core` because this crate shows git
+//! config values through it and stays free of that dependency.
 
 /// `text` with every character in [`hides_text`]'s classes written out as
 /// `\u{..}` instead of obeyed.
-pub(crate) fn visible(text: &str) -> String {
+pub fn visible(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for character in text.chars() {
         // A literal backslash is doubled, so text that spells out

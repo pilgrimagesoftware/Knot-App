@@ -98,7 +98,7 @@ pub(crate) fn open_link(url: &SharedString, event: &ClickEvent, window: &mut Win
         // the browser the user chose, without a process of Knot's own.
         ClickOutcome::Open => cx.open_url(url),
         ClickOutcome::Refuse => {
-            let shown = crate::visible_text::visible(url);
+            let shown = knot_git::visible(url);
             window.push_notification(Notification::warning(knot_core::l10n::t_with("markdown.link_refused",
                                                                                  &[("url", &shown)])),
                                      cx);
