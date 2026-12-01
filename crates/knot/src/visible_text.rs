@@ -1,4 +1,5 @@
-//! Showing text from an MCP call so that none of it can hide.
+//! Showing untrusted text so that none of it can hide: values from an MCP
+//! call in a confirmation dialog, a refused link's address.
 //!
 //! A confirmation dialog is only as good as what it shows. A carriage
 //! return or a run of backspaces can overwrite the visible command, an
@@ -9,7 +10,7 @@
 
 /// `text` with every character in [`hides_text`]'s classes written out as
 /// `\u{..}` instead of obeyed.
-pub(in crate::workspace_window) fn visible(text: &str) -> String {
+pub(crate) fn visible(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for character in text.chars() {
         // A literal backslash is doubled, so text that spells out

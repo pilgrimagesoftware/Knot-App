@@ -282,6 +282,9 @@ each agent remembers the mode you last chose.
 
 Resting the pointer on a link in a response, or in a Markdown pane, shows the address it goes to
 beside the pointer, so you can see where a link leads before you click it.
+Clicking opens web links (`http` and `https`) in your browser. Knot does not open any other kind of
+link from a reply or a Markdown pane - a `file:` link, another application's link, a bare path - and
+shows a notice with the address instead, so you can open it yourself if you meant to.
 
 Point at a message to act on it. A prompt you sent shows a copy button and a save button, which opens
 the prompt editor with that prompt's text so you can name it and keep it in your prompt library; an

@@ -25,6 +25,7 @@ mod l10n_scheduling;
 mod layout_model;
 mod library_windows;
 mod markdown_header_marks;
+mod markdown_links;
 mod markdown_selection;
 mod markdown_tables;
 mod markdown_view;

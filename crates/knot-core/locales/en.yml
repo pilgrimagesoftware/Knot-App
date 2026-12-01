@@ -1400,3 +1400,8 @@ mcp_confirm:
   distant_note: "This folder is a new worktree outside the repository's folder."
   allow: "Allow"
   deny: "Deny"
+markdown:
+  # A link in rendered Markdown (a reply, the Markdown pane) that is not a web
+  # address: Knot does not open it. %{url} is the address, with any hidden
+  # characters written out.
+  link_refused: "Knot opens only web links (http or https). Not opened: %{url}"

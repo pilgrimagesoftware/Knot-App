@@ -60,7 +60,7 @@ impl WorkspaceWindow {
 
 /// The dialog's text for `request`.
 ///
-/// Every value from the call is shown through [`visible::visible`], so a
+/// Every value from the call is shown through [`visible`], so a
 /// command or path cannot hide part of itself from the person approving it.
 pub(in crate::workspace_window) fn body(request: &ConfirmationRequest) -> String {
     let folder = visible(&request.folder.display().to_string());
@@ -142,9 +142,7 @@ fn answer(slot: &Mutex<Option<PendingConfirmation>>, confirmed: bool) {
     }
 }
 
-mod visible;
-
-use visible::visible;
+use crate::visible_text::visible;
 
 #[cfg(test)]
 mod tests;
