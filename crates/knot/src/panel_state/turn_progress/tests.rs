@@ -85,3 +85,116 @@ fn the_time_drops_padding_and_zero_units() {
                    "{seconds}s");
     }
 }
+
+fn tool_call_starts(state: &mut PanelState, id: &str, input: serde_json::Value) {
+    state.apply(SessionEvent::Update(SessionUpdate::ToolCallStart { tool_call_id: id.to_owned(),
+                                                                    kind:
+                                                                        "execute".to_owned(),
+                                                                    title:        "Run".to_owned(),
+                                                                    status:
+                                                                        "in_progress".to_owned(),
+                                                                    content:      Vec::new(),
+                                                                    raw_input:    Some(input),
+                                                                    meta:         None, }));
+}
+
+/// The output so far, as a `tool_call_update` carries it: the whole of it,
+/// not what is new since the last update.
+fn tool_output_so_far(state: &mut PanelState, id: &str, output: &str) {
+    state.apply(SessionEvent::Update(SessionUpdate::ToolCallUpdate { tool_call_id: id.to_owned(),
+                                                                     status:       None,
+                                                                     title:        None,
+                                                                     content:      vec![knot_acp::ToolCallContent::Text(output.to_owned())],
+                                                                     raw_input:    None,
+                                                                     meta:         None, }));
+}
+
+fn usage(state: &mut PanelState, used: u64) {
+    state.apply(SessionEvent::Update(SessionUpdate::Usage { used,
+                                                            size: 200_000 }));
+}
+
+fn tokens_now(state: &PanelState) -> usize {
+    state.turn_progress(SystemTime::now())
+         .expect("a turn is running")
+         .approx_tokens
+}
+
+/// #531: a turn that ran a long command and wrote one line read "~60
+/// tokens", because only the agent's prose was counted.
+#[test]
+fn a_tool_calls_input_and_streamed_output_count() {
+    let mut state = PanelState::new();
+    state.push_user_message("build it".to_string());
+    streamed(&mut state, &"x".repeat(40));
+    let input = serde_json::json!({ "command": "make" });
+    let input_chars = input.to_string().len();
+    tool_call_starts(&mut state, "t1", input);
+
+    let mut output = String::new();
+    for _ in 0..3 {
+        output.push_str(&"o".repeat(4_000));
+        tool_output_so_far(&mut state, "t1", &output);
+    }
+
+    assert_eq!(tokens_now(&state),
+               (40 + input_chars + 12_000).div_ceil(4),
+               "the prose, the input, and the output once - each update \
+                replaces the last, so its first lines are not counted three times");
+}
+
+#[test]
+fn a_subagents_text_counts_too() {
+    let mut state = PanelState::new();
+    state.push_user_message("delegate".to_string());
+    state.apply(SessionEvent::Update(SessionUpdate::TextDelta {
+        text: "s".repeat(400),
+        meta: Some(serde_json::json!({ "claudeCode": { "parentToolUseId": "task-1" } })),
+    }));
+
+    assert_eq!(tokens_now(&state), 100);
+}
+
+/// The agent's own usage readings cover what never reaches the panel as
+/// text (thinking, a file the tool read but did not echo).
+#[test]
+fn the_contexts_measured_growth_wins_when_larger() {
+    let mut state = PanelState::new();
+    usage(&mut state, 50_000);
+    state.push_user_message("go".to_string());
+    streamed(&mut state, &"x".repeat(400));
+    usage(&mut state, 58_000);
+
+    assert_eq!(tokens_now(&state),
+               8_000,
+               "grown from the 50,000 in use when the turn began");
+
+    // A compaction shrinks the context: a new baseline, not a negative.
+    usage(&mut state, 20_000);
+    usage(&mut state, 21_500);
+    assert_eq!(tokens_now(&state), 9_500);
+}
+
+#[test]
+fn the_estimate_wins_when_the_agent_reports_no_growth() {
+    let mut state = PanelState::new();
+    usage(&mut state, 50_000);
+    state.push_user_message("go".to_string());
+    streamed(&mut state, &"x".repeat(4_000));
+    usage(&mut state, 50_100);
+
+    assert_eq!(tokens_now(&state), 1_000);
+}
+
+/// A replayed conversation is no turn's work.
+#[test]
+fn nothing_counts_between_turns() {
+    let mut state = PanelState::new();
+    usage(&mut state, 10_000);
+    tool_call_starts(&mut state, "old", serde_json::json!({ "command": "ls" }));
+    streamed(&mut state, &"x".repeat(4_000));
+    usage(&mut state, 90_000);
+
+    state.push_user_message("go".to_string());
+    assert_eq!(tokens_now(&state), 0);
+}

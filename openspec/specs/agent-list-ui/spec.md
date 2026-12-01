@@ -206,6 +206,19 @@ agent - same folder, avatar, agent type and persona, a name marking it as
 a copy - placed immediately after the source. Unlike Fork Agent it SHALL
 NOT carry the source's session, and SHALL NOT open the editor first.
 
+The copy SHALL carry every setting that says how the agent is set up: its
+shell command, activation mode, description, capabilities, cost tier,
+session setup, startup prompt, schedule and idle policy. A copied schedule
+SHALL behave as a schedule just set, running only at occurrences after the
+duplication. The copy SHALL NOT carry the source's lock or its Autopilot
+override, its owner or companion role, or any session or run state.
+
+#### Scenario: A scheduled agent is duplicated
+- **WHEN** the user duplicates an agent scheduled daily at 09:30, a few
+  minutes after that day's run started it
+- **THEN** the copy is scheduled daily at 09:30 and first starts at the next
+  day's 09:30, not straight away
+
 #### Scenario: Duplicate creates a fresh agent at once
 - **WHEN** the user selects Duplicate Agent
 - **THEN** a new agent is created immediately, after the source, sharing

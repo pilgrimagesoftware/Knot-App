@@ -184,10 +184,16 @@ mod tests {
          })
     }
 
-    /// Poll `count` until it stops changing for `quiet`, bounded by an overall
-    /// deadline so a watch that never settles fails fast rather than hanging.
-    async fn settle(count: &AtomicUsize, quiet: StdDuration) -> usize {
+    /// Poll `count` until it reaches `at_least`, then until it stops changing
+    /// for `quiet`, bounded by an overall deadline so a watch that never
+    /// fires or never settles fails fast rather than hanging. Waiting for
+    /// the first callback matters: a quiet spell before it only means the
+    /// events have not been delivered yet.
+    async fn settle(count: &AtomicUsize, at_least: usize, quiet: StdDuration) -> usize {
         let overall = timeout(StdDuration::from_secs(10), async {
+                          while count.load(Ordering::SeqCst) < at_least {
+                              tokio::time::sleep(StdDuration::from_millis(10)).await;
+                          }
                           loop {
                               let before = count.load(Ordering::SeqCst);
                               tokio::time::sleep(quiet).await;
@@ -196,7 +202,23 @@ mod tests {
                               }
                           }
                       }).await;
-        overall.expect("settle() did not go quiet within 10s")
+        overall.expect("settle() did not reach its count and go quiet within 10s")
+    }
+
+    /// Start `watch` and wait until a sentinel write has fired its callback,
+    /// so the tree is being watched before the test's own writes. FSEvents
+    /// under notify 9 can deliver a new stream's first events up to about
+    /// half a second late (#541); events are delayed, not lost. FSEvents may
+    /// also split the sentinel's create and modify across two deliveries
+    /// further apart than the debounce, so the sentinel can fire more than
+    /// once: wait for it to go quiet, then reset `count` to zero so each test
+    /// counts only its own writes.
+    async fn start_and_wait_until_ready(watch: &Watch, dir: &Path, count: &AtomicUsize) {
+        watch.start().unwrap();
+        fs::write(dir.join("ready-sentinel"), "x").unwrap();
+        let fired = settle(count, 1, StdDuration::from_millis(500)).await;
+        assert!(fired >= 1, "the sentinel write fires a callback");
+        count.store(0, Ordering::SeqCst);
     }
 
     #[tokio::test(flavor = "multi_thread")]
@@ -235,13 +257,13 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let (count, cb) = count_callback();
         let watch = Watch::new(dir.path(), StdDuration::from_millis(300), |_| true, cb);
-        watch.start().unwrap();
+        start_and_wait_until_ready(&watch, dir.path(), &count).await;
 
         for i in 0..20 {
             fs::write(dir.path().join(format!("f{i}.txt")), "x").unwrap();
         }
 
-        let fired = settle(&count, StdDuration::from_millis(500)).await;
+        let fired = settle(&count, 1, StdDuration::from_millis(500)).await;
         assert_eq!(fired, 1, "expected the burst to collapse to one callback");
         watch.stop();
     }
@@ -261,7 +283,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let (count, cb) = count_callback();
         let watch = Watch::new(dir.path(), StdDuration::from_millis(100), |_| true, cb);
-        watch.start().unwrap();
+        start_and_wait_until_ready(&watch, dir.path(), &count).await;
 
         watch.pause();
         fs::write(dir.path().join("index"), "own write").unwrap();

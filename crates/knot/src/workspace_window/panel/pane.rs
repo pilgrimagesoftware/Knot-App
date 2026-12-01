@@ -335,6 +335,7 @@ impl WorkspaceWindow {
                                              compact_tool_calls:
                                                  crate::settings_global::read(cx).agent_panel_compact_tool_calls };
                 let question_slot = Arc::clone(slot);
+                let pin_slot = Arc::clone(slot);
                 drop(state);
                 drop(slot_guard);
                 // Reconcile the virtualized list with the folded state:
@@ -379,6 +380,8 @@ impl WorkspaceWindow {
                     self.sync_panel_find(id, &state, &panel, window, cx)
                 };
                 let question = self.question_hooks(id, &question_slot, window, cx);
+                let pins =
+                    self.render_panel_pins(id, &state_arc, &panel, Arc::clone(&pin_slot), cx);
                 let find_bar = find_frame.and_then(|frame| {
                                              if frame.revealed {
                                                  self.stop_following(id);
@@ -402,6 +405,7 @@ impl WorkspaceWindow {
                         view.open_panel_find(id, window, cx)
                     }))
                     .children(find_bar)
+                    .children(pins)
                     .child(
                         div()
                             .relative()
@@ -420,6 +424,7 @@ impl WorkspaceWindow {
                                 )
                                 .with_shell(on_cancel_shell, on_discard_shell)
                                 .with_reply(on_reply)
+                                .with_pins(Self::pin_toggle(pin_slot))
                                 .with_question(question),
                                 self.key_hints.shown().is_some(),
                             ))
@@ -455,18 +460,6 @@ impl WorkspaceWindow {
                     .into_any_element()
             }
         }
-    }
-
-    /// Whether `id`'s conversation is showing its newest message, so a
-    /// prompt Knot sends of its own accord may follow its answer without
-    /// taking the reader anywhere (#246). True with no list yet: a pane
-    /// nobody has opened has no place to lose.
-    pub(in crate::workspace_window) fn reader_at_tail(&self, id: Uuid) -> bool {
-        self.panel_lists
-            .get(&id)
-            .is_none_or(|panel| {
-                !panel_view::scrolled_away_from_tail(&panel.list, panel.list.item_count())
-            })
     }
 
     /// Gets or creates the conversation's virtualized list for `id`'s panel.

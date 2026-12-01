@@ -12,8 +12,8 @@
 //! `question` a question card's answers and keyboard position.
 //! `harness` tells a replayed user chunk the user typed from one the agent's
 //! harness injected. `times` keeps when each entry happened across a
-//! restored session. `subagent` keeps a subagent's updates inside the card of
-//! the call that launched it.
+//! restored session. `pins` keeps the messages the user pinned. `subagent`
+//! keeps a subagent's updates inside the card of the call that launched it.
 //!
 //! Contract: `openspec/specs/acp-panel-ui/spec.md`.
 
@@ -21,6 +21,7 @@ mod fold;
 mod harness;
 mod message;
 mod pending_input;
+mod pins;
 mod question;
 mod state;
 mod subagent;
@@ -34,6 +35,7 @@ pub use message::ShellDelivery;
 pub use message::SubagentItem;
 pub use message::ToolCallCard;
 pub use pending_input::PendingInput;
+pub use pins::{PinAuthor, PinnedMessage};
 pub use question::{CardKey, FieldValue, QuestionState, Stop};
 pub use state::PanelState;
 pub use summary::ToolRunSummary;

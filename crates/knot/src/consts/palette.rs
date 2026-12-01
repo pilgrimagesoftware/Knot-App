@@ -80,3 +80,7 @@ pub(crate) const FIND_MATCH_ALPHA: f32 = 0.35;
 /// The current find match's background, stronger than the rest.
 pub(crate) const FIND_CURRENT_COLOR: u32 = 0xF97316;
 pub(crate) const FIND_CURRENT_ALPHA: f32 = 0.6;
+
+/// The opacity a pinned message's highlight starts at over the theme's info
+/// colour, fading to nothing over `PIN_FLASH_DURATION` (#526).
+pub(crate) const PIN_FLASH_ALPHA: f32 = 0.3;
