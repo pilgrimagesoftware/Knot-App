@@ -143,7 +143,11 @@ opening (Open In…, Markdown Files, Config Files), and session actions (Deactiv
 Lock Agent or Unlock Agent, Restart Agent, Remove Agent), showing the items that apply. A companion
 shows only Edit Agent…, Open In…, and Remove Agent; a shell agent hides Register Agent. Fork carries
 the source's conversation into a new agent, Duplicate copies the agent without it, and Register Agent
-re-sends the registration prompt by hand.
+re-sends the registration prompt by hand. A duplicate is set up like its source: folder, type, avatar,
+persona, activation mode, description, capabilities, cost tier, model and other session settings,
+startup prompt, schedule and idle policy. Its schedule waits for the next occurrence, so a run the
+source has just had doesn't start the copy too. It isn't locked, and it follows the Autopilot setting
+in Settings, whatever the source's.
 
 **Config Files** lists where the agent's type keeps its configuration: the user-level files first
 (for Claude, `~/.claude.json` and `~/.claude/settings.json`; for Codex, `config.toml` under
@@ -255,10 +259,13 @@ can open on its own. Knot reads this from Claude Code; an agent that doesn't say
 subagent's shows them in the conversation as before.
 
 An active turn shows a turn-in-progress indicator as the conversation's last row,
-below any permission prompt. Beside it, the turn's running time and roughly how much it has written, as
-Claude Code shows them: `42s · ~1.2k tokens`. The time is exact; the token count is an estimate
-from the text the agent has streamed (about four characters to a token), so a turn that spends a
-long time thinking reads low.
+below any permission prompt. Beside it, the turn's running time and roughly how many tokens it has
+sent and received, as Claude Code shows them: `42s · ~1.2k tokens`. The time is exact. The token
+count is the larger of two readings: how far the agent reports its context window has grown during
+the turn (this includes thinking and tool results), and an estimate at about four characters to a
+token over everything the turn streamed: the agent's and its subagents' text, and each tool call's
+input and output. An agent that doesn't report its context usage gets only the estimate, which
+reads low for a turn that mostly thinks.
 
 A permission request appears inline with its options as buttons, names the tool it is for, and
 blocks further prompts until you answer. A message sent while a response is in progress is queued
@@ -282,11 +289,14 @@ each agent remembers the mode you last chose.
 
 Resting the pointer on a link in a response, or in a Markdown pane, shows the address it goes to
 beside the pointer, so you can see where a link leads before you click it.
+Clicking opens web links (`http` and `https`) in your browser. Knot does not open any other kind of
+link from a reply or a Markdown pane - a `file:` link, another application's link, a bare path - and
+shows a notice with the address instead, so you can open it yourself if you meant to.
 
-Point at a message to act on it. A prompt you sent shows a copy button and a save button, which opens
-the prompt editor with that prompt's text so you can name it and keep it in your prompt library; an
-agent's response shows
-its controls - Copy, Reply (quotes it into the composer), Scroll to your message, and Scroll to
+Point at a message to act on it. A prompt you sent shows a copy button, a save button, which opens
+the prompt editor with that prompt's text so you can name it and keep it in your prompt library, and
+a pin button; an agent's response shows
+its controls - Copy, Reply (quotes it into the composer), Pin, Scroll to your message, and Scroll to
 top. The latest response keeps its controls in view, so you can copy or reply to the answer you
 just got without hunting for them; earlier ones show theirs only while you point at them, and
 showing them moves nothing.
@@ -299,6 +309,26 @@ prompt - leaves your place alone unless you were already at the bottom.
 The composer grows with your draft and does not scroll past its last line, so a draft cannot be
 scrolled out of view. The control bar's model and effort pickers open at a fixed width, so long
 model names fit whichever one is selected.
+
+### Pinning messages
+
+When an agent is busy, a reply you need to come back to - its question, or a message another agent
+sent it - can scroll a long way up. Pin it with the pin button on the message, and it is listed in a
+strip at the top of the agent's panel, most recently pinned first:
+
+```
+Response  2m   Should I drop the legacy table, or migrate it?        [unpin]
+Prompt    9m   From Builder 1: PR #540 is ready for review           [unpin]
+Response  14m  Two options for the cache key:                       [unpin]
++2 more
+```
+
+Click a row to jump to the message: the conversation scrolls to it, highlights it briefly, and stops
+following new output so you stay there. **+N more** shows the rest. Unpin from the strip, or with the
+same button on the message; a pinned prompt keeps its pin button in view.
+
+Prompts and responses can be pinned; tool calls, `!` command cards and notices cannot. Pins last as
+long as the agent's session: restarting the agent, or Knot, starts with none.
 
 ### Answering an agent's question
 

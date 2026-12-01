@@ -1,6 +1,7 @@
 //! `AgentStore::duplicate`: the copy is set up like its source and starts
 //! fresh (#556).
 
+use knot_core::schedule::{IdlePolicy, Preset, Schedule, TimeOfDay};
 use knot_core::{ActivationMode, CostTier, StartupPrompt};
 
 use super::super::*;
@@ -22,7 +23,13 @@ fn configured(store: &mut AgentStore) -> Uuid {
                                           ..Default::default() });
     store.set_session_config_option(id, "model".to_string(), "opus".to_string())
          .expect("the agent was just created");
+    store.set_schedule(id, Some(daily()));
+    store.set_idle_policy(id, IdlePolicy::Off);
     id
+}
+
+fn daily() -> Schedule {
+    Schedule::Preset(Preset::Daily { at: TimeOfDay::new(9, 30).expect("a valid time"), })
 }
 
 #[test]
@@ -47,6 +54,26 @@ fn a_duplicate_carries_every_setup_field() {
     assert_eq!(copy.description, "Builds Knot");
     assert_eq!(copy.capabilities, source.capabilities);
     assert_eq!(copy.cost_tier, CostTier::High);
+    // #532.
+    assert_eq!(copy.schedule, Some(daily()));
+    assert_eq!(copy.idle_policy, source.idle_policy);
+}
+
+/// A copied schedule is a schedule just set: it runs at its next
+/// occurrence, not at one its source has already had (#532).
+#[test]
+fn a_duplicates_schedule_starts_from_now() {
+    let mut store = AgentStore::new();
+    let source = configured(&mut store);
+    let before = jiff::Timestamp::now().as_second();
+
+    let copy = store.duplicate(source).expect("the source exists");
+
+    let workspace = store.workspace_of(copy)
+                         .expect("the copy joined a workspace");
+    assert!(store.schedule_run_handled(workspace, copy)
+                 .is_some_and(|handled| handled >= before),
+            "every run up to the duplication is already handled");
 }
 
 #[test]

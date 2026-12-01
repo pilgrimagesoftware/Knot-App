@@ -63,3 +63,7 @@ pub(crate) const MCP_HOOK_URL_ENV: &str = "KNOT_MCP_URL";
 /// The environment variable naming the agent to the same scripts, which
 /// send it as the hook body's `agent_id`. Not a secret.
 pub(crate) const MCP_HOOK_AGENT_ENV: &str = "KNOT_AGENT_ID";
+
+/// Where older builds' hook scripts logged, unconditionally. Removed at
+/// startup when it is the user's own (`legacy_hook_logs`).
+pub(crate) const LEGACY_HOOK_LOG_DIR: &str = "/tmp/skwad-hooks";

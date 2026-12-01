@@ -31,41 +31,109 @@ pub struct RepositoryPrograms {
     pub settings:   Vec<ProgramSetting>,
 }
 
-/// A file's modification time and length, or `None` while it is missing.
-type Stamp = Option<(SystemTime, u64)>;
+/// What a watched file looked like: its modification time and length, and
+/// on Unix its inode and status-change time, or `None` while it is missing.
+///
+/// Time and length alone miss a file rewritten to the same length with its
+/// modification time put back (`touch -r`), and a file replaced by another
+/// one. The status-change time cannot be set back, and a replacement has a
+/// new inode.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct FileStamp {
+    modified: SystemTime,
+    len:      u64,
+    #[cfg(unix)]
+    inode:    u64,
+    #[cfg(unix)]
+    changed:  (i64, i64),
+}
+
+type Stamp = Option<FileStamp>;
+
+/// Where git keeps a repository's configuration, as `rev-parse` resolves
+/// it from a folder. Compared on every check: the cache only stands while
+/// the folder still resolves to the same repository.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct GitDirs {
+    common_dir: PathBuf,
+    git_dir:    PathBuf,
+}
 
 /// One folder's answer, with the files it was read from, so it can be
 /// reused until one of them changes.
 #[derive(Debug, Clone)]
 pub(super) struct Detection {
     pub(super) programs: RepositoryPrograms,
+    dirs:                GitDirs,
     watched:             Vec<(PathBuf, Stamp)>,
 }
 
 impl Detection {
-    /// Whether every file this answer was read from is as it was then.
-    pub(super) fn is_current(&self) -> bool {
-        self.watched
-            .iter()
-            .all(|(path, stamp)| stamp_of(path) == *stamp)
+    /// Whether this answer still holds for a folder that now resolves to
+    /// `dirs`: the same repository, and every file it was read from as it
+    /// was then.
+    pub(super) fn is_current(&self, dirs: &GitDirs) -> bool {
+        self.dirs == *dirs
+        && self.watched
+               .iter()
+               .all(|(path, stamp)| stamp_of(path) == *stamp)
     }
 }
 
 fn stamp_of(path: &Path) -> Stamp {
-    let metadata = fs::metadata(path).ok()?;
-    Some((metadata.modified().ok()?, metadata.len()))
+    // `symlink_metadata`: a watched path replaced by a link is a change.
+    let metadata = fs::symlink_metadata(path).ok()?;
+    #[cfg(unix)]
+    use std::os::unix::fs::MetadataExt;
+    Some(FileStamp { modified:             metadata.modified().ok()?,
+                     len:                  metadata.len(),
+                     #[cfg(unix)]
+                     inode:                metadata.ino(),
+                     #[cfg(unix)]
+                     changed:              (metadata.ctime(), metadata.ctime_nsec()), })
+}
+
+/// Where `folder`'s repository keeps its configuration, or `None` when
+/// `folder` is in no repository.
+///
+/// Fails closed: `rev-parse` failing is "no repository" only when there is
+/// no `.git` in `folder` or above it and `folder` is not itself a bare
+/// repository. Any other failure - a git too old for `--path-format`, a
+/// repository git refuses to open - is an error, so the call it guards does
+/// not run, rather than running unchecked. Decided from the filesystem rather
+/// than git's message, which is translated in some locales.
+pub(super) fn resolve_dirs(folder: &Path) -> Result<Option<GitDirs>> {
+    let runner = Runner::new(folder).without_trust_check();
+    let dirs = match runner.run(REV_PARSE_GIT_DIRS) {
+        Ok(dirs) => dirs,
+        Err(GitError::Command { .. }) if !looks_like_a_repository(folder) => return Ok(None),
+        Err(error) => return Err(error),
+    };
+    let mut lines = dirs.lines();
+    let (Some(common_dir), Some(git_dir)) = (lines.next(), lines.next())
+    else {
+        return Err(GitError::Parse(format!("unexpected rev-parse output: {dirs:?}")));
+    };
+    Ok(Some(GitDirs { common_dir: PathBuf::from(common_dir),
+                      git_dir:    PathBuf::from(git_dir), }))
+}
+
+/// Whether git could find a repository from `folder`: a `.git` in it or in
+/// any folder above it, or `folder` laid out as a bare repository.
+fn looks_like_a_repository(folder: &Path) -> bool {
+    let bare = folder.join("HEAD").is_file() && folder.join("objects").is_dir();
+    bare
+    || folder.ancestors()
+             .any(|ancestor| fs::symlink_metadata(ancestor.join(".git")).is_ok())
 }
 
 /// The repository `folder` is in and what its configuration names - its
 /// checked-out submodules' configuration included - or `None` when
 /// `folder` is not in a repository.
-pub(super) fn detect(folder: &Path) -> Result<Option<Detection>> {
-    let Some(Found { common_dir,
-                     mut settings,
-                     mut watched, }) = read_repository(folder, 0, MAX_SUBMODULE_DEPTH)?
-    else {
-        return Ok(None);
-    };
+pub(super) fn detect(folder: &Path, dirs: GitDirs) -> Result<Detection> {
+    let Found { common_dir,
+                mut settings,
+                mut watched, } = read_dirs(folder, &dirs, 0, MAX_SUBMODULE_DEPTH)?;
     settings.sort();
     settings.dedup();
     watched.sort();
@@ -76,10 +144,10 @@ pub(super) fn detect(folder: &Path) -> Result<Option<Detection>> {
                              (path, stamp)
                          })
                          .collect();
-    Ok(Some(Detection { programs:
-                            RepositoryPrograms { repository: repository_folder(&common_dir),
-                                                 settings },
-                        watched }))
+    Ok(Detection { programs: RepositoryPrograms { repository: repository_folder(&common_dir),
+                                                  settings },
+                   dirs,
+                   watched })
 }
 
 /// One repository's reading, before it is sorted and stamped.
@@ -95,27 +163,32 @@ struct Found {
 /// outside the repository's `local` scope, yet `status` and `diff` run git in
 /// it - so its programs are the repository's to answer for too.
 fn read_repository(folder: &Path, depth: usize, max_depth: usize) -> Result<Option<Found>> {
-    let runner = Runner::new(folder).without_trust_check();
-    let dirs = match runner.run(REV_PARSE_GIT_DIRS) {
-        Ok(dirs) => dirs,
-        // Outside a repository (or one git refuses to open): there is no
-        // repository configuration, and git will fail any call there itself.
-        Err(GitError::Command { .. }) => return Ok(None),
-        Err(error) => return Err(error),
-    };
-    let mut lines = dirs.lines();
-    let (Some(common_dir), Some(git_dir)) = (lines.next(), lines.next())
+    let Some(dirs) = resolve_dirs(folder)?
     else {
-        return Err(GitError::Parse(format!("unexpected rev-parse output: {dirs:?}")));
+        return Ok(None);
     };
-    let (common_dir, git_dir) = (PathBuf::from(common_dir), PathBuf::from(git_dir));
+    read_dirs(folder, &dirs, depth, max_depth).map(Some)
+}
+
+/// [`read_repository`] for a folder whose git dirs are already resolved.
+fn read_dirs(folder: &Path, dirs: &GitDirs, depth: usize, max_depth: usize) -> Result<Found> {
+    let runner = Runner::new(folder).without_trust_check();
+    let (common_dir, git_dir) = (dirs.common_dir.clone(), dirs.git_dir.clone());
     // `--show-origin` names files relative to the worktree's top, where git
     // runs from; with no worktree, from where it was started.
     let base = runner.run(REV_PARSE_TOPLEVEL)
                      .map_or_else(|_| folder.to_path_buf(), PathBuf::from);
 
     let listing = runner.run_raw(CONFIG_LIST_WITH_ORIGIN)?;
-    let mut watched = vec![common_dir.join("config"), git_dir.join("config.worktree")];
+    // The pointers that lead to the configuration, as well as the
+    // configuration: the worktree's own `.git` (a folder, or a file naming
+    // the git dir), and a linked worktree's `commondir` and `gitdir`. A
+    // pointer rewritten to another repository is a different repository.
+    let mut watched = vec![common_dir.join("config"),
+                           git_dir.join("config.worktree"),
+                           base.join(".git"),
+                           git_dir.join("commondir"),
+                           git_dir.join("gitdir")];
     let mut settings = Vec::new();
     for entry in parse_listing(&listing)? {
         if !matches!(entry.scope, "local" | "worktree") {
@@ -176,9 +249,9 @@ fn read_repository(folder: &Path, depth: usize, max_depth: usize) -> Result<Opti
                                                                        ..setting }
                                                   }));
     }
-    Ok(Some(Found { common_dir,
-                    settings,
-                    watched }))
+    Ok(Found { common_dir,
+               settings,
+               watched })
 }
 
 /// The submodule paths `.gitmodules` names, relative to the repository's

@@ -11,6 +11,8 @@ use tokio::net::TcpListener;
 use super::*;
 use crate::tools::EmptyCatalog;
 
+mod probe;
+
 /// How long a test waits for a state it expects. Generous: it bounds a
 /// hang, it does not pace the assertion.
 const WAIT: StdDuration = StdDuration::from_secs(10);
@@ -332,28 +334,34 @@ async fn a_start_then_die_loop_backs_off_rather_than_hot_looping() {
     let (stop, stop_rx) = oneshot::channel();
     let supervising = tokio::spawn(supervisor.run(stop_rx));
 
-    // Kill the server as soon as it comes up, three episodes running. The
-    // probe interval is an hour here, so no probe ever succeeds to reset
-    // the counter - a successful bind alone must not.
-    let mut attempts = Vec::new();
+    // Kill the server as soon as it comes up, three times. No probe runs
+    // (the interval is an hour), so only a bind could reset the counter, and
+    // it must not. A restart may also fail to bind while the dead server's
+    // socket is released, unseen through the lossy `watch` (#541), so assert
+    // that the count and the wait never fall, not consecutive attempts.
+    let mut retries = Vec::new();
     for _ in 0..3 {
         wait_for_running(&mut states).await;
         aborter.abort();
         let retrying = wait_for(&mut states,
-                                |state| {
-                                    state.attempt()
-                                         .is_some_and(|attempt| {
-                                             attempts.last().is_none_or(|last| attempt > *last)
-                                         })
-                                },
-                                "a further retry").await;
-        attempts.push(retrying.attempt()
-                              .expect("a retrying state counts attempts"));
+                                |state| state.attempt().is_some(),
+                                "the retry after the server died").await;
+        retries.push((retrying.attempt()
+                              .expect("a retrying state counts attempts"),
+                      retrying.next_delay().expect("a retrying state has a delay")));
     }
 
-    assert_eq!(attempts,
-               vec![1, 2, 3],
-               "the attempt counter survives a successful bind");
+    assert_eq!(retries[0].0, 1,
+               "the first failure is attempt 1: {retries:?}");
+    for pair in retries.windows(2) {
+        let ((earlier, earlier_delay), (later, later_delay)) = (pair[0], pair[1]);
+        assert!(later > earlier,
+                "the attempt counter survives a successful bind: {retries:?}");
+        assert!(later_delay >= earlier_delay,
+                "the backoff does not shrink across a successful bind: {retries:?}");
+    }
+    assert!(retries[2].1 > retries[0].1,
+            "the backoff grows: {retries:?}");
 
     let _ = stop.send(());
     supervising.await.expect("supervision ends cleanly");
@@ -386,39 +394,6 @@ async fn a_probe_that_succeeds_resets_the_attempt_counter() {
 
     let _ = stop.send(());
     supervising.await.expect("supervision ends cleanly");
-}
-
-#[tokio::test]
-async fn the_probe_cycle_trips_only_after_consecutive_failures() {
-    let addr: SocketAddr = ([127, 0, 0, 1], free_port().await).into();
-    let mut failures = ProbeFailures::new(2);
-    let mut ticker = interval_at(Instant::now(), StdDuration::from_millis(5));
-    let timeout = StdDuration::from_millis(200);
-
-    assert_eq!(probe_cycle(addr, &mut ticker, &mut failures, timeout).await,
-               ProbeVerdict::Degraded,
-               "one failed probe is tolerated");
-    assert_eq!(probe_cycle(addr, &mut ticker, &mut failures, timeout).await,
-               ProbeVerdict::Unhealthy,
-               "the threshold restarts the server");
-}
-
-#[tokio::test]
-async fn the_probe_cycle_reports_a_live_server_healthy() {
-    let mut server = McpServer::new(0, Arc::new(EmptyCatalog), no_agents());
-    server.start().await.expect("server starts");
-    let addr = server.bound_addr().expect("bound");
-    let mut failures = ProbeFailures::new(2);
-    failures.record_failure();
-    let mut ticker = interval_at(Instant::now(), StdDuration::from_millis(5));
-
-    let verdict = probe_cycle(addr, &mut ticker, &mut failures, StdDuration::from_secs(2)).await;
-
-    assert_eq!(verdict, ProbeVerdict::Healthy);
-    assert_eq!(failures.consecutive(),
-               0,
-               "a healthy probe clears the count");
-    server.stop();
 }
 
 #[tokio::test]

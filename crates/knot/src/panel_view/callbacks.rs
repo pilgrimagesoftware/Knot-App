@@ -32,6 +32,8 @@ pub(crate) struct PanelCallbacks {
     pub(crate) on_discard_shell:       Rc<dyn Fn(Uuid)>,
     /// Quotes one finished response into the composer to reply to it.
     pub(crate) on_reply:               ReplyCallback,
+    /// Pins or unpins one message, by its index (#526).
+    pub(crate) on_toggle_pin:          Rc<dyn Fn(usize)>,
     /// The question card's controls, when the window lends them.
     pub(crate) question:               Option<super::question_card::QuestionHooks>,
 }
@@ -51,6 +53,7 @@ impl PanelCallbacks {
                on_cancel_shell:        Rc::new(|_| {}),
                on_discard_shell:       Rc::new(|_| {}),
                on_reply:               Rc::new(|_, _, _| {}),
+               on_toggle_pin:          Rc::new(|_| {}),
                question:               None, }
     }
 
@@ -84,6 +87,13 @@ impl PanelCallbacks {
                              on_reply: impl Fn(String, &mut Window, &mut App) + 'static)
                              -> Self {
         self.on_reply = Rc::new(on_reply);
+        self
+    }
+
+    /// Adds the pin control on prompts and responses (#526). A no-op by
+    /// default, for the reason given on [`Self::with_shell`].
+    pub(crate) fn with_pins(mut self, on_toggle_pin: impl Fn(usize) + 'static) -> Self {
+        self.on_toggle_pin = Rc::new(on_toggle_pin);
         self
     }
 }

@@ -151,15 +151,15 @@ fn every_line_of_a_log_is_scrubbed_and_the_line_count_kept() {
 /// places a log line would carry one.
 #[test]
 fn knots_own_mcp_credentials_are_redacted() {
-    for kind in [knot_mcp::CredentialKind::AgentTool,
-                 knot_mcp::CredentialKind::AgentHooks,
-                 knot_mcp::CredentialKind::Client]
-    {
+    // Every kind there is: the pattern is built from the same list.
+    for kind in knot_mcp::CredentialKind::ALL {
         let secret = knot_mcp::Secret::generate(kind);
         let value = secret.expose();
         for line in [format!("adapter env KNOT_MCP_TOKEN {value} set"),
                      format!("claude mcp add --header \"X: {value}\""),
-                     format!("{{\"headers\":[{{\"value\":\"{value}\"}}]}}")]
+                     format!("{{\"headers\":[{{\"value\":\"{value}\"}}]}}"),
+                     // Glued to the word before it: no boundary to anchor on.
+                     format!("TOKEN_{value}")]
         {
             let out = scrubbed(&line);
             assert!(!out.contains(value), "{kind:?} survived: {out}");

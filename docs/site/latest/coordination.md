@@ -76,7 +76,7 @@ If an agent's adapter stops sending its credential, its calls to Knot's tools ar
 | `close-agent` | Close an agent, allowed only for an agent the caller created. |
 | `create-worktree` | Create a worktree on a new branch and return its path; `path` puts it where the project says worktrees go. |
 
-Two kinds of call wait for you to confirm a dialog that names the agent asking, the command and the folder: `create-agent` for a shell agent that runs a command, and a worktree (from `create-worktree`, or `create-agent` with `createWorktree: true`) placed outside the repository's parent folder. **Deny**, closing the dialog, or no answer within two minutes fails the call and creates nothing. A plain shell, and a worktree beside its repository, go ahead without asking.
+Two kinds of call wait for you to confirm a dialog that names the agent asking, the command and the folder: `create-agent` for a shell agent that runs a command, and a worktree (from `create-worktree`, or `create-agent` with `createWorktree: true`) placed outside the repository's parent folder. **Deny**, closing the dialog, or no answer within two minutes fails the call and creates nothing. A dialog still open when the two minutes run out says the request expired, and **Allow** no longer does anything. Control, bidirectional and zero-width characters in the command or folder are shown written out (for example `\u{202e}`), never obeyed; the repository trust banner shows git settings the same way. A plain shell, and a worktree beside its repository, go ahead without asking.
 
 ### Status and display
 

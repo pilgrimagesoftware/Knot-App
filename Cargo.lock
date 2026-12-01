@@ -3877,7 +3877,7 @@ checksum = "e2db585e1d738fc771bf08a151420d3ed193d9d895a36df7f6f8a9456b911ddc"
 
 [[package]]
 name = "knot"
-version = "1.44.0"
+version = "1.45.0"
 dependencies = [
  "gpui-kit",
  "gpui-terminal",
@@ -3924,7 +3924,7 @@ dependencies = [
 
 [[package]]
 name = "knot-acp"
-version = "1.44.0"
+version = "1.45.0"
 dependencies = [
  "parking_lot 0.13.0",
  "serde",
@@ -3936,7 +3936,7 @@ dependencies = [
 
 [[package]]
 name = "knot-activity"
-version = "1.44.0"
+version = "1.45.0"
 dependencies = [
  "knot-agents",
  "knot-core",
@@ -3947,7 +3947,7 @@ dependencies = [
 
 [[package]]
 name = "knot-agent-launch"
-version = "1.44.0"
+version = "1.45.0"
 dependencies = [
  "knot-acp",
  "knot-core",
@@ -3961,7 +3961,7 @@ dependencies = [
 
 [[package]]
 name = "knot-agents"
-version = "1.44.0"
+version = "1.45.0"
 dependencies = [
  "jiff",
  "knot-core",
@@ -3973,7 +3973,7 @@ dependencies = [
 
 [[package]]
 name = "knot-autopilot"
-version = "1.44.0"
+version = "1.45.0"
 dependencies = [
  "knot-core",
  "serde",
@@ -3983,7 +3983,7 @@ dependencies = [
 
 [[package]]
 name = "knot-core"
-version = "1.44.0"
+version = "1.45.0"
 dependencies = [
  "arc-swap",
  "croner",
@@ -4001,9 +4001,9 @@ dependencies = [
 
 [[package]]
 name = "knot-discovery"
-version = "1.44.0"
+version = "1.45.0"
 dependencies = [
- "notify 8.2.2",
+ "notify 9.0.0",
  "parking_lot 0.13.0",
  "tempfile",
  "thiserror 2.0.21",
@@ -4012,7 +4012,7 @@ dependencies = [
 
 [[package]]
 name = "knot-forge"
-version = "1.44.0"
+version = "1.45.0"
 dependencies = [
  "knot-core",
  "serde",
@@ -4024,7 +4024,7 @@ dependencies = [
 
 [[package]]
 name = "knot-git"
-version = "1.44.0"
+version = "1.45.0"
 dependencies = [
  "insta",
  "tempfile",
@@ -4033,7 +4033,7 @@ dependencies = [
 
 [[package]]
 name = "knot-history"
-version = "1.44.0"
+version = "1.45.0"
 dependencies = [
  "directories",
  "parking_lot 0.13.0",
@@ -4047,7 +4047,7 @@ dependencies = [
 
 [[package]]
 name = "knot-library"
-version = "1.44.0"
+version = "1.45.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -4060,12 +4060,12 @@ dependencies = [
 
 [[package]]
 name = "knot-mcp"
-version = "1.44.0"
+version = "1.45.0"
 dependencies = [
  "async-trait",
  "axum",
- "base64 0.22.1",
- "getrandom 0.3.4",
+ "base64 0.23.1",
+ "getrandom 0.4.3",
  "knot-agents",
  "knot-core",
  "libc",
@@ -4085,7 +4085,7 @@ dependencies = [
 
 [[package]]
 name = "knot-mcp-client"
-version = "1.44.0"
+version = "1.45.0"
 dependencies = [
  "knot-processes",
  "serde",
@@ -4096,7 +4096,7 @@ dependencies = [
 
 [[package]]
 name = "knot-mcp-probe"
-version = "1.44.0"
+version = "1.45.0"
 dependencies = [
  "knot-core",
  "knot-mcp-client",
@@ -4108,7 +4108,7 @@ dependencies = [
 
 [[package]]
 name = "knot-mcp-tools"
-version = "1.44.0"
+version = "1.45.0"
 dependencies = [
  "async-trait",
  "knot-activity",
@@ -4134,7 +4134,7 @@ dependencies = [
 
 [[package]]
 name = "knot-messaging"
-version = "1.44.0"
+version = "1.45.0"
 dependencies = [
  "knot-agents",
  "parking_lot 0.13.0",
@@ -4145,7 +4145,7 @@ dependencies = [
 
 [[package]]
 name = "knot-processes"
-version = "1.44.0"
+version = "1.45.0"
 dependencies = [
  "knot-processes",
  "parking_lot 0.13.0",
@@ -4155,7 +4155,7 @@ dependencies = [
 
 [[package]]
 name = "knot-subagents"
-version = "1.44.0"
+version = "1.45.0"
 dependencies = [
  "serde_json",
  "thiserror 2.0.21",
@@ -4164,7 +4164,7 @@ dependencies = [
 
 [[package]]
 name = "knot-tasks"
-version = "1.44.0"
+version = "1.45.0"
 dependencies = [
  "knot-core",
  "serde",
@@ -4175,7 +4175,7 @@ dependencies = [
 
 [[package]]
 name = "knot-terminal"
-version = "1.44.0"
+version = "1.45.0"
 dependencies = [
  "gpui-terminal",
  "knot-acp",
@@ -4193,9 +4193,9 @@ dependencies = [
 
 [[package]]
 name = "knot-watch"
-version = "1.44.0"
+version = "1.45.0"
 dependencies = [
- "notify 8.2.2",
+ "notify 9.0.0",
  "parking_lot 0.13.0",
  "tempfile",
  "thiserror 2.0.21",
@@ -4837,9 +4837,9 @@ dependencies = [
 
 [[package]]
 name = "notify"
-version = "8.2.2"
+version = "9.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c41a04a5f59df9322cc657286dd2d79f90816119b22c5f847607c850110205ab"
+checksum = "5482d5bd11b91a337521980e5d52fe115bdccfb4c217099daaf0abd69159dc4e"
 dependencies = [
  "bitflags 2.13.2",
  "inotify 0.11.5",
@@ -4852,6 +4852,7 @@ dependencies = [
  "objc2-core-services",
  "walkdir",
  "windows-sys 0.61.2",
+ "xxhash-rust",
 ]
 
 [[package]]
@@ -9700,6 +9701,12 @@ name = "xmlwriter"
 version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ec7a2a501ed189703dba8b08142f057e887dfc4b2cc4db2d343ac6376ba3e0b9"
+
+[[package]]
+name = "xxhash-rust"
+version = "0.8.21"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "40de123dbb523ebcc00d61ec01840ad192578afc378d859f3429caa38308fad5"
 
 [[package]]
 name = "y4m"

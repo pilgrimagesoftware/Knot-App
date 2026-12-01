@@ -226,8 +226,12 @@ fn run_zed_cli(cli: &Path, folder: &str) -> bool {
 ///
 /// The return value is read, unlike `open_folder`'s: a row that could not be
 /// opened has to say so rather than looking like it did nothing.
+///
+/// Only a web link is opened (`crate::link_policy::is_web_url`); anything
+/// else - a `file:` URL, another app's scheme, a path - returns `false`
+/// without reaching `open`, which would launch it.
 pub(crate) fn open_url(url: &str) -> bool {
-    run_open(&[], url)
+    crate::link_policy::is_web_url(url) && run_open(&[], url)
 }
 
 /// Percent-encodes everything but RFC 3986's unreserved characters, so a

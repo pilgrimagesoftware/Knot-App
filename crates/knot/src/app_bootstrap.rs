@@ -216,6 +216,8 @@ pub(crate) fn run() {
     // programs runs no git until the user trusts it.
     crate::repository_trust::install(settings.trusted_repositories.clone());
     quit_on_terminal_signals();
+    // Stale logs from older builds' hook scripts; off the UI thread.
+    crate::legacy_hook_logs::remove_in_background();
     // The one settings surface for the process, built before anything that
     // reads it. The MCP server thread starts below and outlives every window,
     // so it has to be the same surface the windows get rather than a second

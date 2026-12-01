@@ -30,6 +30,16 @@ repository's parent directory, SHALL wait for the user to confirm a dialog
 naming the requesting agent, the command and the folder. A denial or timeout
 SHALL return a tool error and create nothing.
 
+Every value the dialog shows SHALL be escaped so that control, line-separator,
+format (bidirectional and zero-width) and otherwise invisible characters
+appear written out rather than obeyed. The repository trust banner SHALL show
+git configuration values through the same escaping.
+
+A request whose call has stopped waiting SHALL NOT be offered for approval: it
+SHALL leave the queue when it times out, SHALL NOT be opened afterwards, and a
+dialog already open for it SHALL say that the request expired and SHALL NOT
+accept Allow.
+
 #### Scenario: The user confirms a shell command
 
 - **WHEN** an agent calls `create-agent` with `agentType: shell` and
@@ -41,6 +51,12 @@ SHALL return a tool error and create nothing.
 - **WHEN** the user declines the confirmation
 - **THEN** the call fails with a tool error and no agent, worktree or folder
   is created
+
+#### Scenario: The call times out while the dialog is open
+
+- **WHEN** the confirmation's timeout passes with its dialog still open
+- **THEN** the call fails with a tool error, the dialog says the request
+  expired, and clicking Allow neither answers nor closes it
 
 #### Scenario: A plain shell needs no confirmation
 
