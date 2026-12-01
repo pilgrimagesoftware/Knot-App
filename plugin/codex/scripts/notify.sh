@@ -10,8 +10,7 @@ source "$(dirname "$0")/post.sh"
 json="$1"
 event_type=$(echo "$json" | jq -r '.type')
 
-skwad_log "Notify" "event_type=$event_type agent_id=$KNOT_AGENT_ID"
-skwad_log "Notify" "payload=$json"
+knot_hook_log "Notify" "event_type=$event_type agent_id=$KNOT_AGENT_ID"
 
 if [ -z "$KNOT_AGENT_ID" ]; then
   exit 0
