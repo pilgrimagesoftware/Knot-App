@@ -259,10 +259,13 @@ can open on its own. Knot reads this from Claude Code; an agent that doesn't say
 subagent's shows them in the conversation as before.
 
 An active turn shows a turn-in-progress indicator as the conversation's last row,
-below any permission prompt. Beside it, the turn's running time and roughly how much it has written, as
-Claude Code shows them: `42s · ~1.2k tokens`. The time is exact; the token count is an estimate
-from the text the agent has streamed (about four characters to a token), so a turn that spends a
-long time thinking reads low.
+below any permission prompt. Beside it, the turn's running time and roughly how many tokens it has
+sent and received, as Claude Code shows them: `42s · ~1.2k tokens`. The time is exact. The token
+count is the larger of two readings: how far the agent reports its context window has grown during
+the turn (this includes thinking and tool results), and an estimate at about four characters to a
+token over everything the turn streamed: the agent's and its subagents' text, and each tool call's
+input and output. An agent that doesn't report its context usage gets only the estimate, which
+reads low for a turn that mostly thinks.
 
 A permission request appears inline with its options as buttons, names the tool it is for, and
 blocks further prompts until you answer. A message sent while a response is in progress is queued
