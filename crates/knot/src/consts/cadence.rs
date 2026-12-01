@@ -127,3 +127,8 @@ pub(crate) const MCP_STATE_POLL_INTERVAL: Duration = Duration::from_millis(500);
 /// How long a message the user jumped to from the pin strip stays
 /// highlighted, fading out (#526).
 pub(crate) const PIN_FLASH_DURATION: Duration = Duration::from_millis(1400);
+
+/// How often an open MCP confirmation dialog checks whether its call has
+/// stopped waiting, so it can say the request expired. The call's timeout is
+/// minutes; half a second is soon enough to read and costs a lock per tick.
+pub(crate) const MCP_CONFIRM_EXPIRY_POLL_INTERVAL: Duration = Duration::from_millis(500);

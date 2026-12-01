@@ -295,3 +295,40 @@ async fn an_agent_has_at_most_one_call_waiting() {
     assert!(shown.is_some(), "asking again after an answer is allowed");
     assert_eq!(result.is_error, None, "{:?}", result.content);
 }
+
+fn plain_request(requester: Uuid) -> ConfirmationRequest {
+    ConfirmationRequest { requester,
+                          requester_name: "Builder".to_owned(),
+                          command: Some("make".to_owned()),
+                          folder: "/tmp/project".into(),
+                          distant_worktree: false }
+}
+
+/// A request that timed out is gone from the queue: no window can show it
+/// afterwards, and unanswered requests do not pile up. One still waited on
+/// stays.
+#[tokio::test]
+async fn a_timed_out_request_leaves_the_queue() {
+    let queue = ConfirmationQueue::default();
+    let (waiting, _answered) = PendingConfirmation::new(plain_request(Uuid::new_v4()));
+    queue.lock().push(waiting);
+
+    let confirmed = await_confirmation(Some(&queue),
+                                       plain_request(Uuid::new_v4()),
+                                       Duration::from_millis(20)).await;
+
+    assert!(!confirmed);
+    let left = queue.lock();
+    assert_eq!(left.len(), 1, "only the request still waited on");
+    assert!(!left[0].is_abandoned());
+}
+
+#[test]
+fn a_request_nobody_waits_for_is_abandoned() {
+    let (pending, answered) = PendingConfirmation::new(plain_request(Uuid::new_v4()));
+    assert!(!pending.is_abandoned());
+
+    drop(answered);
+
+    assert!(pending.is_abandoned());
+}

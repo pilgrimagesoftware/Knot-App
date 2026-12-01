@@ -22,7 +22,7 @@ mod transcript;
 
 pub use auth::{
     AgentCredentials, CredentialKind, CredentialRegistry, Principal, RefusalKind, RefusalLog,
-    RefusalSource, Route, Secret,
+    RefusalSource, Route, Secret, credential_pattern,
 };
 pub use backoff::backoff_delay;
 pub use consts::{DEFAULT_PORT, LOG_FILE_NAME};

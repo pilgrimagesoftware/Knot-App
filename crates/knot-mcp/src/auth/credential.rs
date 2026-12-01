@@ -22,6 +22,10 @@ pub enum CredentialKind {
 }
 
 impl CredentialKind {
+    /// Every kind, for whatever must cover them all - the redaction pattern
+    /// in particular. A new kind goes here as well as in [`Self::prefix`].
+    pub const ALL: [Self; 3] = [Self::AgentTool, Self::AgentHooks, Self::Client];
+
     /// The prefix every value of this kind starts with.
     pub fn prefix(self) -> &'static str {
         match self {
@@ -30,6 +34,35 @@ impl CredentialKind {
             Self::Client => consts::CLIENT_TOKEN_PREFIX,
         }
     }
+}
+
+/// A regular expression matching a credential of any kind Knot issues, for
+/// the scrubbers that keep them out of the app log and bug reports.
+///
+/// Built from [`CredentialKind::prefix`], so a new kind or a changed prefix
+/// is redacted without anyone editing a pattern by hand. Text rather than a
+/// compiled `Regex`: this crate does not depend on `regex`, and one caller
+/// matches bytes, the other `str`. No word boundary in front, so a
+/// credential glued to the end of another word is redacted too.
+#[must_use]
+pub fn credential_pattern() -> String {
+    let prefixes: Vec<String> = CredentialKind::ALL.iter()
+                                                   .map(|kind| escape(kind.prefix()))
+                                                   .collect();
+    format!("(?:{})[A-Za-z0-9_-]{{16,}}", prefixes.join("|"))
+}
+
+/// `text` with every character that is not a letter, digit or underscore
+/// escaped, so a prefix matches only itself.
+fn escape(text: &str) -> String {
+    let mut escaped = String::with_capacity(text.len());
+    for character in text.chars() {
+        if !(character.is_ascii_alphanumeric() || character == '_') {
+            escaped.push('\\');
+        }
+        escaped.push(character);
+    }
+    escaped
 }
 
 /// A credential's value.
