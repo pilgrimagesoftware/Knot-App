@@ -149,8 +149,9 @@ pub(super) fn stamped(at: OffsetDateTime, line: &[u8]) -> Vec<u8> {
     out
 }
 
-/// `line` with every Knot MCP credential (`knot_a_`, `knot_h_`, `knot_c_`)
-/// replaced by `<knot-credential>`.
+/// `line` with every Knot MCP credential replaced by `<knot-credential>`,
+/// matched by [`knot_mcp::credential_pattern`] - the same pattern the
+/// bug-report scrubber uses, built from the credential prefixes.
 ///
 /// Knot never prints one, but this file also takes adapters' stderr and the
 /// errors they return. An adapter that echoes its MCP configuration in a
@@ -160,11 +161,17 @@ pub(super) fn stamped(at: OffsetDateTime, line: &[u8]) -> Vec<u8> {
 #[cfg(unix)]
 pub(super) fn redact_credentials(line: &[u8]) -> std::borrow::Cow<'_, [u8]> {
     static CREDENTIAL: std::sync::LazyLock<regex::bytes::Regex> = std::sync::LazyLock::new(|| {
-        regex::bytes::Regex::new(r"knot_[ahc]_[A-Za-z0-9_-]{16,}")
-                .expect("the credential pattern is fixed and valid")
+        regex::bytes::Regex::new(&knot_mcp::credential_pattern())
+                .expect("the credential pattern is built from fixed prefixes")
     });
     // Most lines name no credential; skip the regex for them.
-    if !line.windows(5).any(|window| window == b"knot_") {
+    let names_a_prefix = knot_mcp::CredentialKind::ALL.iter().any(|kind| {
+                                                                 let prefix =
+                                                                     kind.prefix().as_bytes();
+                                                                 line.windows(prefix.len())
+                                                                     .any(|window| window == prefix)
+                                                             });
+    if !names_a_prefix {
         return std::borrow::Cow::Borrowed(line);
     }
     CREDENTIAL.replace_all(line, &b"<knot-credential>"[..])

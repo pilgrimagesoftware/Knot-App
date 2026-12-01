@@ -14,7 +14,7 @@ mod principal;
 mod refusals;
 mod registry;
 
-pub use credential::{CredentialKind, Secret};
+pub use credential::{CredentialKind, Secret, credential_pattern};
 pub use principal::{Principal, Route};
 pub use refusals::{RefusalKind, RefusalLog, RefusalSource};
 pub use registry::{AgentCredentials, CredentialRegistry};
