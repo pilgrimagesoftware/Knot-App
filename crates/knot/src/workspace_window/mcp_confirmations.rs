@@ -16,6 +16,7 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::button::ButtonVariant;
 use gpui_kit::component::button::ButtonVariants as _;
 use gpui_kit::{InteractiveElement as _, ParentElement as _, Styled as _, div};
+use knot_git::visible;
 use knot_mcp_tools::{ConfirmationRequest, PendingConfirmation};
 use parking_lot::Mutex;
 
@@ -60,7 +61,7 @@ impl WorkspaceWindow {
 
 /// The dialog's text for `request`.
 ///
-/// Every value from the call is shown through [`visible::visible`], so a
+/// Every value from the call is shown through [`knot_git::visible`], so a
 /// command or path cannot hide part of itself from the person approving it.
 pub(in crate::workspace_window) fn body(request: &ConfirmationRequest) -> String {
     let folder = visible(&request.folder.display().to_string());
@@ -141,10 +142,6 @@ fn answer(slot: &Mutex<Option<PendingConfirmation>>, confirmed: bool) {
         pending.answer(confirmed);
     }
 }
-
-mod visible;
-
-use visible::visible;
 
 #[cfg(test)]
 mod tests;

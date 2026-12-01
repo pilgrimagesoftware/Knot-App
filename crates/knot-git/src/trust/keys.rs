@@ -17,6 +17,8 @@
 
 use std::fmt;
 
+use crate::visible::visible;
+
 /// One repository configuration entry that names a program, as git reports
 /// it: section and key lower-cased, a subsection as written.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -54,19 +56,6 @@ impl fmt::Display for ProgramSetting {
         }
         write!(f, "{}={}", visible(&self.key), self.visible_value())
     }
-}
-
-fn visible(text: &str) -> String {
-    text.chars()
-        .map(|character| {
-            if character.is_ascii_control() {
-                format!("\\x{:02x}", u32::from(character))
-            }
-            else {
-                character.to_string()
-            }
-        })
-        .collect()
 }
 
 /// Whether `key` (as `git config --list` prints it) set to `value` makes git
@@ -181,7 +170,26 @@ mod tests {
                                        key:       "filter.x.clean".to_owned(),
                                        value:     "safe\u{15}\rrm -rf ~".to_owned(), };
 
-        assert_eq!(setting.to_string(), "filter.x.clean=safe\\x15\\x0drm -rf ~");
+        assert_eq!(setting.to_string(),
+                   "filter.x.clean=safe\\u{15}\\u{d}rm -rf ~");
+    }
+
+    /// The trust banner shows the entry through `Display`: a value that
+    /// reorders or hides part of itself is written out, as in the MCP
+    /// confirmation dialog, and saved as configured.
+    #[test]
+    fn bidi_and_zero_width_characters_are_written_out() {
+        let setting = ProgramSetting { submodule: Some("lib\u{200b}".to_owned()),
+                                       key:       "core.pager".to_owned(),
+                                       value:     "less\u{202e}hs.txt\u{200d}".to_owned(), };
+
+        let shown = setting.to_string();
+
+        assert_eq!(shown,
+                   "[lib\\u{200b}] core.pager=less\\u{202e}hs.txt\\u{200d}");
+        assert!(!shown.contains(['\u{202e}', '\u{200b}', '\u{200d}']));
+        assert_eq!(setting.fingerprint(),
+                   "[lib\u{200b}] core.pager=less\u{202e}hs.txt\u{200d}");
     }
 
     #[test]
