@@ -157,3 +157,44 @@ fn control_and_format_characters_are_shown_not_obeyed() {
     // The template's own line breaks are the dialog's, not the command's.
     assert_eq!(super::visible("make\ntest"), "make\\u{a}test");
 }
+
+/// A request whose call stopped waiting is dropped, not shown: Allow could
+/// not reach anyone.
+#[gpui_kit::test]
+fn an_abandoned_request_is_never_shown(cx: &mut TestAppContext) {
+    let (mut fixture, queue, answered) = queued(cx);
+    drop(answered);
+
+    assert!(!shown(&mut fixture));
+    assert!(queue.lock().is_empty(), "nor kept for another window");
+}
+
+/// The call timed out while the dialog was open: it says the request
+/// expired, and Allow no longer answers or closes it.
+#[gpui_kit::test]
+fn an_open_dialog_stops_offering_allow_once_its_call_gives_up(cx: &mut TestAppContext) {
+    let (mut fixture, _queue, answered) = queued(cx);
+    assert!(shown(&mut fixture));
+
+    drop(answered);
+    fixture.window
+           .executor()
+           .advance_clock(crate::consts::MCP_CONFIRM_EXPIRY_POLL_INTERVAL * 2);
+    fixture.window.run_until_parked();
+    let allow = fixture.window
+                       .debug_bounds("mcp-confirm-allow")
+                       .expect("the Allow button is still drawn");
+    fixture.window
+           .simulate_click(allow.center(), gpui_kit::Modifiers::none());
+    fixture.window.run_until_parked();
+
+    assert!(fixture.window
+                   .update(|window, cx| window.has_active_dialog(cx)),
+            "a disabled Allow does nothing");
+}
+
+#[test]
+fn the_expired_notice_resolves() {
+    let notice = knot_core::l10n::t("mcp_confirm.expired");
+    assert!(!notice.contains("mcp_confirm."), "{notice}");
+}

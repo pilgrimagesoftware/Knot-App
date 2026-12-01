@@ -6,15 +6,17 @@
 //! window that owns the requesting agent claims it on its repaint poll and
 //! shows one dialog per request. Allow answers yes; Deny, Escape, or the
 //! dialog going away unanswered answers no, and the call fails with nothing
-//! created. The call's own timeout answers no if nobody does.
+//! created. The call's own timeout answers no if nobody does; a request the
+//! call has stopped waiting for is never opened, and a dialog already open
+//! for one says it expired and stops offering Allow.
 
 use std::sync::Arc;
 
 use gpui_kit::Context;
-use gpui_kit::component::WindowExt;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::button::ButtonVariant;
 use gpui_kit::component::button::ButtonVariants as _;
+use gpui_kit::component::{Disableable as _, WindowExt};
 use gpui_kit::{InteractiveElement as _, ParentElement as _, Styled as _, div};
 use knot_git::visible;
 use knot_mcp_tools::{ConfirmationRequest, PendingConfirmation};
@@ -35,8 +37,12 @@ impl WorkspaceWindow {
         };
         let mine = self.workspace_agent_ids();
         // Taken out and the rest put back, so the queue's lock and the
-        // store's are never held together.
-        let waiting = std::mem::take(&mut *queue.lock());
+        // store's are never held together. A request whose call stopped
+        // waiting is dropped here rather than shown: Allow could not reach it.
+        let waiting: Vec<PendingConfirmation> =
+            std::mem::take(&mut *queue.lock()).into_iter()
+                                              .filter(|pending| !pending.is_abandoned())
+                                              .collect();
         if waiting.is_empty() {
             return;
         }
@@ -93,14 +99,27 @@ pub(in crate::workspace_window) fn body(request: &ConfirmationRequest) -> String
 /// any other way: an agent can raise this dialog while the user is typing,
 /// and a keystroke meant for something else must not approve a command
 /// (review of #522).
+///
+/// If the call stops waiting while the dialog is open, the dialog says so
+/// and Allow is disabled: [`watch_for_expiry`] redraws it once that happens.
 fn open(pending: PendingConfirmation, window: &mut gpui_kit::Window, cx: &mut gpui_kit::App) {
     let text = body(&pending.request);
     let slot = Arc::new(Mutex::new(Some(pending)));
+    watch_for_expiry(Arc::downgrade(&slot), window, cx);
     window.open_alert_dialog(cx, move |alert, _, _| {
               let (on_enter, on_escape) = (Arc::clone(&slot), Arc::clone(&slot));
+              let expired = slot.lock()
+                                .as_ref()
+                                .is_some_and(PendingConfirmation::is_abandoned);
+              let description = if expired {
+                  knot_core::l10n::t("mcp_confirm.expired").to_string()
+              }
+              else {
+                  text.clone()
+              };
               alert.title(knot_core::l10n::t("mcp_confirm.title"))
-                   .description(text.clone())
-                   .footer(footer(Arc::clone(&slot)))
+                   .description(description)
+                   .footer(footer(Arc::clone(&slot), expired))
                    .on_ok(move |_, _, _| {
                        answer(&on_enter, false);
                        true
@@ -112,9 +131,40 @@ fn open(pending: PendingConfirmation, window: &mut gpui_kit::Window, cx: &mut gp
           });
 }
 
+/// Redraws the window once the request in `slot` is abandoned, so its open
+/// dialog shows that it expired without waiting for unrelated input. Holds
+/// the slot weakly: the dialog owns it, and closing the dialog ends the
+/// watch.
+fn watch_for_expiry(slot: std::sync::Weak<Mutex<Option<PendingConfirmation>>>,
+                    window: &mut gpui_kit::Window, cx: &mut gpui_kit::App) {
+    window.spawn(cx, async move |cx| {
+              loop {
+                  cx.background_executor()
+                    .timer(crate::consts::MCP_CONFIRM_EXPIRY_POLL_INTERVAL)
+                    .await;
+                  let Some(slot) = slot.upgrade()
+                  else {
+                      break;
+                  };
+                  let abandoned = slot.lock().as_ref().map(PendingConfirmation::is_abandoned);
+                  match abandoned {
+                      // Answered: the dialog is closing.
+                      None => break,
+                      Some(true) => {
+                          let _ = cx.update(|window, _| window.refresh());
+                          break;
+                      }
+                      Some(false) => {}
+                  }
+              }
+          })
+          .detach();
+}
+
 /// Deny and Allow, Deny first and the default; Allow answers only to a
-/// click.
-fn footer(slot: Arc<Mutex<Option<PendingConfirmation>>>) -> impl gpui_kit::IntoElement {
+/// click, and not at all once the request has `expired`.
+fn footer(slot: Arc<Mutex<Option<PendingConfirmation>>>, expired: bool)
+          -> impl gpui_kit::IntoElement {
     let deny = Arc::clone(&slot);
     gpui_kit::base::h_flex().w_full()
                             .justify_end()
@@ -130,6 +180,7 @@ fn footer(slot: Arc<Mutex<Option<PendingConfirmation>>>) -> impl gpui_kit::IntoE
                                         .child(Button::new("mcp-confirm-allow")
                                                    .label(knot_core::l10n::t("mcp_confirm.allow"))
                                                    .with_variant(ButtonVariant::Danger)
+                                                   .disabled(expired)
                                                    .on_click(move |_, window, cx| {
                                                        answer(&slot, true);
                                                        window.close_dialog(cx);
