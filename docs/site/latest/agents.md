@@ -143,7 +143,11 @@ opening (Open In…, Markdown Files, Config Files), and session actions (Deactiv
 Lock Agent or Unlock Agent, Restart Agent, Remove Agent), showing the items that apply. A companion
 shows only Edit Agent…, Open In…, and Remove Agent; a shell agent hides Register Agent. Fork carries
 the source's conversation into a new agent, Duplicate copies the agent without it, and Register Agent
-re-sends the registration prompt by hand.
+re-sends the registration prompt by hand. A duplicate is set up like its source: folder, type, avatar,
+persona, activation mode, description, capabilities, cost tier, model and other session settings,
+startup prompt, schedule and idle policy. Its schedule waits for the next occurrence, so a run the
+source has just had doesn't start the copy too. It isn't locked, and it follows the Autopilot setting
+in Settings, whatever the source's.
 
 **Config Files** lists where the agent's type keeps its configuration: the user-level files first
 (for Claude, `~/.claude.json` and `~/.claude/settings.json`; for Codex, `config.toml` under
@@ -255,10 +259,13 @@ can open on its own. Knot reads this from Claude Code; an agent that doesn't say
 subagent's shows them in the conversation as before.
 
 An active turn shows a turn-in-progress indicator as the conversation's last row,
-below any permission prompt. Beside it, the turn's running time and roughly how much it has written, as
-Claude Code shows them: `42s · ~1.2k tokens`. The time is exact; the token count is an estimate
-from the text the agent has streamed (about four characters to a token), so a turn that spends a
-long time thinking reads low.
+below any permission prompt. Beside it, the turn's running time and roughly how many tokens it has
+sent and received, as Claude Code shows them: `42s · ~1.2k tokens`. The time is exact. The token
+count is the larger of two readings: how far the agent reports its context window has grown during
+the turn (this includes thinking and tool results), and an estimate at about four characters to a
+token over everything the turn streamed: the agent's and its subagents' text, and each tool call's
+input and output. An agent that doesn't report its context usage gets only the estimate, which
+reads low for a turn that mostly thinks.
 
 A permission request appears inline with its options as buttons, names the tool it is for, and
 blocks further prompts until you answer. A message sent while a response is in progress is queued

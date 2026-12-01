@@ -18,6 +18,7 @@ use uuid::Uuid;
 use super::message::PanelMessage;
 use super::message::ShellCard;
 use super::message::ToolCallCard;
+use super::turn_progress::TurnTally;
 
 /// Folded state for one ACP session, per `acp-panel-ui`'s streaming
 /// message and permission-prompt requirements.
@@ -53,9 +54,9 @@ pub struct PanelState {
     pub turn_active:                bool,
     /// When the running turn began - the prompt that started it (#35).
     pub turn_started_at:            Option<SystemTime>,
-    /// Characters of reply streamed in the running turn, for its token
-    /// estimate (#35).
-    pub turn_text_chars:            usize,
+    /// What the running turn has sent and received, for its token count
+    /// (#35, #531).
+    pub(super) turn_tally:          TurnTally,
     /// The usage limit the last turn ended on, if it ended on one (#318):
     /// the agent shows "Session limit" until the user sends again. Set by
     /// [`Self::push_error`], cleared by the next prompt.
@@ -198,7 +199,7 @@ impl PanelState {
         self.push_message(PanelMessage::User(text));
         self.turn_active = true;
         self.turn_started_at = Some(SystemTime::now());
-        self.turn_text_chars = 0;
+        self.turn_tally = TurnTally::starting_at(self.context_usage.map(|(used, _)| used));
         // A new turn tries again; if the limit still holds, its error sets
         // this back.
         self.session_limit = None;

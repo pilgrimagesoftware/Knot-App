@@ -180,8 +180,9 @@ panel:
   copy_code: "Copy code"
   copied_code: "Copied code to clipboard"
   queued: "Queued"
-  # The working turn's time and its estimated tokens (#35), Claude Code's
-  # "(42s · 1.2k tokens)". The "~" marks the count as an estimate.
+  # The working turn's time and roughly how many tokens it has sent and
+  # received (#35, #531), Claude Code's "(42s · 1.2k tokens)". The "~" marks
+  # the count as an estimate.
   turn_progress_one: "%{elapsed} · ~%{tokens} token"
   turn_progress_other: "%{elapsed} · ~%{tokens} tokens"
   queued_inbox_nudge: "Queued inbox check"
