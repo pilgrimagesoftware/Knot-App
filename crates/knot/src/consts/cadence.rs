@@ -123,3 +123,7 @@ pub(crate) const FONT_PANEL_POLL_INTERVAL: Duration = Duration::from_millis(300)
 /// event, and the tick only notifies when the state differs from the one
 /// last drawn.
 pub(crate) const MCP_STATE_POLL_INTERVAL: Duration = Duration::from_millis(500);
+
+/// How long a message the user jumped to from the pin strip stays
+/// highlighted, fading out (#526).
+pub(crate) const PIN_FLASH_DURATION: Duration = Duration::from_millis(1400);

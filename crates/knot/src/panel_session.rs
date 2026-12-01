@@ -244,6 +244,19 @@ impl PanelSessionHandle {
     /// Records the user opening or closing one tool-call card, per
     /// `acp-panel-ui`'s "The user's choice outlives the automatic one"
     /// requirement.
+    /// Pins message `index`, or unpins it (#526) - see
+    /// `PanelState::toggle_pin`.
+    pub fn toggle_pin(&self, index: usize) {
+        self.state.lock().toggle_pin(index);
+        self.dirty.store(true, Ordering::SeqCst);
+    }
+
+    /// Unpins message `index` (#526).
+    pub fn unpin(&self, index: usize) {
+        self.state.lock().unpin(index);
+        self.dirty.store(true, Ordering::SeqCst);
+    }
+
     pub fn toggle_tool_call(&self, id: &str) {
         {
             let mut state = self.state.lock();

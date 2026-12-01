@@ -6,9 +6,11 @@
 //! different data model.
 //!
 //! `style` and `callbacks` are what a render is handed, `render` is the tree
-//! itself, and `message`, `rows`, `summary_row` and `tool_call` are the pieces
-//! it puts together. `panel_list` is the list a pane keeps across frames, and
-//! `markdown_rows` the reply state that has to outlive a row scrolling away.
+//! itself, and `message`, `response_actions`, `rows`, `summary_row` and
+//! `tool_call` are the pieces it puts together. `pins` and `pin_strip` draw
+//! the messages the user pinned (#526). `panel_list` is the list a pane keeps
+//! across frames, and `markdown_rows` the reply state that has to outlive a row
+//! scrolling away.
 //!
 //! Contract: `openspec/specs/acp-panel-ui/spec.md`.
 
@@ -18,8 +20,11 @@ mod find_text;
 mod markdown_rows;
 mod message;
 mod panel_list;
+mod pin_strip;
+mod pins;
 mod question_card;
 mod render;
+mod response_actions;
 mod rows;
 mod scroll;
 mod shell_card;
@@ -37,6 +42,7 @@ pub(crate) use find::{
     searched_text as find_searched_text,
 };
 pub(crate) use panel_list::PanelList;
+pub(crate) use pin_strip::{PinStrip, PinStripColors, render_pin_strip};
 pub(crate) use question_card::{QuestionAction, QuestionHooks, question_card_key_bindings};
 // The panel's own list is built by `PanelList::new`; only the scroll tests'
 // fixed-row probe needs the overdraw on its own.
