@@ -303,7 +303,7 @@ fn details(form: &Form, cx: &App) -> AnyElement {
 /// something that looks local or private.
 fn review(text: &Entity<TextareaState>, cx: &App) -> AnyElement {
     let value = text.read(cx).value();
-    let flagged = publish::has_local_values(&value, crate::bug_report::home_dir().as_deref());
+    let flagged = publish::has_local_values(&value, std::env::var("HOME").ok().as_deref());
     v_flex().gap_3()
             .child(div().text_sm()
                         .text_color(cx.theme().muted_foreground)

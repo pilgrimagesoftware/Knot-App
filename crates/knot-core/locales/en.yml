@@ -648,62 +648,52 @@ about:
     fonts: "Adamina, Manrope and JetBrains Mono — SIL Open Font License 1.1"
 
 # The issue-report dialog opened from Help > Report an Issue….
-bug_report:
+# Postillion's dialog looks these up by name; `{...}` markers are filled in
+# by Postillion.
+report_issue:
   title: "Report an Issue"
   subject_label: "Subject"
-  kind_label: "Type"
+  subject_placeholder: "A short summary of the problem"
+  description_label: "Description"
+  description_placeholder: "What happened, what you expected, and how to reproduce it"
+  cancel: "Cancel"
+  report: "Report"
+  reporting: "Filing the issue…"
+  route:
+    checking: "Checking the GitHub CLI…"
+    gh: "Report files the issue on GitHub through the GitHub CLI."
+    browser: "The GitHub CLI is missing or not signed in (run gh auth login), so Report opens the issue in your browser to post."
+    unavailable: "Report needs the GitHub CLI, which is missing or not signed in."
+  filed: "Issue filed: {issue}"
+  filed_title: "Issue reported"
+  fallback: "The GitHub CLI could not file the issue ({reason}), so it opened in your browser instead."
+  failed: "The issue could not be filed: {reason}"
+  filed_screenshots: "Issue filed: {issue}. Drag your screenshots from Finder onto the issue page to add them."
+  filed_screenshots_by_hand: "Issue filed: {issue}. Attach your screenshots to it on the issue page."
+  screenshots:
+    heading: "Screenshots"
+    body_note: "The reporter is adding these screenshots to the issue:"
+    add: "Add Screenshots…"
+    remove: "Remove"
+    skipped: "{count} file(s) skipped: only PNG, JPEG and GIF images are kept, up to 5."
+  logs:
+    heading: "Attached logs"
+    by_hand: "{log}: please attach {path} to this issue."
+    unreadable: "{log} could not be read."
+    app: "Application log"
+    mcp: "MCP server log"
+  browser_files_by_hand: "Attach your screenshots and logs to the issue in your browser."
+  truncated: "[Truncated: too long for an issue.]"
+  # Knot's own, beside Postillion's keys above.
   kind:
     bug: "Bug"
     feature: "Feature request"
-  subject_placeholder: "A short summary of the problem"
   feature_subject_placeholder: "A short summary of the idea"
   feature_description_placeholder: "What you would like Knot to do, and why it would help"
-  description_label: "Description"
-  description_placeholder: "What happened, what you expected, and how to reproduce it"
-  diagnostics_label: "Diagnostics"
-  diagnostics_hint: "Attached to the report. Select the text to copy it."
-  diagnostics_collecting: "Collecting diagnostics…"
   diagnostics:
     app: "App"
     os: "OS"
     arch: "Architecture"
-  # #270: how Report will send the issue, shown beside the buttons rather
-  # than filed with the diagnostics.
-  delivery:
-    checking: "Checking the GitHub CLI…"
-    gh: "Report files the issue on GitHub through the GitHub CLI."
-    missing: "The GitHub CLI is not installed, so Report opens the issue in your browser to post. Attached logs are shown in Finder as scrubbed copies to drag in."
-    unauthenticated: "The GitHub CLI is not signed in (run gh auth login), so Report opens the issue in your browser to post. Attached logs are shown in Finder as scrubbed copies to drag in."
-    failed: "The GitHub CLI could not be checked (%{reason}), so Report opens the issue in your browser to post. Attached logs are shown in Finder as scrubbed copies to drag in."
-  submitting: "Filing the issue…"
-  filed: "Issue filed: %{url}"
-  failed: "The issue could not be filed: %{error}"
-  browser_ready: "The report was not filed automatically. It is ready to post in your browser."
-  browser_failed: "The browser could not be opened. Your report is still here."
-  # #566: what a filed or handed-off report says when it names screenshots.
-  # GitHub takes no upload with an issue, so the user drags them in.
-  filed_screenshots: "Issue filed: %{url}. Drag your screenshots from Finder onto the issue page to add them."
-  filed_screenshots_by_hand: "Issue filed: %{url}. Attach your screenshots to it on the issue page."
-  browser_ready_screenshots: "The report was not filed automatically. It is ready to post in your browser: drag your screenshots from Finder onto the page."
-  browser_ready_screenshots_by_hand: "The report was not filed automatically. It is ready to post in your browser: attach your screenshots on the page."
-  cancel: "Cancel"
-  report: "Report"
-  logs:
-    label: "Logs"
-    hint: "Attaches the end of each chosen log. Logs can include file paths and agent names."
-    app: "Application log"
-    mcp: "MCP server log"
-    unreadable: "%{log}: nothing to attach at %{path}."
-    attach_by_hand: "%{log}: please attach %{path} to this issue."
-    no_directory: "(no log directory)"
-  # The screenshots a report names (#566).
-  screenshots:
-    label: "Screenshots"
-    hint: "PNG, JPEG or GIF, up to %{max}. GitHub cannot upload them with the issue, so Knot names them in the report and shows them in Finder for you to drag in."
-    add: "Add Screenshots…"
-    remove: "Remove %{name}"
-    skipped: "Skipped %{files}: only PNG, JPEG and GIF images are kept, up to %{max}."
-    body_note: "The reporter is adding these screenshots to the issue:"
 
 agent_editor:
   title_new: "New Agent"

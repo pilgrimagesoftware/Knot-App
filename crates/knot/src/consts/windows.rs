@@ -8,19 +8,6 @@
 /// an empty one.
 pub(crate) const WORKSPACE_DIALOG_WIDTH: f32 = 360.;
 
-/// The report window's width, also its minimum: the diagnostics block's
-/// longest line - the app name, version, build date and commit - should fit
-/// without wrapping, so it reads as the one line it is when pasted.
-pub(crate) const BUG_REPORT_WINDOW_WIDTH: f32 = 560.;
-
-/// The report window's opening height: the whole form, logs and screenshots
-/// included, without scrolling.
-pub(crate) const BUG_REPORT_WINDOW_HEIGHT: f32 = 760.;
-
-/// How short the report window may be made; below its opening height the
-/// form scrolls above the fixed Cancel / Report row.
-pub(crate) const BUG_REPORT_WINDOW_MIN_HEIGHT: f32 = 420.;
-
 /// How much of a restored window's top edge has to land on a display for the
 /// user to be able to grab it: the workspace title bar's height, so the whole
 /// bar is reachable rather than a sliver of it.

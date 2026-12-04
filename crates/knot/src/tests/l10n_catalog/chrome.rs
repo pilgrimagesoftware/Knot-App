@@ -29,48 +29,50 @@ fn about_window_labels_resolve() {
 
 /// Every word the bug-report dialog and its menu item show, per
 /// `bug-reporting`'s localization requirement. A missing key would ship the
-/// key string itself as a label, a forge state or a status message.
+/// key string itself as a label, a route line or a status message.
 #[test]
-fn bug_report_labels_resolve() {
-    for key in ["menu.help.report_issue",
-                "bug_report.title",
-                "bug_report.kind_label",
-                "bug_report.subject_label",
-                "bug_report.subject_placeholder",
-                "bug_report.description_label",
-                "bug_report.description_placeholder",
-                "bug_report.diagnostics_label",
-                "bug_report.diagnostics_hint",
-                "bug_report.diagnostics_collecting",
-                "bug_report.diagnostics.app",
-                "bug_report.diagnostics.os",
-                "bug_report.diagnostics.arch",
-                "bug_report.delivery.checking",
-                "bug_report.delivery.gh",
-                "bug_report.delivery.missing",
-                "bug_report.delivery.unauthenticated",
-                "bug_report.delivery.failed",
-                "bug_report.submitting",
-                "bug_report.filed",
-                "bug_report.failed",
-                "bug_report.browser_ready",
-                "bug_report.browser_failed",
-                "bug_report.filed_screenshots",
-                "bug_report.filed_screenshots_by_hand",
-                "bug_report.browser_ready_screenshots",
-                "bug_report.browser_ready_screenshots_by_hand",
-                "bug_report.screenshots.label",
-                "bug_report.screenshots.hint",
-                "bug_report.screenshots.add",
-                "bug_report.screenshots.remove",
-                "bug_report.screenshots.skipped",
-                "bug_report.screenshots.body_note",
-                "bug_report.cancel",
-                "bug_report.report"]
+fn report_issue_labels_resolve() {
+    use postillion::ui::keys::*;
+
+    for key in [TITLE,
+                SUBJECT_LABEL,
+                SUBJECT_PLACEHOLDER,
+                DESCRIPTION_LABEL,
+                DESCRIPTION_PLACEHOLDER,
+                CANCEL,
+                REPORT,
+                REPORTING,
+                ROUTE_CHECKING,
+                ROUTE_GH,
+                ROUTE_BROWSER,
+                ROUTE_UNAVAILABLE,
+                FILED,
+                FILED_TITLE,
+                FALLBACK,
+                FAILED,
+                SCREENSHOTS_HEADING,
+                SCREENSHOTS_BODY_NOTE,
+                SCREENSHOTS_ADD,
+                SCREENSHOTS_REMOVE,
+                SCREENSHOTS_SKIPPED,
+                FILED_SCREENSHOTS,
+                FILED_SCREENSHOTS_BY_HAND,
+                LOGS_HEADING,
+                LOGS_BY_HAND,
+                LOGS_UNREADABLE,
+                BROWSER_FILES_BY_HAND,
+                TRUNCATED,
+                "report_issue.kind.bug",
+                "report_issue.kind.feature",
+                "report_issue.feature_subject_placeholder",
+                "report_issue.feature_description_placeholder",
+                "report_issue.diagnostics.app",
+                "report_issue.diagnostics.os",
+                "report_issue.diagnostics.arch",
+                "report_issue.logs.app",
+                "report_issue.logs.mcp"]
     {
-        assert_ne!(knot_core::l10n::t(key),
-                   key,
-                   "{key} is missing from the catalog");
+        assert!(crate::bug_report::lookup(key).is_some(), "{key} is missing");
     }
 }
 
