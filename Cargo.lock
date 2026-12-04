@@ -2433,7 +2433,7 @@ dependencies = [
 [[package]]
 name = "gpui-base"
 version = "0.12.0"
-source = "git+https://github.com/pilgrimagesoftware/gpui-kit?branch=knot%2Ftable-columns-0.12.0#d514b587bef6318c6edfdf260475fdcf1fe2ff64"
+source = "git+https://github.com/pilgrimagesoftware/gpui-kit?rev=94a1833ccb514ba0121f82313fcea828fd4eb02f#94a1833ccb514ba0121f82313fcea828fd4eb02f"
 dependencies = [
  "aho-corasick",
  "anyhow",
@@ -2446,6 +2446,7 @@ dependencies = [
  "gpui-pre-macros",
  "gpui-pre-sum-tree",
  "html5ever",
+ "icu_segmenter",
  "image",
  "instant",
  "itertools 0.14.0",
@@ -2902,7 +2903,7 @@ dependencies = [
 [[package]]
 name = "gpui-pre"
 version = "0.3.15"
-source = "git+https://github.com/pilgrimagesoftware/gpui-pre?branch=knot%2Fmenu-alternates-0.3.15#06418cc5165bdcc08a7abad50bd558d85ca73774"
+source = "git+https://github.com/pilgrimagesoftware/gpui-pre?rev=06418cc5165bdcc08a7abad50bd558d85ca73774#06418cc5165bdcc08a7abad50bd558d85ca73774"
 dependencies = [
  "accesskit 0.25.2",
  "anyhow",
@@ -3133,7 +3134,7 @@ dependencies = [
 [[package]]
 name = "gpui-pre-macos"
 version = "0.3.15"
-source = "git+https://github.com/pilgrimagesoftware/gpui-pre?branch=knot%2Fmenu-alternates-0.3.15#06418cc5165bdcc08a7abad50bd558d85ca73774"
+source = "git+https://github.com/pilgrimagesoftware/gpui-pre?rev=06418cc5165bdcc08a7abad50bd558d85ca73774#06418cc5165bdcc08a7abad50bd558d85ca73774"
 dependencies = [
  "accesskit 0.25.2",
  "accesskit_macos 0.27.2",

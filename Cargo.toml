@@ -80,7 +80,7 @@ gpui-terminal = { git = "https://github.com/pilgrimagesoftware/gpui-terminal", t
 # `docs/adr/0011-gpui-base-fork-on-0-12.md` records the commits and the exit
 # condition.
 [patch.crates-io]
-gpui-base = { git = "https://github.com/pilgrimagesoftware/gpui-kit", branch = "knot/table-columns-0.12.0" }
+gpui-base = { git = "https://github.com/pilgrimagesoftware/gpui-kit", rev = "94a1833ccb514ba0121f82313fcea828fd4eb02f" }
 # `gpui-pre` and `gpui-pre-macos` add native alternate menu items
 # (`MenuItem::alternate`, `NSMenuItem.alternate`), so the Agents menu shows
 # Restart with New Conversation in Restart Agent's place while Shift is held
@@ -88,5 +88,5 @@ gpui-base = { git = "https://github.com/pilgrimagesoftware/gpui-kit", branch = "
 # is no upstream repository for the snapshot to fork.
 # `docs/adr/0009-gpui-pre-menu-alternates.md` records the commit, the drafted
 # upstream PR and the exit condition.
-gpui-pre = { git = "https://github.com/pilgrimagesoftware/gpui-pre", branch = "knot/menu-alternates-0.3.15" }
-gpui-pre-macos = { git = "https://github.com/pilgrimagesoftware/gpui-pre", branch = "knot/menu-alternates-0.3.15" }
+gpui-pre = { git = "https://github.com/pilgrimagesoftware/gpui-pre", rev = "06418cc5165bdcc08a7abad50bd558d85ca73774" }
+gpui-pre-macos = { git = "https://github.com/pilgrimagesoftware/gpui-pre", rev = "06418cc5165bdcc08a7abad50bd558d85ca73774" }

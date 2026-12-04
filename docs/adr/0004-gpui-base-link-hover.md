@@ -1,7 +1,8 @@
 ---
 id: ADR-0004
 title: Publish the hovered link from the gpui-base fork
-status: accepted
+status: superseded
+superseded_by: ADR-0011
 date: 2026-10-30
 tags: [ui, dependencies, gpui-kit]
 ---

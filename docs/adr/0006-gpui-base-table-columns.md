@@ -1,7 +1,8 @@
 ---
 id: ADR-0006
 title: Size Markdown table columns in the gpui-base fork
-status: accepted
+status: superseded
+superseded_by: ADR-0011
 date: 2026-11-12
 tags: [ui, dependencies, gpui-kit, markdown]
 ---
