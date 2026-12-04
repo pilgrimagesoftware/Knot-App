@@ -34,7 +34,8 @@ fn about_window_labels_resolve() {
 fn report_issue_labels_resolve() {
     use postillion::ui::keys::*;
 
-    for key in [TITLE,
+    for key in ["menu.help.report_issue",
+                TITLE,
                 SUBJECT_LABEL,
                 SUBJECT_PLACEHOLDER,
                 DESCRIPTION_LABEL,

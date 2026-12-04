@@ -1,5 +1,4 @@
-//! Reads pull request state from GitHub through the `gh`
-//! CLI.
+//! Reads pull request state and open issues from GitHub through the `gh` CLI.
 //!
 //! Contract:
 //! `openspec/changes/pull-request-tracking/specs/pull-request-tracking/spec.
