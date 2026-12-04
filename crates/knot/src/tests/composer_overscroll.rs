@@ -20,7 +20,7 @@ use gpui_kit::Pixels;
 use gpui_kit::Point;
 use gpui_kit::Render;
 use gpui_kit::ScrollDelta;
-use gpui_kit::ScrollWheelEvent;
+use gpui_kit::ScrollEvent;
 use gpui_kit::Styled;
 use gpui_kit::TestAppContext;
 use gpui_kit::VisualTestContext;
@@ -96,10 +96,9 @@ fn move_caret(cx: &mut VisualTestContext, input: &Entity<PanelInputState>, posit
 
 /// Turns the wheel over the composer, content-upwards, by `distance`.
 fn wheel_down(cx: &mut VisualTestContext, distance: f32) {
-    cx.simulate_event(ScrollWheelEvent { position: INSIDE,
-                                         delta: ScrollDelta::Pixels(point(px(0.),
-                                                                          px(-distance))),
-                                         ..Default::default() });
+    cx.simulate_event(ScrollEvent { position: INSIDE,
+                                    delta: ScrollDelta::Pixels(point(px(0.), px(-distance))),
+                                    ..Default::default() });
     cx.run_until_parked();
 }
 

@@ -2,7 +2,16 @@
 //! syntax (`"cmd-alt-p"`) and the glyphs the user reads (`⌥⌘P`).
 
 use gpui_kit::Keystroke;
+use gpui_kit::OperatingSystem;
 use knot_core::ShortcutModifiers;
+
+/// What a stored `secondary-` modifier resolves against.
+const HOST_OS: OperatingSystem = if cfg!(target_os = "macos") {
+    OperatingSystem::Mac
+}
+else {
+    OperatingSystem::Linux
+};
 
 /// A single modified keystroke. Two chords are equal when their modifiers
 /// and key are, whatever order the source string named the modifiers in.
@@ -26,7 +35,7 @@ impl Chord {
         if source.split_whitespace().count() != 1 {
             return None;
         }
-        let keystroke = Keystroke::parse(source.trim()).ok()?;
+        let keystroke = Keystroke::parse_with_os(source.trim(), HOST_OS).ok()?;
         if keystroke.modifiers.function {
             return None;
         }

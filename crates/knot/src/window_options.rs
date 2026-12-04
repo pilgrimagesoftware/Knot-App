@@ -32,7 +32,7 @@ const TRAFFIC_LIGHT_INSET: f32 = 9.;
 /// it. Anything past that - a restored frame, traffic-light placement - the
 /// caller sets on the options it gets back.
 fn toolkit_bar_window(initial: Size<Pixels>, min: Size<Pixels>, cx: &App) -> WindowOptions {
-    WindowOptions { window_bounds: Some(WindowBounds::centered(initial, cx)),
+    WindowOptions { window_bounds: Some(WindowBounds::centered(None, initial, cx)),
                     window_min_size: Some(min),
                     ..TitleBar::window_options() }
 }
@@ -48,7 +48,7 @@ fn os_bar_window(title: Option<SharedString>, initial: Size<Pixels>, min: Option
                  -> WindowOptions {
     WindowOptions { titlebar: Some(gpui_kit::TitlebarOptions { title,
                                                                ..Default::default() }),
-                    window_bounds: Some(WindowBounds::centered(initial, cx)),
+                    window_bounds: Some(WindowBounds::centered(None, initial, cx)),
                     window_min_size: min,
                     ..WindowOptions::default() }
 }
@@ -265,7 +265,7 @@ pub(crate) fn import_window_options(cx: &App) -> WindowOptions {
             title: Some(knot_core::l10n::t("import.title").into()),
             ..Default::default()
         }),
-        window_bounds: Some(WindowBounds::centered(size(px(520.), px(600.)), cx)),
+        window_bounds: Some(WindowBounds::centered(None, size(px(520.), px(600.)), cx)),
         window_min_size: Some(size(px(420.), px(360.))),
         ..WindowOptions::default()
     }

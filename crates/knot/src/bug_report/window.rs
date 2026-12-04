@@ -105,7 +105,7 @@ fn window_options(cx: &App) -> WindowOptions {
                                                          Some(knot_core::l10n::t("bug_report.title")
                                                                   .into()),
                                                      ..Default::default() }),
-                    window_bounds: Some(WindowBounds::centered(size(px(BUG_REPORT_WINDOW_WIDTH),
+                    window_bounds: Some(WindowBounds::centered(None, size(px(BUG_REPORT_WINDOW_WIDTH),
                                                                     px(BUG_REPORT_WINDOW_HEIGHT)),
                                                                cx)),
                     window_min_size: Some(size(px(BUG_REPORT_WINDOW_WIDTH),

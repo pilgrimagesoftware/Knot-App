@@ -5,7 +5,7 @@
 //! (`gpui::Unbind`), and a payload action would give all nine one name, so
 //! unbinding one digit would unbind every digit.
 
-use gpui_kit::KeyBinding;
+use gpui_kit::Action;
 use gpui_kit::actions;
 
 actions!(knot_app,
@@ -34,27 +34,27 @@ actions!(knot_app,
           ToggleArtifacts,
           InsertPrompt]);
 
-/// Builds a context-less binding of one action to a chord string.
-pub(crate) type BindFn = fn(&str) -> KeyBinding;
+/// Builds one bindable action; the chord is bound to it at apply time.
+pub(crate) type BindFn = fn() -> Box<dyn Action>;
 
 /// The workspace family's binders, index 0 for digit 1.
-pub(crate) const SELECT_WORKSPACE: [BindFn; 9] = [|c| KeyBinding::new(c, SelectWorkspace1, None),
-                                                  |c| KeyBinding::new(c, SelectWorkspace2, None),
-                                                  |c| KeyBinding::new(c, SelectWorkspace3, None),
-                                                  |c| KeyBinding::new(c, SelectWorkspace4, None),
-                                                  |c| KeyBinding::new(c, SelectWorkspace5, None),
-                                                  |c| KeyBinding::new(c, SelectWorkspace6, None),
-                                                  |c| KeyBinding::new(c, SelectWorkspace7, None),
-                                                  |c| KeyBinding::new(c, SelectWorkspace8, None),
-                                                  |c| KeyBinding::new(c, SelectWorkspace9, None)];
+pub(crate) const SELECT_WORKSPACE: [BindFn; 9] = [|| Box::new(SelectWorkspace1),
+                                                  || Box::new(SelectWorkspace2),
+                                                  || Box::new(SelectWorkspace3),
+                                                  || Box::new(SelectWorkspace4),
+                                                  || Box::new(SelectWorkspace5),
+                                                  || Box::new(SelectWorkspace6),
+                                                  || Box::new(SelectWorkspace7),
+                                                  || Box::new(SelectWorkspace8),
+                                                  || Box::new(SelectWorkspace9)];
 
 /// The agent family's binders, index 0 for digit 1.
-pub(crate) const SELECT_AGENT: [BindFn; 9] = [|c| KeyBinding::new(c, SelectAgent1, None),
-                                              |c| KeyBinding::new(c, SelectAgent2, None),
-                                              |c| KeyBinding::new(c, SelectAgent3, None),
-                                              |c| KeyBinding::new(c, SelectAgent4, None),
-                                              |c| KeyBinding::new(c, SelectAgent5, None),
-                                              |c| KeyBinding::new(c, SelectAgent6, None),
-                                              |c| KeyBinding::new(c, SelectAgent7, None),
-                                              |c| KeyBinding::new(c, SelectAgent8, None),
-                                              |c| KeyBinding::new(c, SelectAgent9, None)];
+pub(crate) const SELECT_AGENT: [BindFn; 9] = [|| Box::new(SelectAgent1),
+                                              || Box::new(SelectAgent2),
+                                              || Box::new(SelectAgent3),
+                                              || Box::new(SelectAgent4),
+                                              || Box::new(SelectAgent5),
+                                              || Box::new(SelectAgent6),
+                                              || Box::new(SelectAgent7),
+                                              || Box::new(SelectAgent8),
+                                              || Box::new(SelectAgent9)];

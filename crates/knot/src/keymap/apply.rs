@@ -8,6 +8,7 @@
 //! grows by two entries per change, which a user-driven setting never makes
 //! matter.
 
+use gpui_kit::Action;
 use gpui_kit::App;
 use gpui_kit::Global;
 use gpui_kit::KeyBinding;
@@ -22,6 +23,13 @@ struct AppliedKeymap(Vec<(String, &'static str)>);
 
 impl Global for AppliedKeymap {}
 
+/// A context-less binding of a chord built at run time, which
+/// `KeyBinding::new` (static strings only) cannot take. The chords here come
+/// from [`Chord::to_gpui`](crate::keymap::Chord::to_gpui), so they parse.
+pub(super) fn load_binding(chord: &str, action: Box<dyn Action>, cx: &App) -> KeyBinding {
+    KeyBinding::load(chord, action, None, false, None, cx).expect("a Chord renders parsable syntax")
+}
+
 /// Makes `resolved` the configurable set in effect, touching only the
 /// bindings that differ from the last call. The first call binds all of
 /// them.
@@ -34,7 +42,7 @@ pub(crate) fn apply(resolved: &Resolved, cx: &mut App) {
         resolved.bindings()
                 .iter()
                 .map(|configured| {
-                    let binding = configured.key_binding();
+                    let binding = configured.key_binding(cx);
                     (configured.chord.to_gpui(), binding.action().name(), binding)
                 })
                 .collect();
@@ -45,7 +53,7 @@ pub(crate) fn apply(resolved: &Resolved, cx: &mut App) {
     let mut changes = Vec::new();
     for (chord, name) in &previous {
         if !wanted.iter().any(|(c, n, _)| c == chord && n == name) {
-            changes.push(KeyBinding::new(chord, Unbind((*name).into()), None));
+            changes.push(load_binding(chord, Box::new(Unbind((*name).into())), cx));
         }
     }
     let mut installed = Vec::with_capacity(wanted.len());

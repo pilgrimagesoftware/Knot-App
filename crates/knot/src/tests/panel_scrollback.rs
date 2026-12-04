@@ -13,7 +13,7 @@
 
 use gpui_kit::ListState;
 use gpui_kit::ScrollDelta;
-use gpui_kit::ScrollWheelEvent;
+use gpui_kit::ScrollEvent;
 use gpui_kit::TestAppContext;
 use gpui_kit::VisualTestContext;
 use gpui_kit::point;
@@ -82,10 +82,9 @@ fn reference_row(list: &ListState) -> Option<(usize, f32)> {
 /// background parse it started land and repaint.
 fn scroll_up_one_notch(probe_cx: &mut VisualTestContext, list: &ListState) {
     let centre = list.viewport_bounds().center();
-    probe_cx.simulate_event(ScrollWheelEvent { position: centre,
-                                               delta: ScrollDelta::Pixels(point(px(0.),
-                                                                                px(NOTCH))),
-                                               ..Default::default() });
+    probe_cx.simulate_event(ScrollEvent { position: centre,
+                                          delta: ScrollDelta::Pixels(point(px(0.), px(NOTCH))),
+                                          ..Default::default() });
     probe_cx.run_until_parked();
 }
 

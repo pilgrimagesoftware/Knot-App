@@ -69,7 +69,6 @@ fn response_window(is_last: bool, cx: &mut TestAppContext) -> VisualTestContext 
          .push(PanelMessage::Assistant(RESPONSE.to_owned()));
     let window = cx.update(|cx| {
                        gpui_kit::init(cx);
-                       crate::link_tooltip::install(cx);
                        cx.open_window(WindowOptions::default(), |window, cx| {
                              let list = ListState::new(1, ListAlignment::Top, px(LIST_OVERDRAW));
                              let view = cx.new(|_| ResponseProbe { state,

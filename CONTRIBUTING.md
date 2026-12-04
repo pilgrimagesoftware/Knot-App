@@ -7,7 +7,7 @@ change and tied to a spec contract.
 
 ## Before you start
 
-- Rust toolchain is pinned by `rust-toolchain.toml` (1.98.0, with `rustfmt` and
+- Rust toolchain is pinned by `rust-toolchain.toml` (1.100.1, with `rustfmt` and
   `clippy`). `rustup` picks it up automatically.
 - `git` >= 2.30 must be on `PATH` - `knot-git` tests parse porcelain v2 output.
 - Formatting uses a pinned nightly `rustfmt`, named by `RUSTFMT_NIGHTLY` in the

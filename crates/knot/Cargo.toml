@@ -41,7 +41,7 @@ markdown.workspace = true
 # Exact pin: Fernrohr pins the same release, and a terminal view shared with it
 # only works if both apps resolve the same `gpui`. Bump the two together, and
 # rebase the `gpui-base` fork in the root `[patch.crates-io]` with them.
-gpui-kit = "=0.7.0"
+gpui-kit = "=0.12.0"
 unicode-segmentation = "1.13"
 # `local-offset` so a message's timestamp tooltip reads in the user's own
 # time zone rather than UTC.
@@ -82,7 +82,7 @@ objc2-core-foundation = { version = "0.3", features = ["CFArray", "CFData"] }
 # `#[gpui_kit::test]` macro, so window-level behaviour (menu dispatch,
 # dialogs) can be covered without a display. Dev-only: the shipped binary
 # still builds against the default features.
-gpui-kit = { version = "=0.7.0", features = ["test-support"] }
+gpui-kit = { version = "=0.12.0", features = ["test-support"] }
 tempfile.workspace = true
 # `process` for the window runtime's test that runs a child through
 # `tokio::process` (issue #252); the binary itself gets it through

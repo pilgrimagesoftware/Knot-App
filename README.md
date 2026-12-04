@@ -49,7 +49,7 @@ The port is in progress. The Rust UI and backend are usable for the implemented 
 
 ## Requirements
 
-- Rust 1.98 or newer, using the toolchain in `rust-toolchain.toml`.
+- Rust 1.100.1 or newer, using the toolchain in `rust-toolchain.toml`.
 - A supported desktop environment for GPUI-Kit. CI currently builds on macOS and Ubuntu.
 - An AI coding CLI such as [Claude Code](https://github.com/anthropics/claude-code), Codex, Gemini CLI, GitHub Copilot, or OpenCode.
 - Git 2.30 or newer for Git and worktree tests.

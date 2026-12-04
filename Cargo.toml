@@ -6,7 +6,7 @@ members = ["crates/*"]
 edition = "2024"
 license = "AGPL-3.0-only"
 repository = "https://github.com/pilgrimagesoftware/Knot-App"
-rust-version = "1.98"
+rust-version = "1.100.1"
 
 [workspace.dependencies]
 # Time zones for a session limit's reset time (#368): reads the system's
@@ -69,47 +69,24 @@ markdown = "1.0.0"
 # The terminal grid, `Transport` trait and GPUI `TerminalView`, shared with
 # Fernrohr. Its own repository because it is MIT, not AGPL, and its CI proves
 # the standalone build against crates.io with no `[patch]`. It pins
-# `gpui-kit = "=0.7.0"` exactly, so bump the tag together with `crates/knot`'s
+# `gpui-kit = "=0.12.0"` exactly, so bump the tag together with `crates/knot`'s
 # pin: two `gpui` versions in one build are two incompatible `Entity` types.
-gpui-terminal = { git = "https://github.com/pilgrimagesoftware/gpui-terminal", tag = "v0.2.2" }
+gpui-terminal = { git = "https://github.com/pilgrimagesoftware/gpui-terminal", tag = "v0.4.0" }
 
-# `gpui-base` puts `auto_grow`, `set_auto_grow`, `rows` and `set_rows` on
-# `impl InputBaseState<TextareaMode>`, so an `EditorState` has no row sizing at
-# all - and the panel composer needs both: `EditorState` for the styled ranges
-# (decorations are keyed off the mode marker, and `TextareaMode`'s is `()`,
-# which carries no decoration layers) and auto-grow for the sizing it already
-# has. Nothing in the layout or render path requires a textarea; only the
-# `impl` block's bound does.
-#
-# The fork moves those four methods to the existing `impl<M: MultiLineMode>`
-# block with no change to any body, keys indent-on-newline to the layout, and
-# carries the Shift+Enter submit-chord fixes (#565). It is branched from
-# `v0.7.0` - the version `crates/knot` pins - so this patch is those commits
-# and nothing else, rather than a version bump wearing a patch's clothes.
-# 0.7.0 still has the `TextareaMode`-only bound, so the bump rebased the fork
-# rather than retiring it.
-#
-# Branch `knot/link-hover-0.7.0` is `knot/auto-grow-0.7.0` plus two commits
-# that publish the link under the pointer (`text::hovered_link`), which the
-# link URL tooltip reads (#326; `docs/adr/0004-gpui-base-link-hover.md`).
-#
-# Branch `knot/table-columns-0.7.0` is `knot/link-hover-0.7.0` plus two commits
-# that size Markdown table columns like CSS auto table layout, so a column of
-# short words is not squeezed below its widest word (#400;
-# `docs/adr/0006-gpui-base-table-columns.md`).
-#
-# Delete this entry, and the fork, once a release carries the relaxed bound,
-# a link-hover hook and content-sized table columns.
-# `docs/adr/0003-gpui-base-fork-on-0-7.md` records the commits and the exit
+# `gpui-base` fork, branch `knot/table-columns-0.12.0`, on `v0.12.0`:
+# auto-grow and row sizing on any multi-line input mode (the panel composer is
+# an `EditorState`), the Shift+Enter submit-chord fixes (#565), and Markdown
+# table columns that start at their min-content width (#400).
+# `docs/adr/0011-gpui-base-fork-on-0-12.md` records the commits and the exit
 # condition.
 [patch.crates-io]
-gpui-base = { git = "https://github.com/pilgrimagesoftware/gpui-kit", branch = "knot/table-columns-0.7.0" }
+gpui-base = { git = "https://github.com/pilgrimagesoftware/gpui-kit", branch = "knot/table-columns-0.12.0" }
 # `gpui-pre` and `gpui-pre-macos` add native alternate menu items
 # (`MenuItem::alternate`, `NSMenuItem.alternate`), so the Agents menu shows
 # Restart with New Conversation in Restart Agent's place while Shift is held
-# (#475). The fork is the published 0.3.7 sources plus that one commit; there
+# (#475). The fork is the published 0.3.15 sources plus that one commit; there
 # is no upstream repository for the snapshot to fork.
 # `docs/adr/0009-gpui-pre-menu-alternates.md` records the commit, the drafted
 # upstream PR and the exit condition.
-gpui-pre = { git = "https://github.com/pilgrimagesoftware/gpui-pre", branch = "knot/menu-alternates-0.3.7" }
-gpui-pre-macos = { git = "https://github.com/pilgrimagesoftware/gpui-pre", branch = "knot/menu-alternates-0.3.7" }
+gpui-pre = { git = "https://github.com/pilgrimagesoftware/gpui-pre", branch = "knot/menu-alternates-0.3.15" }
+gpui-pre-macos = { git = "https://github.com/pilgrimagesoftware/gpui-pre", branch = "knot/menu-alternates-0.3.15" }
