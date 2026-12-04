@@ -7,8 +7,11 @@ repository.workspace = true
 rust-version.workspace = true
 
 [dependencies]
-knot-processes = { path = "../knot-processes" }
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 ureq.workspace = true
+
+# Only the Unix stdio shutdown signals a process group.
+[target.'cfg(unix)'.dependencies]
+knot-processes = { path = "../knot-processes" }
