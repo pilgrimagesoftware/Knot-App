@@ -47,7 +47,7 @@ crates/
   (via workspace) and, for discovery, `notify` + `tokio`.
 - Shared dep versions are pinned in the root `Cargo.toml` `[workspace.dependencies]`.
   Add new shared deps there, reference with `dep.workspace = true`.
-- Edition 2024, `rust-version = "1.98"`, toolchain pinned by `rust-toolchain.toml`.
+- Edition 2024, `rust-version = "1.100.1"`, toolchain pinned by `rust-toolchain.toml`.
 
 ### Contracts (OpenSpec)
 

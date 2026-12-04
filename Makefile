@@ -1,4 +1,4 @@
-.PHONY: all fmt fmt-check size-check declared-check lint test build package print-rustfmt-nightly
+.PHONY: all fmt fmt-check size-check declared-check lint test build run package print-rustfmt-nightly
 
 # Load .env if present, for anything a local toolchain wants configured.
 -include .env
@@ -49,6 +49,9 @@ test:
 
 build:
 	cargo build --workspace
+
+run:
+	cargo run -p knot
 
 # Builds Knot.app and the DMG with cargo-packager, configured in
 # crates/knot/Cargo.toml under [package.metadata.packager]. Needs

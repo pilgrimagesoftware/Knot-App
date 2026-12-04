@@ -28,7 +28,7 @@ fn install(settings: knot_core::Settings, cx: &mut App) {
 }
 
 /// The action the highest-precedence binding for `keystroke` invokes.
-fn top_action_for(cx: &App, keystroke: &str) -> Option<Box<dyn Action>> {
+fn top_action_for(cx: &App, keystroke: &'static str) -> Option<Box<dyn Action>> {
     let keystroke = Keystroke::parse(keystroke).expect("the test named an unparsable keystroke");
     cx.all_bindings_for_input(&[keystroke])
       .first()
@@ -36,7 +36,7 @@ fn top_action_for(cx: &App, keystroke: &str) -> Option<Box<dyn Action>> {
 }
 
 #[track_caller]
-fn assert_bound(cx: &App, keystroke: &str, expected: &dyn Action) {
+fn assert_bound(cx: &App, keystroke: &'static str, expected: &dyn Action) {
     let actual = top_action_for(cx, keystroke);
     assert!(actual.as_ref()
                   .is_some_and(|action| action.partial_eq(expected)),
@@ -46,7 +46,7 @@ fn assert_bound(cx: &App, keystroke: &str, expected: &dyn Action) {
 }
 
 #[track_caller]
-fn assert_not_bound_to(cx: &App, keystroke: &str, unexpected: &dyn Action) {
+fn assert_not_bound_to(cx: &App, keystroke: &'static str, unexpected: &dyn Action) {
     let actual = top_action_for(cx, keystroke);
     assert!(!actual.as_ref()
                    .is_some_and(|action| action.partial_eq(unexpected)),

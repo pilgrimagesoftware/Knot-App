@@ -14,7 +14,6 @@ serde_json.workspace = true
 uuid.workspace = true
 time.workspace = true
 tokio.workspace = true
-tokio-stream.workspace = true
 axum.workspace = true
 async-trait.workspace = true
 base64.workspace = true

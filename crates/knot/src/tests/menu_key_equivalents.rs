@@ -64,7 +64,7 @@ fn app_with_bindings(cx: &mut TestAppContext) {
 /// `all_bindings_for_input` ignores key contexts and returns matches in
 /// precedence order, which is what lets this ask "who owns this key" of the
 /// whole app rather than of one focused element.
-fn top_action_for(cx: &App, keystroke: &str) -> Option<Box<dyn Action>> {
+fn top_action_for(cx: &App, keystroke: &'static str) -> Option<Box<dyn Action>> {
     let keystroke = Keystroke::parse(keystroke).expect("the test named an unparsable keystroke");
     cx.all_bindings_for_input(&[keystroke])
       .first()
@@ -72,7 +72,7 @@ fn top_action_for(cx: &App, keystroke: &str) -> Option<Box<dyn Action>> {
 }
 
 #[track_caller]
-fn assert_bound(cx: &App, keystroke: &str, expected: &dyn Action) {
+fn assert_bound(cx: &App, keystroke: &'static str, expected: &dyn Action) {
     let actual = top_action_for(cx, keystroke);
     assert!(actual.as_ref()
                   .is_some_and(|action| action.partial_eq(expected)),
@@ -189,7 +189,7 @@ fn the_view_menu_carries_the_navigation_shortcuts(cx: &mut TestAppContext) {
           assert_bound(cx, "ctrl-cmd-down", &JumpToBottom);
           // Fixed, and cross-platform: ⌥⌘C on macOS, Ctrl+Alt+C elsewhere.
           assert_bound(cx,
-                       "secondary-alt-c",
+                       crate::consts::COLLAPSE_ALL_CHORD,
                        &crate::app_bootstrap::CollapseAllToolCalls);
           assert_bound(cx, "cmd-alt-a", &ToggleArtifacts);
           assert_bound(cx, "cmd-2", &SelectAgent2);

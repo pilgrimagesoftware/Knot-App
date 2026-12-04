@@ -50,3 +50,19 @@ pub(crate) const CHANGES_COUNT_OPENSPEC_CHANGES: CountNouns = CountNouns { long:
 /// Characters to a token, for the working turn's estimate (#35): the usual
 /// rule of thumb for English text and code.
 pub(crate) const CHARS_PER_TOKEN: usize = 4;
+
+/// Collapses every tool call in the conversation. Spelled per platform:
+/// `KeyBinding::new` no longer resolves `secondary-`.
+pub(crate) const COLLAPSE_ALL_CHORD: &str = if cfg!(target_os = "macos") {
+    "cmd-alt-c"
+}
+else {
+    "ctrl-alt-c"
+};
+/// Submits a question card.
+pub(crate) const QUESTION_SUBMIT_CHORD: &str = if cfg!(target_os = "macos") {
+    "cmd-enter"
+}
+else {
+    "ctrl-enter"
+};

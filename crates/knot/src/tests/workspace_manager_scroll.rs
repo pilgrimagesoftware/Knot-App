@@ -14,7 +14,7 @@
 use gpui_kit::Bounds;
 use gpui_kit::Pixels;
 use gpui_kit::ScrollDelta;
-use gpui_kit::ScrollWheelEvent;
+use gpui_kit::ScrollEvent;
 use gpui_kit::TestAppContext;
 use gpui_kit::VisualTestContext;
 use gpui_kit::point;
@@ -98,10 +98,9 @@ fn scrolling_to_the_end_shows_the_last_workspace(cx: &mut TestAppContext) {
     // a row is.
     let over_the_list = list.center();
     for _ in 0..40 {
-        cx.simulate_event(ScrollWheelEvent { position: over_the_list,
-                                             delta: ScrollDelta::Pixels(point(px(0.),
-                                                                              px(-200.))),
-                                             ..Default::default() });
+        cx.simulate_event(ScrollEvent { position: over_the_list,
+                                        delta: ScrollDelta::Pixels(point(px(0.), px(-200.))),
+                                        ..Default::default() });
     }
     cx.run_until_parked();
 

@@ -7,11 +7,11 @@ repository.workspace = true
 rust-version.workspace = true
 
 [dependencies]
-parking_lot.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 knot-agents = { path = "../knot-agents" }
 knot-core = { path = "../knot-core" }
 
 [dev-dependencies]
+parking_lot.workspace = true
 tokio = { workspace = true, features = ["test-util"] }

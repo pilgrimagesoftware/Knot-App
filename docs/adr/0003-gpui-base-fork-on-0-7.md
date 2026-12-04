@@ -1,7 +1,8 @@
 ---
 id: ADR-0003
 title: Carry the gpui-base fork onto gpui-kit 0.7.0
-status: accepted
+status: superseded
+superseded_by: ADR-0011
 date: 2026-10-05
 tags: [ui, dependencies, gpui-kit]
 supersedes: ADR-0002
