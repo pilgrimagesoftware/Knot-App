@@ -7,7 +7,7 @@ use gpui_kit::{
     WindowOptions, div,
 };
 use knot_mcp::{CredentialKind, Secret};
-use postillion::{LogSource, logs};
+use postillion::{LogSource, Report, logs};
 
 use crate::app_bootstrap::ReportIssue;
 use crate::bug_report::{context, lookup, register_report_issue_action_with};
@@ -44,6 +44,22 @@ fn the_menu_item_opens_one_report_window(cx: &mut TestAppContext) {
     }
 
     assert_eq!(cx.windows().len(), 2, "expected exactly one report window");
+}
+
+#[test]
+fn a_knot_credential_does_not_survive_the_report_text() {
+    let secret = Secret::generate(CredentialKind::Client);
+    let config = context(Vec::new(), String::new).expect("the context builds")
+                                                 .config;
+    let report = Report { title: format!("sent {}", secret.expose()),
+                          description: format!("got {} back", secret.expose()),
+                          scrub_rules: config.scrub_rules,
+                          ..Report::default() };
+
+    let prepared = report.prepared(&config.features, None);
+
+    assert_eq!((prepared.title.as_str(), prepared.description.as_str()),
+               ("sent <knot-credential>", "got <knot-credential> back"));
 }
 
 #[test]
