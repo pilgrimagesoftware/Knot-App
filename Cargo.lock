@@ -6179,8 +6179,8 @@ dependencies = [
 
 [[package]]
 name = "postillion"
-version = "0.2.0"
-source = "git+https://github.com/pilgrimagesoftware/Postillion?tag=v0.2.0#63ec65805b0b16a37373677639a915a9315eb2d8"
+version = "0.3.0"
+source = "git+https://github.com/pilgrimagesoftware/Postillion?tag=v0.3.0#a617b5d06a77577e9f49e46889f9d701bfe2dd04"
 dependencies = [
  "gpui-kit",
  "libc",

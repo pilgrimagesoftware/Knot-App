@@ -1,11 +1,13 @@
-//! Help > Report an Issue opens Postillion's dialog on the active window.
+//! Help > Report an Issue opens Postillion's report window.
 //! `gh` is looked for on an empty path, so nothing here reaches GitHub.
 
-use gpui_kit::component::{Root, WindowExt};
+use gpui_kit::component::Root;
 use gpui_kit::{
     AnyWindowHandle, AppContext, Context, IntoElement, Render, Styled, TestAppContext, Window,
     WindowOptions, div,
 };
+use knot_mcp::{CredentialKind, Secret};
+use postillion::{LogSource, logs};
 
 use crate::app_bootstrap::ReportIssue;
 use crate::bug_report::{context, lookup, register_report_issue_action_with};
@@ -33,7 +35,7 @@ fn app_with_one_window(cx: &mut TestAppContext) -> AnyWindowHandle {
 }
 
 #[gpui_kit::test]
-fn the_menu_item_opens_one_dialog_on_the_active_window(cx: &mut TestAppContext) {
+fn the_menu_item_opens_one_report_window(cx: &mut TestAppContext) {
     let handle = app_with_one_window(cx);
 
     for _ in 0..2 {
@@ -41,13 +43,25 @@ fn the_menu_item_opens_one_dialog_on_the_active_window(cx: &mut TestAppContext) 
         cx.run_until_parked();
     }
 
-    let open = cx.update_window(handle, |_, window, cx| {
-                     let open = window.has_active_dialog(cx);
-                     window.close_dialog(cx);
-                     (open, window.has_active_dialog(cx))
-                 })
-                 .expect("the window went away");
-    assert_eq!(open, (true, false), "expected exactly one dialog");
+    assert_eq!(cx.windows().len(), 2, "expected exactly one report window");
+}
+
+#[test]
+fn a_knot_credential_does_not_survive_an_attached_log() {
+    let secret = Secret::generate(CredentialKind::Client);
+    let path = std::env::temp_dir().join(format!("knot-report-scrub-{}.log", std::process::id()));
+    std::fs::write(&path, format!("client sent {} to /mcp\n", secret.expose()))
+        .expect("failed to write the test log");
+    let context = context(Vec::new(), String::new).expect("the context builds");
+    let source = LogSource { name:      "Log".to_owned(),
+                             copy_name: "knot.log".to_owned(),
+                             path:      Some(path.clone()), };
+
+    let attached = logs::read(&source, None, &context.config.scrub_rules);
+    std::fs::remove_file(path).ok();
+
+    assert_eq!(attached.text.as_deref().map(str::trim_end),
+               Some("client sent <knot-credential> to /mcp"));
 }
 
 #[test]

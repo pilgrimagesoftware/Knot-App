@@ -145,19 +145,23 @@ bench templates they reference.
 
 ## Report an Issue
 
-Choose Help > Report an Issue… to file against Knot from the window you're in.
-At least one window has to be open. The dialog takes a subject, a description
-and a kind: **Bug** (label `bug`) or **Feature request** (label
+Choose Help > Report an Issue… to file against Knot. The report opens in its own
+window, so you can write it beside what it describes. It takes a subject, a
+description and a kind: **Bug** (label `bug`) or **Feature request** (label
 `enhancement`). The app version, OS and architecture go with every report.
+Closing the window after you've entered something asks before discarding it.
 
 A line above the buttons says how Report will send it. With the GitHub CLI
-(`gh`) installed and signed in, `gh` files the issue. Otherwise, or if `gh`
-fails, a prefilled issue opens in your browser for you to post.
+(`gh`) installed and signed in, `gh` files the issue, dropping the label if your
+account may not set it. Otherwise, or if `gh` fails, a prefilled issue opens in
+your browser for you to post. If the browser can't be opened, the window stays
+with your text. A report too long for the link is also copied to the clipboard.
 
 A bug report can attach the application log (`~/Library/Logs/Knot/knot.log`)
 and the MCP server log. Neither is attached unless you check it. The last 200
 lines (at most 24 KiB) go in, with tool-call arguments, session ids,
-credentials, email addresses and your home directory removed. Issues are
+credentials (Knot's MCP credentials included), email addresses and your home
+directory removed. Issues are
 public, so only attach what you're willing to publish. On the browser path,
 Knot writes scrubbed copies to a temporary folder and shows them in Finder for
 you to drag onto the page.
