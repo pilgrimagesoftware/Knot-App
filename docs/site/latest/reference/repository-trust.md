@@ -42,7 +42,9 @@ filter, Knot asks again.
 
 Knot works out which repository a folder belongs to each time it checks, so a
 worktree whose `.git` file is changed to point at another repository is checked
-as that repository. If git can't open a folder that holds a `.git` - a broken
+as that repository. To keep this cheap it remembers the answer, and asks git
+again as soon as any file git found the repository through changes: the
+folder's `.git` (or the nearest one above it) and a worktree's pointer files. If git can't open a folder that holds a `.git` - a broken
 pointer, or a git too old for the options Knot uses (it needs git 2.31 or
 later) - Knot runs no git there rather than running it unchecked.
 

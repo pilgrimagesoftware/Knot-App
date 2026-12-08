@@ -41,6 +41,39 @@ SHALL be reported to the policy.
 - **WHEN** a repository's own configuration names no programs
 - **THEN** git runs there without asking
 
+### Requirement: Where a folder's repository is
+
+Before each check, the system SHALL know which repository the folder resolves
+to now, and SHALL check it as that repository. It MAY reuse an earlier
+resolution only while every file it was resolved through is unchanged: the
+`.git` of the folder and of each folder above it up to the first that exists,
+and the git dir's `commondir` and `gitdir` pointer files. A file SHALL count as
+changed when its inode or status-change time changes, even if its contents'
+length and modification time are put back.
+
+#### Scenario: A worktree pointed at another repository
+
+- **WHEN** a worktree's `.git` file is rewritten to point at another
+  repository, at the same length and with its modification time put back
+- **THEN** the next check reads the other repository's configuration
+
+#### Scenario: A worktree redirected through its commondir
+
+- **WHEN** a linked worktree's `commondir` is rewritten to name another
+  repository
+- **THEN** a program later added to that repository's configuration is seen
+
+### Requirement: An unresolvable repository fails closed
+
+When git cannot resolve a folder that holds a `.git`, the check SHALL fail and
+the call SHALL NOT run. A folder found to be in no repository SHALL NOT be
+remembered as such.
+
+#### Scenario: A broken pointer
+
+- **WHEN** a folder holds a `.git` that git cannot open
+- **THEN** the check fails and the git call does not run
+
 ### Requirement: Keys that name programs
 
 The keys checked SHALL include `filter.*.{clean,smudge,process}`,
