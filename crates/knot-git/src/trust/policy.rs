@@ -5,7 +5,8 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock, PoisonError};
 
-use super::detect::{Detection, RepositoryPrograms, detect, resolve_dirs};
+use super::detect::{Detection, RepositoryPrograms, detect};
+use super::resolved::current_dirs;
 use crate::error::{GitError, Result};
 
 /// Decides whether git may run in a repository whose configuration names
@@ -38,12 +39,13 @@ pub fn configure_trust(policy: Box<dyn TrustPolicy>) -> bool {
 /// The repository `folder` is in and the programs its configuration names,
 /// or `None` outside a repository.
 ///
-/// Where the folder's repository is, is resolved again on every call - two
-/// cheap `rev-parse`s that run no configured program - so a cached answer
-/// stands only while the folder still leads to the same repository: a
-/// worktree whose `.git` now points somewhere else is read afresh.
+/// Where the folder's repository is, is checked again on every call, so a
+/// cached answer stands only while the folder still leads to the same
+/// repository: a worktree whose `.git` now points somewhere else is read
+/// afresh. The check is a stat of the files git resolves the folder through
+/// ([`super::resolved`]); `rev-parse` runs again only when one changed.
 pub fn repository_programs(folder: &Path) -> Result<Option<RepositoryPrograms>> {
-    let Some(dirs) = resolve_dirs(folder)?
+    let Some(dirs) = current_dirs(folder)?
     else {
         return Ok(None);
     };

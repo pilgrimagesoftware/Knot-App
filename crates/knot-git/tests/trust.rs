@@ -356,3 +356,110 @@ fn a_repository_git_cannot_resolve_fails_closed() {
     assert!(repository_programs(dir.path()).is_err());
     assert!(Repository::open(dir.path()).status().is_err());
 }
+
+/// A gitfile rewritten in place to point at another repository, at the same
+/// length and with its modification time put back (`touch -r`): the folder
+/// is resolved again rather than answered from before, because the stamp
+/// holds the status-change time, which cannot be put back.
+#[test]
+fn a_git_file_rewritten_with_its_time_put_back_is_resolved_again() {
+    let (dir, tools) = repository();
+    let worktree = tools.path().join("feature");
+    Runner::new(dir.path()).run(&["worktree", "add", "-q", worktree.to_str().unwrap()])
+                           .unwrap();
+    fs::write(worktree.join("f.txt"), "changed\n").unwrap();
+    let gitfile = worktree.join(".git");
+    let original = fs::read_to_string(&gitfile).unwrap();
+    let before = repository_programs(&worktree).unwrap()
+                                               .expect("a repository");
+    assert!(before.settings.is_empty(), "{:?}", before.settings);
+
+    let (other, _other_tools) = repository();
+    let ran = marker(&tools);
+    configure_clean_filter(other.path(), &ran);
+    let target = other.path().join(".git").display().to_string();
+    let swapped = same_length(&original, &target);
+    let modified = fs::metadata(&gitfile).unwrap().modified().unwrap();
+    fs::write(&gitfile, &swapped).unwrap();
+    fs::File::options().write(true)
+                       .open(&gitfile)
+                       .unwrap()
+                       .set_modified(modified)
+                       .unwrap();
+    assert_eq!(fs::metadata(&gitfile).unwrap().len(), original.len() as u64);
+    assert_eq!(fs::metadata(&gitfile).unwrap().modified().unwrap(),
+               modified);
+
+    let error = Repository::open(&worktree).stage(&["f.txt"]).unwrap_err();
+    assert!(matches!(error, GitError::Untrusted { .. }), "{error}");
+    assert!(!ran.exists(), "the clean filter ran");
+}
+
+/// `gitdir: <target>` padded to `original`'s length with doubled slashes,
+/// which name the same path.
+fn same_length(original: &str, target: &str) -> String {
+    let bare = format!("gitdir: {target}\n");
+    assert!(bare.len() <= original.len(),
+            "the swapped path must not be longer than the original");
+    let padding = "/".repeat(original.len() - bare.len());
+    format!("gitdir: {padding}{target}\n")
+}
+
+/// A `.git` that appears between a folder and the repository it was
+/// resolved to changes where the folder leads, and is read.
+#[test]
+fn a_git_file_appearing_above_a_folder_is_read() {
+    let (dir, tools) = repository();
+    let folder = dir.path().join("sub").join("deeper");
+    fs::create_dir_all(&folder).unwrap();
+    fs::write(folder.join("g.txt"), "g\n").unwrap();
+    let before = repository_programs(&folder).unwrap().expect("a repository");
+    assert!(before.settings.is_empty(), "{:?}", before.settings);
+
+    let (other, _other_tools) = repository();
+    configure_clean_filter(other.path(), &marker(&tools));
+    fs::write(dir.path().join("sub").join(".git"),
+              format!("gitdir: {}\n", other.path().join(".git").display())).unwrap();
+
+    let after = repository_programs(&folder).unwrap().expect("a repository");
+    assert!(!after.settings.is_empty(), "the new .git was missed");
+}
+
+/// A linked worktree redirected through its `commondir` pointer file to
+/// another repository: what it is checked against from then on is that
+/// repository, so a program added there afterwards is seen. Were the pointer
+/// files not stamped, the folder would keep resolving to the repository it
+/// led to before, and the new repository's configuration would go unwatched.
+#[test]
+fn a_worktree_redirected_through_its_commondir_is_watched_there() {
+    let (dir, tools) = repository();
+    let worktree = tools.path().join("feature");
+    Runner::new(dir.path()).run(&["worktree", "add", "-q", worktree.to_str().unwrap()])
+                           .unwrap();
+    let before = repository_programs(&worktree).unwrap()
+                                               .expect("a repository");
+    assert!(before.settings.is_empty(), "{:?}", before.settings);
+
+    // A repository with no configuration file yet: nothing git reports
+    // reading names it, so only the resolved directories say to watch it.
+    let (other, _other_tools) = repository();
+    let other_config = other.path().join(".git/config");
+    fs::remove_file(&other_config).unwrap();
+    let commondir = dir.path().join(".git/worktrees/feature/commondir");
+    assert!(commondir.is_file(),
+            "git keeps a commondir for the worktree");
+    fs::write(&commondir,
+              format!("{}\n", other.path().join(".git").display())).unwrap();
+    let redirected = repository_programs(&worktree).unwrap()
+                                                   .expect("a repository");
+    assert!(redirected.settings.is_empty(), "{:?}", redirected.settings);
+
+    fs::write(&other_config,
+              format!("[filter \"x\"]\n\tclean = touch '{}'; cat\n",
+                      marker(&tools).display())).unwrap();
+
+    let after = repository_programs(&worktree).unwrap()
+                                              .expect("a repository");
+    assert!(!after.settings.is_empty(),
+            "a program added to the repository the commondir names was missed");
+}

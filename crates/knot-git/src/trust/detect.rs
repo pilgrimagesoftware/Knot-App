@@ -39,7 +39,7 @@ pub struct RepositoryPrograms {
 /// one. The status-change time cannot be set back, and a replacement has a
 /// new inode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct FileStamp {
+pub(super) struct FileStamp {
     modified: SystemTime,
     len:      u64,
     #[cfg(unix)]
@@ -48,7 +48,7 @@ struct FileStamp {
     changed:  (i64, i64),
 }
 
-type Stamp = Option<FileStamp>;
+pub(super) type Stamp = Option<FileStamp>;
 
 /// Where git keeps a repository's configuration, as `rev-parse` resolves
 /// it from a folder. Compared on every check: the cache only stands while
@@ -57,6 +57,16 @@ type Stamp = Option<FileStamp>;
 pub(super) struct GitDirs {
     common_dir: PathBuf,
     git_dir:    PathBuf,
+}
+
+impl GitDirs {
+    /// The files a linked worktree is redirected through: the git dir's
+    /// `commondir` and `gitdir`. Rewriting either changes where the
+    /// worktree's configuration is, so both are watched wherever an answer
+    /// read through them is kept.
+    pub(super) fn pointer_files(&self) -> Vec<PathBuf> {
+        vec![self.git_dir.join("commondir"), self.git_dir.join("gitdir")]
+    }
 }
 
 /// One folder's answer, with the files it was read from, so it can be
@@ -80,7 +90,7 @@ impl Detection {
     }
 }
 
-fn stamp_of(path: &Path) -> Stamp {
+pub(super) fn stamp_of(path: &Path) -> Stamp {
     // `symlink_metadata`: a watched path replaced by a link is a change.
     let metadata = fs::symlink_metadata(path).ok()?;
     #[cfg(unix)]
