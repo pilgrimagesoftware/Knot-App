@@ -387,13 +387,9 @@ impl ToolCatalog for McpToolCatalog {
                                                                       &arguments),
             consts::LIST_REPOS => repos::list_repos(&self.repos.borrow()),
             consts::LIST_WORKTREES => repos::list_worktrees(&self.repos.borrow(), &arguments),
-            consts::CREATE_AGENT => {
-                let mut bench_agents = self.bench_agents.lock();
-                bench_agents.retain(|bench| std::path::Path::new(&bench.folder).is_dir());
-                agents::create_agent(&mut self.agents.lock(), &arguments, &bench_agents)
-            }
+            consts::CREATE_AGENT => self.create_agent_unlocked(&arguments).await,
             consts::CLOSE_AGENT => agents::close_agent(&mut self.agents.lock(), &arguments),
-            consts::CREATE_WORKTREE => repos::create_worktree(&arguments),
+            consts::CREATE_WORKTREE => self.create_worktree_unlocked(&arguments).await,
             consts::SET_STATUS => agents::set_status(&mut self.agents.lock(), &arguments),
             consts::SET_WORKING_DIRECTORY => {
                 agents::set_working_directory(&mut self.agents.lock(), &arguments)
@@ -429,11 +425,8 @@ impl ToolCatalog for McpToolCatalog {
             }
             other => ToolCallResult::error(format!("unknown tool: {other}")),
         };
-        if result.is_error.is_none()
-           && mutates_agent_state(name)
-           && let Err(error) = self.persist_agent_state()
-        {
-            return ToolCallResult::error(format!("Failed to persist agent state: {error}"));
+        if result.is_error.is_none() && mutates_agent_state(name) {
+            return self.persist_after(result).await;
         }
         result
     }

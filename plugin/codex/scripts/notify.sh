@@ -20,7 +20,7 @@ case "$event_type" in
   agent-turn-complete)
     # agent-turn-complete = agent finished its turn, now idle
     knot_post /api/v1/agent/status \
-      "{\"agent_id\":\"${KNOT_AGENT_ID}\",\"agent\":\"codex\",\"hook\":\"notify\",\"status\":\"idle\",\"payload\":${json}}" \
+      "{\"agent_id\":$(knot_json_string "$KNOT_AGENT_ID"),\"agent\":\"codex\",\"hook\":\"notify\",\"status\":\"idle\",\"payload\":${json}}" \
       >/dev/null &
     ;;
 esac
