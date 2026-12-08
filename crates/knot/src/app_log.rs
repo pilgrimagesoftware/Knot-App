@@ -11,9 +11,11 @@
 //! [`stamp`]: see there for how, and for what a crash can still lose.
 //!
 //! One file per run: the previous run's is kept as
-//! [`APP_LOG_PREVIOUS_FILE_NAME`], and anything older is replaced. That bounds
-//! the log without a rotating writer, which a raw file descriptor could not
-//! have anyway.
+//! [`APP_LOG_PREVIOUS_FILE_NAME`], and anything older is replaced. Within a
+//! run the file rotates the same way at `APP_LOG_MAX_BYTES`
+//! ([`rotating`]), and the stamping thread cuts any one line at
+//! `APP_LOG_MAX_LINE_BYTES`, so neither a long run nor one long line grows
+//! it without bound.
 
 use std::io::IsTerminal;
 use std::path::Path;
@@ -22,6 +24,7 @@ use std::path::PathBuf;
 use crate::consts::APP_LOG_FILE_NAME;
 use crate::consts::APP_LOG_PREVIOUS_FILE_NAME;
 
+mod rotating;
 mod stamp;
 
 pub(crate) use stamp::flush;
@@ -51,7 +54,10 @@ pub(crate) fn redirect_stderr_to_log() {
 
 fn open_and_redirect(directory: &Path) -> std::io::Result<()> {
     let file = open_fresh_log(directory)?;
-    stamp::redirect_through_stamper(file)
+    let log = rotating::RotatingLog::new(directory.to_path_buf(),
+                                         file,
+                                         crate::consts::APP_LOG_MAX_BYTES);
+    stamp::redirect_through_stamper(log)
 }
 
 /// Makes a panic wait for its own message to reach the log.

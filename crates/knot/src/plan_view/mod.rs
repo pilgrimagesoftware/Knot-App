@@ -13,6 +13,7 @@
 //! window; this module only turns the arrangement into elements. Layout
 //! bugs are the likely ones, and they are the ones a test can catch.
 
+mod cache;
 pub mod layout;
 pub mod mermaid;
 
@@ -136,13 +137,27 @@ fn edges(edge_list: Vec<Edge>, color: Hsla) -> AnyElement {
 /// The diagram for `source`, or `None` when there is nothing to draw.
 ///
 /// `None` rather than an empty box: the caller decides what an empty plan
-/// looks like, and a blank pane where a diagram should be reads as a bug.
+/// looks like, and a blank pane where a diagram should be reads as a bug. A
+/// diagram over the limits is drawn as a line saying so.
+///
+/// The parse and layout are kept per source ([`cache`]): this runs every
+/// frame the pane is open, and the source changes only when an agent sends a
+/// new diagram.
 pub fn plan_diagram(source: &str, cx: &App) -> Option<AnyElement> {
-    let graph: PlanGraph = mermaid::parse(source);
+    let cached = cache::laid_out(source);
+    let (graph, laid): (&PlanGraph, &Layout) = (&cached.0, &cached.1);
+    if graph.too_large {
+        return Some(div().text_sm()
+                         .text_color(cx.theme().muted_foreground)
+                         .child(knot_core::l10n::t_with("plan.too_large",
+                                                        &[("nodes",
+                                                           &knot_core::consts::MERMAID_MAX_NODES
+                                                               .to_string())]))
+                         .into_any_element());
+    }
     if graph.is_empty() {
         return None;
     }
-    let laid: Layout = layout::layout(&graph);
     let mut canvas_layer =
         div().relative()
              .w(px(laid.width))

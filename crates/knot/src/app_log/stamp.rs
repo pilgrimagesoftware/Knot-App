@@ -31,6 +31,8 @@ use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
 use crate::consts::APP_LOG_FLUSH_TIMEOUT;
+#[cfg(unix)]
+use crate::consts::APP_LOG_MAX_LINE_BYTES;
 
 /// Written to stderr by [`flush`]. The stamping thread drops it rather than
 /// logging it, and counts it: by then everything written before it is in
@@ -79,7 +81,7 @@ static DRAINED: OnceLock<Drained> = OnceLock::new();
 /// Points fd 2 at a pipe whose lines a background thread stamps and writes
 /// to `log`.
 #[cfg(unix)]
-pub(super) fn redirect_through_stamper(log: std::fs::File) -> std::io::Result<()> {
+pub(super) fn redirect_through_stamper(log: impl Write + Send + 'static) -> std::io::Result<()> {
     let (reader, writer) = std::io::pipe()?;
     let drained = DRAINED.get_or_init(Drained::default);
     std::thread::Builder::new().name("knot-log".to_string())
@@ -90,7 +92,7 @@ pub(super) fn redirect_through_stamper(log: std::fs::File) -> std::io::Result<()
 }
 
 #[cfg(not(unix))]
-pub(super) fn redirect_through_stamper(_: std::fs::File) -> std::io::Result<()> {
+pub(super) fn redirect_through_stamper(_: impl Write + Send + 'static) -> std::io::Result<()> {
     Ok(())
 }
 
@@ -106,9 +108,15 @@ pub(super) fn redirect_through_stamper(_: std::fs::File) -> std::io::Result<()> 
 pub(super) fn copy_stamped(input: impl Read, mut output: impl Write, drained: &Drained) {
     let mut reader = BufReader::new(input);
     let mut line = Vec::new();
+    // The cap, and enough past it to see any credential that starts before
+    // the cut whole enough to match: a prefix and the pattern's 16 characters.
+    let held = APP_LOG_MAX_LINE_BYTES + redaction_margin();
+    let limit = u64::try_from(held).unwrap_or(u64::MAX);
     loop {
         line.clear();
-        match reader.read_until(b'\n', &mut line) {
+        // At most `held` bytes of one line are held; the rest of a longer
+        // line is read past below, and the line logged cut, saying so.
+        match reader.by_ref().take(limit).read_until(b'\n', &mut line) {
             Ok(0) => return,
             Ok(_) => {}
             Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
@@ -117,6 +125,17 @@ pub(super) fn copy_stamped(input: impl Read, mut output: impl Write, drained: &D
         let ended = line.last() == Some(&b'\n');
         if ended {
             line.pop();
+        }
+        else if line.len() >= held {
+            skip_rest_of_line(&mut reader, limit);
+        }
+        if line.len() > APP_LOG_MAX_LINE_BYTES {
+            // Redacted before the cut, never after: a credential the cut ran
+            // through would otherwise be left as its prefix and the first
+            // characters of the token, too short for the pattern to match.
+            line = redact_credentials(&line).into_owned();
+            line.truncate(APP_LOG_MAX_LINE_BYTES);
+            line.extend_from_slice(b"... [line cut]");
         }
         let flushing = line.ends_with(FLUSH_MARKER);
         if flushing {
@@ -129,6 +148,29 @@ pub(super) fn copy_stamped(input: impl Read, mut output: impl Write, drained: &D
         }
         if flushing {
             drained.mark();
+        }
+    }
+}
+
+#[cfg(unix)]
+/// How far past the cap a line is read before it is cut, so a credential
+/// starting before the cut is redacted rather than cut short - the shared
+/// margin from `knot_core::credential`.
+fn redaction_margin() -> usize {
+    knot_core::credential::redaction_margin()
+}
+
+#[cfg(unix)]
+/// Reads past the rest of the current line, `limit` bytes at a time, keeping
+/// none of it.
+fn skip_rest_of_line(reader: &mut impl BufRead, limit: u64) {
+    let mut discard = Vec::new();
+    loop {
+        discard.clear();
+        match reader.by_ref().take(limit).read_until(b'\n', &mut discard) {
+            Ok(0) | Err(_) => return,
+            Ok(_) if discard.last() == Some(&b'\n') => return,
+            Ok(_) => {}
         }
     }
 }

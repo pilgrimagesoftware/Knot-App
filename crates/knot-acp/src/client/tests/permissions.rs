@@ -193,3 +193,56 @@ async fn allow_and_always_allow_answer_with_their_own_kinds() {
                 "{decision:?} answered {confirmation:?}");
     }
 }
+
+/// One more than `MAX_PENDING_INPUTS` permission requests: the first ones
+/// wait for the user, and the one past the cap is answered with an error at
+/// once - the agent echoes each error it gets back as a text delta.
+#[tokio::test]
+async fn a_request_past_the_pending_cap_is_refused() {
+    let cap = crate::consts::MAX_PENDING_INPUTS;
+    let last = 100 + cap;
+    let script = r#"while IFS= read -r line; do
+          id=$(echo "$line" | sed -E 's/.*"id":([0-9]+).*/\1/')
+          method=$(echo "$line" | sed -nE 's/.*"method":"([^"]+)".*/\1/p')
+          case "$method" in
+            initialize)
+              echo "{\"jsonrpc\":\"2.0\",\"id\":$id,\"result\":{\"protocolVersion\":1,\"capabilities\":{}}}"
+              ;;
+            session/new)
+              echo "{\"jsonrpc\":\"2.0\",\"id\":$id,\"result\":{\"sessionId\":\"sess-1\"}}"
+              i=100
+              while [ $i -le __LAST__ ]; do
+                echo "{\"jsonrpc\":\"2.0\",\"id\":$i,\"method\":\"session/request_permission\",\"params\":{\"toolCall\":{\"toolCallId\":\"tc$i\"},\"options\":[]}}"
+                i=$((i+1))
+              done
+              ;;
+            "")
+              if echo "$line" | grep -q '"error"'; then
+                code=$(echo "$line" | sed -E 's/.*"code":(-?[0-9]+).*/\1/')
+                echo "{\"jsonrpc\":\"2.0\",\"method\":\"session/update\",\"params\":{\"sessionUpdate\":\"text_delta\",\"text\":\"refused:$id:$code\"}}"
+              fi
+              ;;
+          esac
+        done"#.replace("__LAST__", &last.to_string());
+    let (client, mut events) = AcpClient::connect(sh_agent(&script)).await
+                                                                    .expect("connect");
+    client.session_new("/tmp/project", None)
+          .await
+          .expect("session id");
+
+    let mut waiting = 0;
+    let refusal = loop {
+        let event = tokio::time::timeout(std::time::Duration::from_secs(10), events.recv())
+            .await
+            .expect("events keep coming")
+            .expect("an event");
+        match event {
+            SessionEvent::PermissionRequest(_) => waiting += 1,
+            SessionEvent::Update(SessionUpdate::TextDelta { text, .. }) => break text,
+            _ => {}
+        }
+    };
+
+    assert_eq!(waiting, cap, "the first {cap} wait for the user");
+    assert_eq!(refusal, format!("refused:{last}:-32000"));
+}

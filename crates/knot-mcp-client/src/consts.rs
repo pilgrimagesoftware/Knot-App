@@ -23,3 +23,8 @@ pub const MAX_TOOLS: usize = 500;
 /// The most `tools/list` pages followed. A server whose cursor never ends
 /// stops here rather than looping until the timeout.
 pub const MAX_PAGES: usize = 20;
+
+/// The longest line read from a stdio server. A longer one is skipped to its
+/// end and the reading goes on, so one oversized message cannot make this
+/// side hold it whole. Matches the limit on an ACP adapter's lines.
+pub const MAX_LINE_BYTES: usize = 16 * 1024 * 1024;

@@ -275,3 +275,31 @@ pub const KNOT_LIBRARY_BRANCH: &str = "master";
 /// is already doing what the run would start, so the run is skipped rather
 /// than restarting it. Longer idle, and the run reactivates it as configured.
 pub const SCHEDULE_RECENT_ACTIVITY: jiff::SignedDuration = jiff::SignedDuration::from_mins(30);
+
+/// The largest Mermaid source the `view-mermaid` tool accepts, in bytes, and
+/// the plan pane draws. Shared by both so a diagram the tool stored is one
+/// the pane will try to draw.
+pub const MERMAID_MAX_SOURCE_BYTES: usize = 64 * 1024;
+
+/// The most nodes the plan pane draws. Each is a card on screen, laid out
+/// on the UI thread; a larger diagram is shown as too large instead.
+pub const MERMAID_MAX_NODES: usize = 500;
+
+/// The most edges the plan pane draws.
+pub const MERMAID_MAX_EDGES: usize = 2_000;
+
+/// A launched agent's MCP tool credential starts with this (`mcp-auth` D1).
+pub const AGENT_TOOL_PREFIX: &str = "knot_a_";
+
+/// A launched agent's hook credential starts with this (D1).
+pub const AGENT_HOOK_PREFIX: &str = "knot_h_";
+
+/// The client token users hand to MCP clients they register by hand starts
+/// with this (D1).
+pub const CLIENT_TOKEN_PREFIX: &str = "knot_c_";
+
+/// Every credential prefix, for the redaction pattern ([`crate::credential`]).
+/// Here rather than in `knot-mcp`, which issues them, so a crate that logs
+/// what an agent sends can redact them without depending on the server.
+pub const CREDENTIAL_PREFIXES: [&str; 3] =
+    [AGENT_TOOL_PREFIX, AGENT_HOOK_PREFIX, CLIENT_TOKEN_PREFIX];

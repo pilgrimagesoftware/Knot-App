@@ -951,6 +951,9 @@ library:
 plan:
   title: "Plan"
   empty: "No plan committed yet."
+  # A diagram over the limits the pane draws (more than `%{nodes}` nodes,
+  # or too long a source), shown in place of it.
+  too_large: "This diagram is too large to draw here (the limit is %{nodes} nodes)."
 
 # The Changes view (#504): pull requests, issues and OpenSpec changes, one
 # tab each.

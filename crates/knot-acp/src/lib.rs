@@ -8,6 +8,7 @@
 //! (see `knot-agent-launch`'s adapter registry for that).
 
 mod client;
+mod consts;
 mod error;
 mod protocol;
 mod transport;

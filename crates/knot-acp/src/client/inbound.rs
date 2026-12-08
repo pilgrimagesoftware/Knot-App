@@ -9,6 +9,7 @@ use tokio::sync::mpsc;
 
 use super::SessionEvent;
 use super::pending::{PendingInputs, PermissionAnswer, QuestionAnswer};
+use crate::consts::MAX_PENDING_INPUTS;
 use crate::protocol::FormAnswer;
 use crate::protocol::elicitation::parse_form;
 use crate::protocol::{
@@ -24,6 +25,9 @@ const INVALID_PARAMS: i64 = -32602;
 /// (<https://agentclientprotocol.com/protocol/v1/cancellation>; the SDK's
 /// `RequestError.requestCancelled`).
 const REQUEST_CANCELLED: i64 = -32800;
+/// Refusing a request because [`MAX_PENDING_INPUTS`] are already waiting:
+/// JSON-RPC 2.0's implementation-defined server error range (section 5.1).
+const TOO_MANY_PENDING: i64 = -32000;
 
 /// What the transport pump needs to answer the agent and tell the caller.
 pub(super) struct Inbound {
@@ -36,6 +40,20 @@ impl Inbound {
     pub(super) async fn request(self, id: Value, method: &str, params: Option<Value>) {
         let params = params.unwrap_or(Value::Null);
         match method {
+            // Each of these waits for the user, so the count of them is
+            // bounded: one past the cap is refused now rather than queued.
+            "session/request_permission" | "elicitation/create"
+                if self.pending.len() >= MAX_PENDING_INPUTS =>
+            {
+                eprintln!("knot-acp: [{}] {method} {id} refused: {MAX_PENDING_INPUTS} already \
+                           waiting",
+                          self.transport.tag());
+                let message = format!("{MAX_PENDING_INPUTS} requests are already waiting for \
+                                       the user");
+                let _ = self.transport
+                            .respond(id, Err(error(TOO_MANY_PENDING, &message)))
+                            .await;
+            }
             "session/request_permission" => self.permission(id, &params),
             "elicitation/create" => self.question(id, &params).await,
             _ => {
