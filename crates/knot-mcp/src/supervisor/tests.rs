@@ -226,7 +226,11 @@ async fn tools_listed(addr: SocketAddr, token: &crate::Secret) -> Vec<String> {
                                .collect()
 }
 
-#[tokio::test]
+/// On a paused clock, for the reason given on
+/// [`a_start_then_die_loop_backs_off_rather_than_hot_looping`]: the first
+/// retry is asserted to be attempt 1, so it must be seen before its delay
+/// ends.
+#[tokio::test(start_paused = true)]
 async fn a_busy_port_is_retried_with_growing_delays_and_recovers_when_released() {
     let (holder, port) = held_port().await;
     let supervisor = supervisor(port);
@@ -324,7 +328,13 @@ async fn stopping_while_retrying_does_not_start_the_server() {
                                           .expect("the configured port is free");
 }
 
-#[tokio::test]
+/// On a paused clock (#546). The retrying state must be seen before its
+/// delay lets the next restart replace it in the lossy `watch`, or the wait
+/// below never matches and times out. Paused, the delay elapses only once
+/// nothing is left to run, and this test's wait is woken by the state's
+/// publication - so seeing it is guaranteed by the clock rather than by how
+/// the runtime happens to order its queue against 20 ms of real time.
+#[tokio::test(start_paused = true)]
 async fn a_start_then_die_loop_backs_off_rather_than_hot_looping() {
     let port = free_port().await;
     let supervisor = supervisor(port);
