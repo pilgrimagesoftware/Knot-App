@@ -71,9 +71,23 @@ pub(super) fn render_permission_prompt(panel_state: &PanelState, request: &Permi
                                           .text_color(rgb(MUTED))
                                           .child(detail)
                                  }))
+            .children(agent_worded(request).then(|| {
+                                               div().text_xs()
+                                                     .text_color(rgb(MUTED))
+                                                     .child(knot_core::l10n::t(
+                    "panel.permission_agent_options",
+                ))
+                                           }))
             .child(h_flex().flex_wrap()
                            .gap_2()
                            .children(permission_buttons(request, on_decision, window)))
+}
+
+/// Whether the buttons carry the agent's own words: options that say
+/// nothing of what they do, so each is labelled with its name. The prompt
+/// says so above them, so the words are not taken for Knot's.
+pub(super) fn agent_worded(request: &PermissionRequest) -> bool {
+    !request.options.is_empty() && !request.has_kinds()
 }
 
 /// What the prompt says above its buttons, escaped and capped.
@@ -165,21 +179,10 @@ pub(super) struct PromptChoice {
 /// beside it as secondary text, so an option called "Allow once" that would
 /// allow always says "Always allow". An option without one is labelled with
 /// its escaped name, and none of those is drawn as the default or answers
-/// the Allow key: which of them allows once is not known. A request with no
-/// options at all keeps the plain Allow and Deny pair.
+/// the Allow key: which of them allows once is not known. When no option is
+/// a refusal - a request with no options included - Knot's own Deny is added,
+/// and there is no Allow.
 pub(super) fn prompt_choices(request: &PermissionRequest) -> Vec<PromptChoice> {
-    if request.options.is_empty() {
-        return vec![PromptChoice { label:    knot_core::l10n::t("panel.allow"),
-                                   agents:   None,
-                                   decision: PermissionDecision::Allow,
-                                   look:     ChoiceLook::Primary,
-                                   key:      Some(ChoiceKey::Allow), },
-                    PromptChoice { label:    knot_core::l10n::t("panel.deny"),
-                                   agents:   None,
-                                   decision: PermissionDecision::Deny,
-                                   look:     ChoiceLook::Quiet,
-                                   key:      Some(ChoiceKey::Deny), },];
-    }
     let picks = |decision: PermissionDecision| decision.option_index(&request.options);
     let keys = [(picks(PermissionDecision::Allow), ChoiceKey::Allow),
                 (picks(PermissionDecision::AllowAlways), ChoiceKey::AllowAlways),
@@ -212,7 +215,20 @@ pub(super) fn prompt_choices(request: &PermissionRequest) -> Vec<PromptChoice> {
                                        .find(|(picked, _)| *picked == Some(index))
                                        .map(|(_, key)| *key) }
            })
+           .chain(picks(PermissionDecision::Deny).is_none().then(knot_deny))
            .collect()
+}
+
+/// Knot's own Deny, for a request where no option the agent offered is a
+/// refusal - none at all, or none that says so. It refuses without choosing
+/// one of the agent's options (ACP's `cancelled`), so the user can always
+/// say no, and the Deny key always has somewhere to land.
+fn knot_deny() -> PromptChoice {
+    PromptChoice { label:    knot_core::l10n::t("panel.deny"),
+                   agents:   None,
+                   decision: PermissionDecision::Deny,
+                   look:     ChoiceLook::Quiet,
+                   key:      Some(ChoiceKey::Deny), }
 }
 
 /// The catalogue key naming what an option of `kind` does.

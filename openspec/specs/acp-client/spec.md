@@ -209,8 +209,11 @@ some other option.
 
 When no option carries a kind, Allow SHALL answer with no option, since
 nothing says which allows once; the user chooses an option by name. Deny SHALL
-answer with the first option whose id or name reads as a refusal. With no
-options at all, Allow and Deny SHALL answer with the bare `allow` and `deny`.
+choose an option only when its whole id or name, in any letter case, is a
+refusal (`deny`, `reject`, `reject_once`, `no`). When no option is a refusal,
+Deny SHALL answer `cancelled`. No decision SHALL answer with an option id the
+agent did not offer. An option that does not parse SHALL be dropped without
+discarding the others.
 
 A request SHALL also surface its tool call's `kind` and `rawInput` when
 `params.toolCall` carries them.
@@ -231,6 +234,12 @@ A request SHALL also surface its tool call's `kind` and `rawInput` when
 - **WHEN** the agent's refusal option is named "Reject" with kind
   `reject_once`, and the user denies
 - **THEN** the agent receives that option's id
+
+#### Scenario: An option that only mentions a refusal
+
+- **WHEN** an agent offers kind-less options "Never deny again (allow always)"
+  and "Fine", and the user denies
+- **THEN** the request is answered `cancelled`, not with either option
 
 #### Scenario: Allow without kinds
 

@@ -159,8 +159,10 @@ An Always Allow key pressed on a request that offers no `allow_always` option
 SHALL leave the request pending.
 
 When options carry no kind, the prompt SHALL offer each by its name, none as
-the default, and the Allow key SHALL answer none of them. A request with no
-options at all SHALL keep the Allow and Deny controls.
+the default, and the Allow key SHALL answer none of them; it SHALL say above
+them that their labels are the agent's own words. When no option is a refusal,
+the prompt SHALL add Knot's own Deny control, which refuses without choosing an
+option. A request with no options SHALL offer no Allow.
 
 #### Scenario: Always Allow is offered
 

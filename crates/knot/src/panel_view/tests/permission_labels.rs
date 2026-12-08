@@ -139,3 +139,53 @@ fn the_card_fills_in_what_the_request_leaves_out() {
     assert_eq!(subject.input, Some(json!({ "command": "make test" })));
     assert_eq!(subject.title, "Run");
 }
+
+/// An agent's option whose name contains "deny" but allows does not take the
+/// Deny key; Knot's own Deny is offered instead, and refuses without choosing
+/// it (review of #573).
+#[test]
+fn an_option_that_only_mentions_deny_does_not_take_the_deny_key() {
+    let request = with_options(json!([
+                                   { "optionId": "grant", "name": "Never deny again (allow always)" },
+                                   { "optionId": "ok", "name": "Fine" }
+                               ]));
+
+    let choices = prompt_choices(&request);
+
+    assert_eq!(choices.len(), 3, "the two options and Knot's Deny");
+    assert!(choices[..2].iter().all(|choice| choice.key.is_none()),
+            "neither agent option carries a key");
+    assert_eq!(choices[2].decision, PermissionDecision::Deny);
+    assert_eq!(choices[2].key, Some(ChoiceKey::Deny));
+    assert_eq!(choices[2].agents, None, "Knot's own control");
+}
+
+/// An option that is a refusal by its whole name takes the Deny key, and no
+/// second Deny is added.
+#[test]
+fn an_option_named_as_a_refusal_takes_the_deny_key() {
+    let request = with_options(json!([
+                                   { "optionId": "grant", "name": "Never deny again (allow always)" },
+                                   { "optionId": "no", "name": "No" }
+                               ]));
+
+    let choices = prompt_choices(&request);
+
+    assert_eq!(choices.len(), 2);
+    assert_eq!(choices[1].key, Some(ChoiceKey::Deny));
+    assert_eq!(choices[1].decision, PermissionDecision::Choose(1));
+}
+
+/// Kind-less options are labelled with the agent's words, and the prompt
+/// says so; options with kinds, labelled by Knot, need no such note.
+#[test]
+fn the_prompt_says_when_the_labels_are_the_agents_words() {
+    use crate::panel_view::permission_prompt::agent_worded;
+
+    let kindless = with_options(json!([{ "optionId": "a", "name": "Go ahead" }]));
+    assert!(agent_worded(&kindless));
+    assert!(!agent_worded(&claude_request()));
+    assert!(!agent_worded(&permission_request()), "no options, no words");
+    let key = "panel.permission_agent_options";
+    assert_ne!(knot_core::l10n::t(key), key, "the note resolves");
+}

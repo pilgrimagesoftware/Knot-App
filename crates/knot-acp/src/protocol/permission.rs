@@ -63,17 +63,14 @@ impl PermissionRequest {
                raw_input: tool_call.and_then(|call| call.get("rawInput"))
                                    .filter(|input| !input.is_null())
                                    .cloned(),
-               options: params.get("options")
-                              .cloned()
-                              .and_then(|options| serde_json::from_value(options).ok())
-                              .unwrap_or_default() }
+               options: parse_options(params.get("options")) }
     }
 
     /// Whether `decision` names an option this request offers - an Always
     /// Allow the agent did not offer is not a decision the user can make.
     #[must_use]
     pub fn offers(&self, decision: PermissionDecision) -> bool {
-        decision.option_id(&self.options).is_some()
+        decision.answer(&self.options).is_some()
     }
 
     /// Whether any option says what kind it is. Without kinds the options
@@ -167,15 +164,31 @@ pub enum PermissionDecision {
     Choose(usize),
 }
 
+/// How a permission request is answered
+/// (<https://agentclientprotocol.com/protocol/tool-calls>, "Requesting
+/// Permission"): with one of the options the agent offered, or `cancelled`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PermissionOutcome {
+    /// The option with this id.
+    Selected(String),
+    /// No option: the request is refused without choosing one.
+    Cancelled,
+}
+
+/// The names an option without a kind must have - all of its id or all of
+/// its name, in any letter case - to count as a refusal. Matched whole, never
+/// as a part: "Never deny again (allow always)" contains "deny" and allows.
+const REFUSALS: &[&str] = &["deny", "reject", "reject_once", "no"];
+
 impl PermissionDecision {
     /// The index of the option this decision picks, when it picks one.
     ///
     /// With kinds, each decision takes its own kind and nothing else: an
     /// Allow on a request offering only Always Allow picks nothing, rather
-    /// than granting more than the user chose. Without kinds - an adapter
-    /// that predates them - nothing says which option allows once, so Allow
-    /// picks none and the user chooses an option by name; Deny is the first
-    /// that reads as a refusal, since refusing is the safe direction.
+    /// than granting more than the user chose. Without kinds nothing says
+    /// what an option does, so Allow picks none and the user chooses one by
+    /// name; Deny picks only an option whose whole id or name is a refusal
+    /// ([`REFUSALS`]).
     #[must_use]
     pub fn option_index(self, options: &[PermissionOption]) -> Option<usize> {
         let of_kind = |wanted: PermissionOptionKind| {
@@ -188,11 +201,7 @@ impl PermissionDecision {
         if !has_kinds(options) {
             return match self {
                 Self::Allow | Self::AllowAlways | Self::Choose(_) => None,
-                Self::Deny => {
-                    options.iter().position(|option| {
-                                      ["deny", "reject"].iter().any(|word| reads_as(option, word))
-                                  })
-                }
+                Self::Deny => options.iter().position(is_refusal),
             };
         }
         match self {
@@ -207,36 +216,58 @@ impl PermissionDecision {
         }
     }
 
-    /// The option id to answer with, or `None` when this decision is not on
-    /// offer.
-    ///
-    /// Without kinds, a Deny that matches no option still answers with the
-    /// bare `deny` it always did, so an adapter listing nothing recognisable
-    /// can still be refused. An Allow does so only when there are no options
-    /// at all: with options to choose from, which of them allows is the
-    /// user's call, by name.
+    /// The id of the option this decision picks, when it picks one.
     #[must_use]
     pub fn option_id(self, options: &[PermissionOption]) -> Option<String> {
-        if let Some(index) = self.option_index(options) {
-            return Some(options[index].option_id.clone());
-        }
-        if has_kinds(options) {
-            return None;
-        }
-        match self {
-            Self::Allow => options.is_empty().then(|| "allow".to_owned()),
-            Self::Deny => Some("deny".to_owned()),
-            Self::AllowAlways | Self::Choose(_) => None,
+        self.option_index(options)
+            .map(|index| options[index].option_id.clone())
+    }
+
+    /// How this decision answers a request offering `options`, or `None`
+    /// when it is not on offer.
+    ///
+    /// Deny is always on offer: with no option that refuses, it answers
+    /// `cancelled` rather than choosing one of the agent's. Nothing else
+    /// answers with an option the agent did not offer.
+    #[must_use]
+    pub fn answer(self, options: &[PermissionOption]) -> Option<PermissionOutcome> {
+        match self.option_id(options) {
+            Some(id) => Some(PermissionOutcome::Selected(id)),
+            None => (self == Self::Deny).then_some(PermissionOutcome::Cancelled),
         }
     }
 }
 
-fn has_kinds(options: &[PermissionOption]) -> bool {
-    options.iter().any(|option| option.kind.is_some())
+/// Whether an option without a kind is a refusal by its whole id or name.
+fn is_refusal(option: &PermissionOption) -> bool {
+    [&option.option_id, &option.name].iter().any(|text| {
+                                                let text = text.trim().to_lowercase();
+                                                REFUSALS.contains(&text.as_str())
+                                            })
 }
 
-fn reads_as(option: &PermissionOption, word: &str) -> bool {
-    option.option_id.to_lowercase().contains(word) || option.name.to_lowercase().contains(word)
+/// The options a request offers, each read on its own: one that will not
+/// parse is dropped (and logged) rather than taking the others with it, so
+/// the request is still answered by an explicit choice.
+fn parse_options(options: Option<&Value>) -> Vec<PermissionOption> {
+    let Some(Value::Array(options)) = options
+    else {
+        return Vec::new();
+    };
+    options.iter()
+           .filter_map(|option| {
+               serde_json::from_value(option.clone()).map_err(|error| {
+                                                         eprintln!("knot-acp: dropped a \
+                                                                    permission option that \
+                                                                    did not parse: {error}");
+                                                     })
+                                                     .ok()
+           })
+           .collect()
+}
+
+fn has_kinds(options: &[PermissionOption]) -> bool {
+    options.iter().any(|option| option.kind.is_some())
 }
 
 #[cfg(test)]

@@ -154,6 +154,9 @@ panel:
   # text, escaped; each button says what its option's kind means.
   permission_requested_for: "Permission requested for %{title}"
   permission_detail: "%{kind}: %{input}"
+  # Above options the agent sent without saying what each does: their
+  # buttons carry the agent's own words.
+  permission_agent_options: "The agent didn't say what these options do. Each button shows the agent's own words."
   permission_kind:
     allow_once: "Allow once"
     allow_always: "Always allow"

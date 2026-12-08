@@ -12,7 +12,7 @@ use super::pending::{PendingInputs, PermissionAnswer, QuestionAnswer};
 use crate::protocol::FormAnswer;
 use crate::protocol::elicitation::parse_form;
 use crate::protocol::{
-    JsonRpcErrorPayload, PermissionDecision, PermissionOption, PermissionRequest,
+    JsonRpcErrorPayload, PermissionDecision, PermissionOption, PermissionOutcome, PermissionRequest,
 };
 use crate::transport::Transport;
 
@@ -157,8 +157,14 @@ fn permission_result(answer: PermissionAnswer, options: &[PermissionOption])
         PermissionAnswer::Cancelled => return Ok(json!({ "outcome": { "outcome": "cancelled" } })),
         PermissionAnswer::Withdrawn => return Err(error(REQUEST_CANCELLED, "request cancelled")),
     };
-    let outcome = decision.option_id(options)
-                          .or_else(|| PermissionDecision::Deny.option_id(options))
-                          .unwrap_or_else(|| "deny".to_owned());
-    Ok(json!({ "outcome": { "outcome": "selected", "optionId": outcome } }))
+    // A decision not on offer refuses: the safe direction, and never an
+    // option the user did not choose.
+    let outcome = decision.answer(options)
+                          .unwrap_or(PermissionOutcome::Cancelled);
+    Ok(match outcome {
+        PermissionOutcome::Selected(id) => {
+            json!({ "outcome": { "outcome": "selected", "optionId": id } })
+        }
+        PermissionOutcome::Cancelled => json!({ "outcome": { "outcome": "cancelled" } }),
+    })
 }

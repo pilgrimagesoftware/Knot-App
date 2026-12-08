@@ -274,7 +274,9 @@ Always allow, Deny - whatever the agent called the option; point at a button to 
 wording. Text from the agent is shown on one line and shortened if long, and characters that could
 hide or reorder it, such as right-to-left overrides or zero-width spaces, are written out (`\u{202e}`).
 If an agent's options don't say what they do, each is offered by its name and none is preselected;
-the Allow key leaves the request for you to choose. A message sent while a response is in progress is queued
+the prompt notes that these are the agent's own words, and the Allow key leaves the request for you
+to choose. Unless one of them is plainly a refusal (named "Deny", "Reject" or "No"), Knot adds its own
+Deny, which refuses without picking any of the agent's options. A message sent while a response is in progress is queued
 and delivered when the turn ends; a stop control interrupts the active turn.
 
 For an agent that can take a message mid-turn - Claude, Codex and opencode advertise it - a queued

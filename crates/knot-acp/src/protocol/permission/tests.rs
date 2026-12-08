@@ -132,14 +132,56 @@ fn without_kinds_allow_picks_no_option() {
                "choosing an option by name answers with it");
 }
 
-/// With no options at all there is nothing to choose between, so the bare
-/// answers still go, and the request is not left hanging.
+/// With no options there is nothing to allow: Allow is not on offer, and
+/// Deny answers `cancelled` - never a bare id the agent did not offer.
 #[test]
-fn without_options_the_bare_answers_remain() {
-    assert_eq!(PermissionDecision::Allow.option_id(&[]).as_deref(),
-               Some("allow"));
-    assert_eq!(PermissionDecision::Deny.option_id(&[]).as_deref(),
-               Some("deny"));
+fn without_options_only_deny_is_on_offer_and_it_cancels() {
+    assert_eq!(PermissionDecision::Allow.answer(&[]), None);
+    assert_eq!(PermissionDecision::AllowAlways.answer(&[]), None);
+    assert_eq!(PermissionDecision::Deny.answer(&[]),
+               Some(PermissionOutcome::Cancelled));
+}
+
+/// A kind-less option counts as a refusal only by its whole id or name: one
+/// whose name merely contains "deny" - and allows - is never picked by
+/// Deny (review of #573).
+#[test]
+fn deny_picks_only_an_option_that_is_a_refusal_by_its_whole_name() {
+    let tricky = options(json!([
+                             { "optionId": "grant", "name": "Never deny again (allow always)" },
+                             { "optionId": "no", "name": "No" }
+                         ]));
+    assert_eq!(PermissionDecision::Deny.option_id(&tricky).as_deref(),
+               Some("no"));
+
+    let no_refusal = options(json!([
+                                 { "optionId": "grant", "name": "Never deny again (allow always)" },
+                                 { "optionId": "ok", "name": "Fine" }
+                             ]));
+    assert_eq!(PermissionDecision::Deny.option_id(&no_refusal), None);
+    assert_eq!(PermissionDecision::Deny.answer(&no_refusal),
+               Some(PermissionOutcome::Cancelled),
+               "refused without choosing one of the agent's options");
+    assert_eq!(PermissionDecision::Allow.answer(&no_refusal), None);
+}
+
+/// One option that does not parse is dropped; the others are still offered.
+#[test]
+fn an_option_that_does_not_parse_is_dropped_alone() {
+    let params = json!({ "toolCall": { "toolCallId": "tc" },
+                         "options": [
+                             { "optionId": "once", "name": "Allow", "kind": "allow_once" },
+                             { "name": 5 },
+                             { "optionId": "no", "name": "Reject", "kind": "reject_once" }
+                         ] });
+
+    let request = PermissionRequest::from_params(json!(1), &params);
+
+    let ids: Vec<&str> = request.options
+                                .iter()
+                                .map(|option| option.option_id.as_str())
+                                .collect();
+    assert_eq!(ids, ["once", "no"]);
 }
 
 #[test]
@@ -186,5 +228,5 @@ fn a_request_without_the_optional_fields_still_reads() {
 
     assert_eq!(request.tool_call_id, "flat");
     assert_eq!((request.tool_kind, request.raw_input), (None, None));
-    assert!(request.options.is_empty());
+    assert_eq!(request.options, Vec::<PermissionOption>::new());
 }

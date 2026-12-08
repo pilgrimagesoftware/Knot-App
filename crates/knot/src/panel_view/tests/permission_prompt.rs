@@ -48,7 +48,9 @@ fn painted_hints(cx: &mut gpui_kit::TestAppContext) -> (bool, bool) {
       });
 
     let mut state = PanelState::new();
-    state.pending_input = Some(crate::panel_state::PendingInput::Permission(permission_request()));
+    // Allow, Always Allow and Reject, with kinds: a request offering both an
+    // Allow and a Deny.
+    state.pending_input = Some(crate::panel_state::PendingInput::Permission(claude_request()));
     let request = state.pending_permission().cloned().expect("just set above");
 
     let window = cx.add_window(|_, _| PromptView { state, request });
@@ -122,10 +124,10 @@ fn every_offered_option_is_a_choice_with_its_key() {
                "the agent's wording is kept as secondary text");
 }
 
-/// Without kinds the prompt keeps its Allow and Deny pair, which answer as
-/// they always did.
+/// With no options there is nothing to allow: the prompt offers Knot's own
+/// Deny alone, which refuses without choosing an option.
 #[test]
-fn an_adapter_without_kinds_keeps_allow_and_deny() {
+fn a_request_with_no_options_offers_only_deny() {
     use knot_acp::PermissionDecision;
 
     use crate::panel_view::permission_prompt::{ChoiceKey, prompt_choices};
@@ -135,10 +137,6 @@ fn an_adapter_without_kinds_keeps_allow_and_deny() {
     let summary: Vec<_> = choices.iter()
                                  .map(|choice| (choice.decision, choice.key))
                                  .collect();
-    assert_eq!(summary,
-               [(PermissionDecision::Allow, Some(ChoiceKey::Allow)),
-                (PermissionDecision::Deny, Some(ChoiceKey::Deny))]);
-    assert!(choices.iter()
-                   .all(|choice| !choice.label.starts_with("panel.")),
-            "a label rendered its key");
+    assert_eq!(summary, [(PermissionDecision::Deny, Some(ChoiceKey::Deny))]);
+    assert_ne!(choices[0].label, "panel.deny", "a label rendered its key");
 }
