@@ -97,9 +97,22 @@ the first valid time after it, and a time that happens twice runs once.
 
 Schedules run only while Knot is running. A run missed by up to 10 minutes, because the Mac was
 asleep or Knot was still launching, runs once when Knot notices; an older one is skipped and the
-sidebar shows it as missed for an hour. A run never interrupts work: if the agent is mid-turn, has
-a permission request, a question card or a queued prompt waiting, or owes another agent a reply, that run is skipped
-and the sidebar says so. A scheduled agent's row shows its next run.
+sidebar shows it as missed for an hour. A scheduled agent's row shows its next run.
+
+A run never interrupts work:
+
+- **Mid-turn** (including a turn waiting on a permission request or a question card): the run waits
+  for the turn to end, then starts. The sidebar shows it waiting, and the conversation says so. If
+  the turn is still going after 30 minutes, that run is skipped. Only one run waits at a time: if
+  the next one comes due first, it replaces the one waiting.
+- **Recently used**: if the session started, or finished a turn, in the 30 minutes before the run
+  (say you started the agent by hand at 7:53 for an 8:00 schedule), the run is skipped rather than
+  restarting a conversation you're working in, and the conversation notes it. A session idle for
+  longer than that is restarted as scheduled.
+- **A queued prompt, or a reply it owes another agent**: the run is skipped.
+
+Each skip shows in the sidebar for an hour. A run that was waiting when Knot quits is not started
+after relaunch.
 
 **When idle** stops an agent that has done nothing for a while. Set a default in Settings >
 General > Idle agents, and override it per agent in the editor: use the default, never stop it,

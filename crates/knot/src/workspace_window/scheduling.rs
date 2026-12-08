@@ -8,6 +8,7 @@
 //! the pending permission all live here.
 
 use gpui_kit::Context;
+use jiff::Timestamp;
 use knot_core::schedule::SkipReason;
 use uuid::Uuid;
 
@@ -54,6 +55,31 @@ impl WorkspaceWindow {
         let store = self.store.lock();
         let messages = self.messages.lock();
         owes_a_reply(&store, &messages, id).then_some(SkipReason::OwesReply)
+    }
+
+    /// When `id`'s session last did something: it started, or a turn ended
+    /// (#553). `None` without a live session. A run due within
+    /// `SCHEDULE_RECENT_ACTIVITY` of this is skipped rather than restarting a
+    /// session the user is working in.
+    pub(crate) fn scheduled_run_last_active(&self, id: Uuid) -> Option<Timestamp> {
+        let slot = self.panel_sessions.get(&id)?;
+        let PanelSessionSlot::Ready(handle) = &*slot.lock()
+        else {
+            return None;
+        };
+        let turn_ended = handle.state().lock().turn_ended_at;
+        let latest = turn_ended.map_or(handle.started_at(), |ended| ended.max(handle.started_at()));
+        Timestamp::try_from(latest).ok()
+    }
+
+    /// Adds `text` to `id`'s conversation as a notice, if it has a live
+    /// session: what a scheduled run did instead of starting (#553).
+    pub(crate) fn note_scheduled_run(&self, id: Uuid, text: String) {
+        if let Some(slot) = self.panel_sessions.get(&id)
+           && let PanelSessionSlot::Ready(handle) = &*slot.lock()
+        {
+            handle.record_notice(text);
+        }
     }
 
     /// Starts `id` for a scheduled run: marks it activated and restarts it in

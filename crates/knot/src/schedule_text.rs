@@ -56,6 +56,11 @@ pub(crate) fn schedule_line(schedule: Option<&Schedule>, outcome: Option<Schedul
         Some(ScheduleOutcome::Skipped(at, reason)) if recent(at) => {
             return Some(t_with(skip_key(reason), &[("when", &when_text(&local(at), now))]));
         }
+        // Waiting is current, not history: shown for as long as it lasts.
+        Some(ScheduleOutcome::Deferred(at)) => {
+            return Some(t_with("agent.schedule_deferred",
+                               &[("when", &when_text(&local(at), now))]));
+        }
         _ => {}
     }
     let next = next_run(schedule, now)?;
@@ -70,6 +75,7 @@ pub(crate) fn skip_key(reason: SkipReason) -> &'static str {
         SkipReason::QuestionPending => "agent.schedule_skipped_question",
         SkipReason::PromptQueued => "agent.schedule_skipped_queued",
         SkipReason::OwesReply => "agent.schedule_skipped_reply",
+        SkipReason::RecentlyActive { .. } => "agent.schedule_skipped_recent",
     }
 }
 
