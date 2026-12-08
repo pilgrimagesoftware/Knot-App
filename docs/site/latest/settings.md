@@ -143,59 +143,35 @@ from success. Imported subagent definitions become editable, deletable user
 personas; importing a Skwad workspace brings its agents and the personas or
 bench templates they reference.
 
-## Bug report window
+## Report an Issue
 
-Choose Report an Issue… from the Help menu. It opens as a window of its own,
-beside the window you were using, even when no other window is open, and is a
-single instance: choosing it again brings the open one forward. It collects a one-line subject, a multi-line
-description, and a kind of bug (the default) or feature request. The kind files
-the issue under the `bug` or `enhancement` label, changes the field hints, and
-controls whether logs are offered - logs appear for a bug only.
+Choose Help > Report an Issue… to file against Knot. The report opens in its own
+window, so you can write it beside what it describes. It takes a subject, a
+description and a kind: **Bug** (label `bug`) or **Feature request** (label
+`enhancement`). The app version, OS and architecture go with every report.
+Closing the window after you've entered something asks before discarding it.
 
-An app diagnostics section is filled in automatically and is not editable. It
-shows the running binary's version and build identifier (as the About window
-does), the host OS and version, and the hardware architecture, and it goes into
-the issue. The diagnostics are selectable text for copying.
+A line above the buttons says how Report will send it. With the GitHub CLI
+(`gh`) installed and signed in, `gh` files the issue, dropping the label if your
+account may not set it. Otherwise, or if `gh` fails, a prefilled issue opens in
+your browser for you to post. If the browser can't be opened, the window stays
+with your text. A report too long for the link is also copied to the clipboard.
 
-A line beside the buttons says how Report will send the issue. With the GitHub
-CLI installed and signed in, Report files it directly. Otherwise the line names
-the reason (not installed, not signed in, or could not be checked), and Report
-opens the issue in your browser for you to post. That line is not filed with
-the issue.
+A bug report can attach the application log (`~/Library/Logs/Knot/knot.log`)
+and the MCP server log. Neither is attached unless you check it. The last 200
+lines (at most 24 KiB) go in, with tool-call arguments, session ids,
+credentials (Knot's MCP credentials included), email addresses and your home
+directory removed. Issues are
+public, so only attach what you're willing to publish. On the browser path,
+Knot writes scrubbed copies to a temporary folder and shows them in Finder for
+you to drag onto the page.
 
-The window can attach the application log and the MCP server log, each chosen
-separately and neither by default; a chosen log is attached as its recent
-lines, and screenshots (PNG, JPEG or GIF, up to a fixed number) are listed by
-name with a remove control.
+You can pick up to 5 screenshots (PNG, JPEG or GIF). GitHub can't upload them
+with the issue, so the report names them and Finder shows them for you to drag
+in.
 
-The application log is `knot.log` in `~/Library/Logs/Knot`, with the previous
-run's kept as `knot.log.1`. Each line starts with the UTC time it was written,
-in the same format as the MCP server log, so the two can be read side by side.
-Opening, raising, closing and releasing a workspace window each write a line
-naming the workspace and how it was opened, and an agent's adapter writes lines
-when it starts, connects and ends, naming the agent and the adapter's process
-id. These lines carry ids only, never prompts or messages.
-
-An issue is public, so an attached log is scrubbed before it goes in. Knot
-replaces tool-call arguments with the tool's name, argument names and size, and
-redacts session ids, credentials (authorization headers, bearer tokens, API
-keys, GitHub tokens, passwords in URLs) and email addresses. Your home
-directory is written as `~`. The scrub covers every line of the log, including
-lines that agent adapters and MCP servers wrote, and it errs towards removing
-too much. When Knot cannot file the issue and opens the GitHub page in your
-browser instead, the page cannot carry the logs. Knot writes scrubbed copies to a
-temporary folder, names those copies on the page, and shows them in Finder for
-you to drag in. It never names the logs themselves. The copies stay until
-your next report or the next time Knot starts. Knot does not upload screenshots; it names them in
-the issue and shows them to drag onto it.
-
-Report is disabled while the subject or description is empty or whitespace,
-and Cancel or Escape closes the window without filing. With the forge tool
-ready and authenticated, Report files the issue using credentials it already
-holds - never a stored token - then closes the window and confirms the filed
-issue in the window you opened it from. Otherwise
-it falls back to a pre-filled GitHub compose page, naming any chosen log file.
-A failed submission keeps what was typed for a retry.
+The previous run's application log is kept as `knot.log.1`. Each log line
+starts with its UTC time.
 
 ## About window
 

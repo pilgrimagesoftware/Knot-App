@@ -4266,6 +4266,7 @@ dependencies = [
  "objc2-core-text",
  "objc2-foundation 0.3.2",
  "parking_lot 0.13.0",
+ "postillion",
  "regex",
  "security-framework",
  "serde",
@@ -6174,6 +6175,18 @@ dependencies = [
  "pollster 0.2.5",
  "static_assertions",
  "thiserror 1.0.69",
+]
+
+[[package]]
+name = "postillion"
+version = "0.3.1"
+source = "git+https://github.com/pilgrimagesoftware/Postillion?tag=v0.3.1#177031e3c76a636d4ccbb09cf6198db031dffaeb"
+dependencies = [
+ "gpui-kit",
+ "libc",
+ "percent-encoding",
+ "regex",
+ "tempfile",
 ]
 
 [[package]]
