@@ -21,4 +21,7 @@ pub(crate) const APP_LOG_MAX_BYTES: u64 = 32 * 1024 * 1024;
 /// The most of one stderr line the stamping thread holds and writes; the
 /// rest of a longer line is skipped. A backstop for writers that do not cut
 /// their own lines - adapter lines are already cut far shorter by `knot-acp`.
+/// Unix only, like the stamping thread that reads it: elsewhere stderr is
+/// never redirected.
+#[cfg(unix)]
 pub(crate) const APP_LOG_MAX_LINE_BYTES: usize = 16 * 1024;
