@@ -186,6 +186,43 @@ SHALL remain scrollable and clickable while their states are being fetched.
   without merging
 - **THEN** the fetched state carries no merge time
 
+### Requirement: A conflicting pull request is marked Conflicts
+
+An open or draft pull request's row SHALL carry a **Conflicts** badge in the
+danger colour when the forge reports it as conflicting (`mergeable` CONFLICTING
+or `mergeStateStatus` DIRTY), with a tooltip saying the branch conflicts with its
+base and must be resolved before it can merge. The badge sets a conflict apart
+from the other reasons a row is coloured as blocked.
+
+#### Scenario: A conflicting pull request
+
+- **WHEN** a listed open pull request conflicts with its base
+- **THEN** its row shows a Conflicts badge whose tooltip says to resolve the
+  conflicts
+
+### Requirement: Only a conflict or a stale branch gets a badge
+
+A row whose branch is behind its base SHALL carry a **Behind** badge with a
+tooltip saying the branch needs updating. No other state SHALL get a badge. A
+pull request whose mergeability the forge has not computed yet SHALL carry
+neither badge and SHALL be fetched again on the normal refresh. A merged or
+closed pull request SHALL carry neither badge, whatever the forge reports.
+
+#### Scenario: Behind its base
+
+- **WHEN** a listed open pull request's base has commits its branch does not
+- **THEN** its row shows a Behind badge
+
+#### Scenario: Mergeability not computed yet
+
+- **WHEN** the forge answers UNKNOWN for a listed open pull request
+- **THEN** its row shows no badge, and the next refresh asks again
+
+#### Scenario: A merged pull request
+
+- **WHEN** a listed pull request is merged
+- **THEN** its row shows no badge
+
 ### Requirement: The tool is found where it is installed
 
 The tool Knot reads pull request state through SHALL be located on a search

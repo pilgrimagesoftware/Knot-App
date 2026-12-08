@@ -19,6 +19,7 @@ use gpui_kit::{
 use knot_forge::{CheckRollup, ForgeAvailability, Mergeability, PullRequestStatus};
 use uuid::Uuid;
 
+use super::pull_requests_merge_badge::MergeBadge;
 use crate::consts;
 use crate::pull_request_filter::{PullRequestGroup, PullRequestRow};
 use crate::pull_request_state::PullRequestLookup;
@@ -199,6 +200,7 @@ fn render_row(agent_ids: Vec<Uuid>, row: PullRequestRow, cx: &mut Context<Worksp
     let status = RowStatus::of(row.lookup.as_ref());
     let checks = state.and_then(|state| state.checks);
     let mergeable = state.map_or(Mergeability::Unknown, |state| state.mergeable);
+    let merge_badge = MergeBadge::of(status.known(), mergeable);
     let tint = state_color(status.known(),
                            mergeable,
                            crate::status_palette::status_palette(cx));
@@ -236,6 +238,7 @@ fn render_row(agent_ids: Vec<Uuid>, row: PullRequestRow, cx: &mut Context<Worksp
                            .child(div().text_xs()
                                        .text_color(cx.theme().muted_foreground)
                                        .child(detail_line(number.as_deref(), status, checks))))
+            .children(merge_badge.map(|badge| badge.render(&row.url, cx)))
             .child(div().id(gpui_kit::SharedString::from(format!("remove-{}", row.url)))
                         .flex_shrink_0()
                         .px_2()

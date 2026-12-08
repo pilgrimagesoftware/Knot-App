@@ -1023,6 +1023,11 @@ pull_requests:
   checks_passing: "Checks passing"
   checks_failing: "Checks failing"
   checks_pending: "Checks running"
+  # An open pull request's branch needs work before it can merge (#547).
+  conflicts: "Conflicts"
+  conflicts_tooltip: "This branch conflicts with its base branch. Resolve the conflicts before it can merge."
+  behind: "Behind"
+  behind_tooltip: "The base branch has commits this branch does not. Update the branch before it can merge."
   remove: "Remove from this list"
   remove_title: "Remove this pull request?"
   remove_body: "Knot stops listing %{url}. Nothing on GitHub changes, and it is listed again if an agent prints it again."
