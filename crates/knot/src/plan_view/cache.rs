@@ -16,13 +16,16 @@ use super::mermaid::{self, PlanGraph};
 /// How many diagrams are kept: one per open mermaid pane is the common case.
 const KEPT: usize = 4;
 
+/// A diagram parsed and laid out.
+pub(super) type LaidOut = Rc<(PlanGraph, Layout)>;
+
 thread_local! {
-    static LAID_OUT: RefCell<Vec<(u64, Rc<(PlanGraph, Layout)>)>> =
+    static LAID_OUT: RefCell<Vec<(u64, LaidOut)>> =
         const { RefCell::new(Vec::new()) };
 }
 
 /// `source` parsed and laid out, from the cache when it was seen recently.
-pub(super) fn laid_out(source: &str) -> Rc<(PlanGraph, Layout)> {
+pub(super) fn laid_out(source: &str) -> LaidOut {
     let key = {
         let mut hasher = DefaultHasher::new();
         source.hash(&mut hasher);
