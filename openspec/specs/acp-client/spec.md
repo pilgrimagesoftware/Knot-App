@@ -210,7 +210,9 @@ some other option.
 When no option carries a kind, Allow SHALL answer with no option, since
 nothing says which allows once; the user chooses an option by name. Deny SHALL
 choose an option only when its whole id or name, in any letter case, is a
-refusal (`deny`, `reject`, `reject_once`, `no`). When no option is a refusal,
+refusal (`deny`, `reject`, `reject_once`, `no`) and neither reads as allowing
+(`allow`, `allow_once`, `allow_always`, `always`, `yes`, and the like). When no
+option is a refusal,
 Deny SHALL answer `cancelled`. No decision SHALL answer with an option id the
 agent did not offer. An option that does not parse SHALL be dropped without
 discarding the others.

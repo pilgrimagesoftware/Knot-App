@@ -180,6 +180,20 @@ pub enum PermissionOutcome {
 /// as a part: "Never deny again (allow always)" contains "deny" and allows.
 const REFUSALS: &[&str] = &["deny", "reject", "reject_once", "no"];
 
+/// The names that make an option without a kind read as allowing, matched
+/// the same way. An option whose id or name is one of these is never taken
+/// for a refusal, whatever its other field says: an option with id
+/// `allow_always` and name "No" allows.
+const ALLOWS: &[&str] = &["allow",
+                          "allow_once",
+                          "allow_always",
+                          "always",
+                          "always_allow",
+                          "yes",
+                          "approve",
+                          "accept",
+                          "ok"];
+
 impl PermissionDecision {
     /// The index of the option this decision picks, when it picks one.
     ///
@@ -238,12 +252,13 @@ impl PermissionDecision {
     }
 }
 
-/// Whether an option without a kind is a refusal by its whole id or name.
+/// Whether an option without a kind is a refusal: its whole id or name is
+/// one of [`REFUSALS`], and neither is one of [`ALLOWS`].
 fn is_refusal(option: &PermissionOption) -> bool {
-    [&option.option_id, &option.name].iter().any(|text| {
-                                                let text = text.trim().to_lowercase();
-                                                REFUSALS.contains(&text.as_str())
-                                            })
+    let names = [option.option_id.trim().to_lowercase(),
+                 option.name.trim().to_lowercase()];
+    names.iter().any(|name| REFUSALS.contains(&name.as_str()))
+    && !names.iter().any(|name| ALLOWS.contains(&name.as_str()))
 }
 
 /// The options a request offers, each read on its own: one that will not

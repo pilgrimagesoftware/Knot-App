@@ -165,6 +165,27 @@ fn deny_picks_only_an_option_that_is_a_refusal_by_its_whole_name() {
     assert_eq!(PermissionDecision::Allow.answer(&no_refusal), None);
 }
 
+/// An option is not a refusal when either its id or its name reads as
+/// allowing, whatever the other says: id `allow_always` named "No" allows,
+/// so Deny does not pick it and answers `cancelled` (review of #573).
+#[test]
+fn an_option_that_also_reads_as_allow_is_not_a_refusal() {
+    let mixed = options(json!([
+                            { "optionId": "allow_always", "name": "No" },
+                            { "optionId": "deny", "name": "Yes" }
+                        ]));
+    assert_eq!(PermissionDecision::Deny.option_id(&mixed), None);
+    assert_eq!(PermissionDecision::Deny.answer(&mixed),
+               Some(PermissionOutcome::Cancelled));
+
+    let plain = options(json!([
+                            { "optionId": "allow_always", "name": "Always" },
+                            { "optionId": "reject", "name": "No" }
+                        ]));
+    assert_eq!(PermissionDecision::Deny.option_id(&plain).as_deref(),
+               Some("reject"));
+}
+
 /// One option that does not parse is dropped; the others are still offered.
 #[test]
 fn an_option_that_does_not_parse_is_dropped_alone() {
