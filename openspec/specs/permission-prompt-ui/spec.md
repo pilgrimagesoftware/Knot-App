@@ -149,22 +149,37 @@ panel input area to hold keyboard focus.
 ### Requirement: The prompt offers Always Allow when the agent does
 
 When the options of a permission request carry kinds, the prompt SHALL show
-one control per option, in the order the agent sent them and labelled with
-the agent's name for each. Allow, Always Allow and Deny SHALL each be bound
+one control per option, in the order the agent sent them, labelled by what
+its kind means, with the agent's name for it as secondary text. Allow, Always
+Allow and Deny SHALL each be bound
 to a key: Allow and Deny as before, and Always Allow to its own. Each
 control's key hint SHALL be on the option that key answers with.
 
 An Always Allow key pressed on a request that offers no `allow_always` option
 SHALL leave the request pending.
 
-When no option carries a kind, the prompt SHALL keep its Allow and Deny
-controls.
+When options carry no kind, the prompt SHALL offer each by its name, none as
+the default, and the Allow key SHALL answer none of them. A request with no
+options at all SHALL keep the Allow and Deny controls.
 
 #### Scenario: Always Allow is offered
 
 - **WHEN** a permission request offers Always Allow, Allow and Reject
-- **THEN** the prompt shows all three, each by the agent's name for it, and
-  Always Allow carries its key's hint
+- **THEN** the prompt shows all three, each labelled by its kind with the
+  agent's name for it as secondary text, and Always Allow carries its key's
+  hint
+
+#### Scenario: An option labelled as something else
+
+- **WHEN** an option of kind `allow_always` is named "Allow once"
+- **THEN** its control is labelled as allowing always, and "Allow once" is
+  only its secondary text
+
+#### Scenario: Options without kinds
+
+- **WHEN** a request's options carry no kind
+- **THEN** each is offered by its name, none is drawn as the default, and the
+  Allow key leaves the request pending
 
 #### Scenario: Keyboard Always Allow
 
@@ -177,3 +192,22 @@ controls.
 - **WHEN** a pending request offers no Always Allow option and the user
   presses the Always Allow key
 - **THEN** the request stays pending
+
+### Requirement: The prompt's text cannot disguise itself
+
+Every piece of the prompt the agent wrote - the call's name, the tool's kind,
+what it would run with, and an option's name - SHALL be shown on one line,
+capped in length, with control, line-separator, format (bidirectional and
+zero-width) and otherwise invisible characters written out rather than
+obeyed. The prompt SHALL show the tool's kind and what it would run with,
+when the request or its tool call says.
+
+#### Scenario: A disguised title
+
+- **WHEN** a request's title holds a right-to-left override and a line break
+- **THEN** the prompt shows its title on one line with both written out
+
+#### Scenario: The command is shown
+
+- **WHEN** a request is for an `execute` tool call whose input is a command
+- **THEN** the prompt shows the kind and the command beneath its title

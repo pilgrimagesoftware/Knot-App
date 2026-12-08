@@ -81,7 +81,30 @@ impl Fixture {
     async fn call(&self, tool: &'static str, arguments: Value, answer: Option<bool>)
                   -> (ToolCallResult, Option<ConfirmationRequest>) {
         let catalog = Arc::clone(&self.catalog);
-        let call = tokio::spawn(async move { catalog.call(tool, arguments).await });
+        self.answer(tokio::spawn(async move { catalog.call(tool, arguments).await }),
+                    answer)
+            .await
+    }
+
+    /// [`Self::call`] from a connection bound to `agent`.
+    async fn call_as(&self, tool: &'static str, arguments: Value, agent: Uuid,
+                     answer: Option<bool>)
+                     -> (ToolCallResult, Option<ConfirmationRequest>) {
+        let catalog = Arc::clone(&self.catalog);
+        let sessions = knot_mcp::McpSessionManager::new();
+        let session = sessions.create_session(knot_mcp::Principal::Agent(agent));
+        let caller = knot_mcp::Caller { agent: Some(agent),
+                                        session_id: Some(session.id),
+                                        sessions,
+                                        credentials: knot_mcp::CredentialRegistry::new() };
+        self.answer(tokio::spawn(async move { catalog.call_as(tool, arguments, &caller).await }),
+                    answer)
+            .await
+    }
+
+    /// Waits for `call`, answering its dialog with `answer` if one appears.
+    async fn answer(&self, call: tokio::task::JoinHandle<ToolCallResult>, answer: Option<bool>)
+                    -> (ToolCallResult, Option<ConfirmationRequest>) {
         let mut shown = None;
         for _ in 0..200 {
             if call.is_finished() {
@@ -331,4 +354,55 @@ fn a_request_nobody_waits_for_is_abandoned() {
     drop(answered);
 
     assert!(pending.is_abandoned());
+}
+
+/// A requester named by name, as `agentId` allows, is that agent in the
+/// dialog - not the nil id, which named nobody (security pass 12-08, LOW 2).
+#[tokio::test]
+async fn an_agent_named_by_name_is_the_requester() {
+    let fixture = fixture(Duration::from_secs(30));
+    let mut arguments = fixture.shell_agent(Some("make test"));
+    arguments["agentId"] = json!("Builder");
+    let (_, shown) = fixture.call("create-agent", arguments, Some(false)).await;
+
+    let shown = shown.expect("the user was asked");
+    assert_eq!(shown.requester, fixture.caller);
+    assert_eq!(shown.requester_name, "Builder");
+}
+
+/// A bound connection is the requester whatever the arguments say.
+#[tokio::test]
+async fn a_bound_connection_is_the_requester() {
+    let fixture = fixture(Duration::from_secs(30));
+    let mut arguments = fixture.shell_agent(Some("make test"));
+    arguments.as_object_mut()
+             .expect("an object")
+             .remove("agentId");
+    let (_, shown) = fixture.call_as("create-agent", arguments, fixture.caller, Some(false))
+                            .await;
+
+    assert_eq!(shown.expect("the user was asked").requester, fixture.caller);
+}
+
+/// A call that needs confirming and names no agent is refused, with no
+/// dialog for nobody and nothing created.
+#[tokio::test]
+async fn a_call_naming_no_agent_is_refused_without_asking() {
+    let fixture = fixture(Duration::from_secs(30));
+    for agent_id in [None, Some(json!(Uuid::nil().to_string()))] {
+        let mut arguments = fixture.shell_agent(Some("make test"));
+        match &agent_id {
+            Some(id) => arguments["agentId"] = id.clone(),
+            None => {
+                arguments.as_object_mut()
+                         .expect("an object")
+                         .remove("agentId");
+            }
+        }
+        let (result, shown) = fixture.call("create-agent", arguments, Some(true)).await;
+
+        assert!(shown.is_none(), "{agent_id:?}: no dialog");
+        assert_eq!(result.is_error, Some(true), "{agent_id:?}");
+        assert_eq!(fixture.agents(), 1, "{agent_id:?}: nothing created");
+    }
 }

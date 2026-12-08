@@ -1,23 +1,14 @@
-//! The panel's element tree: the virtualized list, one row of it, the inline
-//! permission prompt and the ended-session banner.
+//! The panel's element tree: the virtualized list, one row of it, and the
+//! ended-session banner. The inline permission prompt is `permission_prompt`.
 
-use std::rc::Rc;
 use std::sync::Arc;
 
 use gpui_kit::base::h_flex;
-use gpui_kit::base::v_flex;
-use gpui_kit::component::Sizable;
-use gpui_kit::component::button::Button;
-use gpui_kit::component::button::ButtonVariants;
-use gpui_kit::component::kbd::Kbd;
 use gpui_kit::component::text::TextViewState;
 use gpui_kit::{
-    Animation, AnimationExt, App, ClickEvent, Entity, IntoElement, ListState, ParentElement,
-    SharedString, Styled, Window, div, rgb,
+    Animation, AnimationExt, App, Entity, IntoElement, ListState, ParentElement, Styled, Window,
+    div, rgb,
 };
-use knot_acp::PermissionDecision;
-use knot_acp::PermissionOptionKind;
-use knot_acp::PermissionRequest;
 use parking_lot::Mutex;
 
 use super::callbacks::PanelCallbacks;
@@ -27,12 +18,7 @@ use super::panel_list::PanelList;
 use super::rows::*;
 use super::style::ERROR_COLOR;
 use super::style::PanelStyle;
-use super::style::RiskLevel;
-use super::style::risk_color;
 use super::summary_row::*;
-use crate::app_bootstrap::PanelPermissionAllow;
-use crate::app_bootstrap::PanelPermissionAllowAlways;
-use crate::app_bootstrap::PanelPermissionDeny;
 use crate::consts::{PIN_FLASH_ALPHA, PIN_FLASH_DURATION};
 use crate::panel_state::PanelMessage;
 use crate::panel_state::PanelState;
@@ -193,11 +179,11 @@ fn render_row(index: usize, state: &PanelState, style: &PanelStyle, list: &ListS
         }
         Some(PanelRow::Input) => match state.pending_input.as_ref() {
             Some(crate::panel_state::PendingInput::Permission(request)) => {
-                render_permission_prompt(state,
-                                         request,
-                                         style.permission_risk,
-                                         callbacks.on_permission_decision.clone(),
-                                         window).into_any_element()
+                super::permission_prompt::render_permission_prompt(state,
+                                                                   request,
+                                                                   style,
+                                                                   &callbacks.on_permission_decision,
+                                                                   window).into_any_element()
             }
             Some(crate::panel_state::PendingInput::Question(question)) => {
                 super::question_card::render_question_card(question, callbacks, window).into_any_element()
@@ -240,141 +226,6 @@ fn render_row(index: usize, state: &PanelState, style: &PanelStyle, list: &ListS
         }
         None => row.into_any_element(),
     }
-}
-
-/// An inline permission request with a control for each option the agent
-/// offers, per `acp-panel-ui`'s permission-prompts requirement. Sending
-/// further prompts is blocked by the caller while this is rendered (the
-/// caller checks `PanelState::has_pending_input` before calling `prompt`).
-///
-/// A button carries the keystroke that answers with its option, per
-/// `permission-prompt-ui`'s keyboard-operability requirement - Allow,
-/// Always Allow and Deny each land on the option of their kind (#530). The
-/// lookup is against the live keymap rather than a hard-coded string, so a
-/// rebinding moves the hint with it, and an action with nothing bound yields
-/// `None` - which `children` draws as nothing at all, leaving the plain
-/// button.
-pub(super) fn render_permission_prompt(panel_state: &PanelState, request: &PermissionRequest,
-                                       permission_risk: RiskLevel,
-                                       on_decision: Rc<dyn Fn(PermissionDecision)>,
-                                       window: &Window)
-                                       -> impl IntoElement {
-    v_flex().gap_2()
-            .p_3()
-            .rounded_md()
-            .border_1()
-            .border_color(rgb(risk_color(permission_risk).unwrap_or(0x3B82F6)))
-            .child(div().text_sm().child(format!("Permission requested for {}",
-                                                 panel_state.display_name(request))))
-            .child(h_flex().flex_wrap()
-                           .gap_2()
-                           .children(permission_buttons(request, &on_decision, window)))
-}
-
-/// How a choice is drawn: allow once is the answer most prompts want;
-/// always is the same answer for longer, so it is set apart without
-/// competing; a refusal stays quiet.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum ChoiceLook {
-    Primary,
-    Outline,
-    Quiet,
-}
-
-/// The key whose hint a choice carries - the decision key that answers with
-/// it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum ChoiceKey {
-    Allow,
-    AllowAlways,
-    Deny,
-}
-
-/// One control in the permission prompt.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct PromptChoice {
-    pub(super) label:    String,
-    pub(super) decision: PermissionDecision,
-    pub(super) look:     ChoiceLook,
-    pub(super) key:      Option<ChoiceKey>,
-}
-
-/// What the prompt offers: one choice per option, in the agent's order and
-/// with the agent's own wording, when the options say what kind they are -
-/// each decision key's hint on the option it answers with. Without kinds
-/// there is no telling an "Always" from a plain allow, so the prompt keeps
-/// the Allow and Deny pair it had.
-pub(super) fn prompt_choices(request: &PermissionRequest) -> Vec<PromptChoice> {
-    if !request.has_kinds() {
-        return vec![PromptChoice { label:    knot_core::l10n::t("panel.allow"),
-                                   decision: PermissionDecision::Allow,
-                                   look:     ChoiceLook::Primary,
-                                   key:      Some(ChoiceKey::Allow), },
-                    PromptChoice { label:    knot_core::l10n::t("panel.deny"),
-                                   decision: PermissionDecision::Deny,
-                                   look:     ChoiceLook::Quiet,
-                                   key:      Some(ChoiceKey::Deny), },];
-    }
-    let picks = |decision: PermissionDecision| decision.option_index(&request.options);
-    let keys = [(picks(PermissionDecision::Allow), ChoiceKey::Allow),
-                (picks(PermissionDecision::AllowAlways), ChoiceKey::AllowAlways),
-                (picks(PermissionDecision::Deny), ChoiceKey::Deny)];
-    request.options
-           .iter()
-           .enumerate()
-           .map(|(index, option)| PromptChoice { label:    option.name.clone(),
-                                                 decision: PermissionDecision::Choose(index),
-                                                 look:     match option.kind {
-                                                     Some(PermissionOptionKind::AllowOnce) => {
-                                                         ChoiceLook::Primary
-                                                     }
-                                                     Some(PermissionOptionKind::AllowAlways) => {
-                                                         ChoiceLook::Outline
-                                                     }
-                                                     Some(PermissionOptionKind::RejectOnce
-                                                          | PermissionOptionKind::RejectAlways)
-                                                     | None => ChoiceLook::Quiet,
-                                                 },
-                                                 key:
-                                                     keys.iter()
-                                                         .find(|(picked, _)| *picked == Some(index))
-                                                         .map(|(_, key)| *key), })
-           .collect()
-}
-
-/// The prompt's buttons, drawn from [`prompt_choices`].
-fn permission_buttons(request: &PermissionRequest, on_decision: &Rc<dyn Fn(PermissionDecision)>,
-                      window: &Window)
-                      -> Vec<Button> {
-    prompt_choices(request).into_iter()
-                           .enumerate()
-                           .map(|(index, choice)| {
-                               let on_decision = on_decision.clone();
-                               let decision = choice.decision;
-                               let button =
-                                   Button::new(SharedString::from(format!("panel-permission-{index}")))
-                                       .label(choice.label)
-                                       .small()
-                                       .on_click(move |_: &ClickEvent, _, _| on_decision(decision));
-                               let button = match choice.look {
-                                   ChoiceLook::Primary => button.primary(),
-                                   ChoiceLook::Outline => button.outline(),
-                                   ChoiceLook::Quiet => button.ghost(),
-                               };
-                               button.children(choice.key.and_then(|key| match key {
-                                   ChoiceKey::Allow => {
-                                       Kbd::global_binding_for_action(&PanelPermissionAllow, window)
-                                   }
-                                   ChoiceKey::AllowAlways => {
-                                       Kbd::global_binding_for_action(&PanelPermissionAllowAlways,
-                                                                      window)
-                                   }
-                                   ChoiceKey::Deny => {
-                                       Kbd::global_binding_for_action(&PanelPermissionDeny, window)
-                                   }
-                               }))
-                           })
-                           .collect()
 }
 
 fn render_ended_banner(cause: &knot_acp::SessionEndCause) -> impl IntoElement {

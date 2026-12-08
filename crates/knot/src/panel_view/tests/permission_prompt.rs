@@ -5,7 +5,6 @@ use knot_acp::PermissionRequest;
 
 use super::fixture::*;
 use crate::panel_state::PanelState;
-use crate::panel_view::style::*;
 
 // ------------------------------------------------- the prompt's key hints
 
@@ -68,11 +67,13 @@ struct PromptView {
 impl gpui_kit::Render for PromptView {
     fn render(&mut self, window: &mut gpui_kit::Window, _: &mut gpui_kit::Context<Self>)
               -> impl gpui_kit::IntoElement {
-        crate::panel_view::render::render_permission_prompt(&self.state,
-                                                            &self.request,
-                                                            RiskLevel::Neutral,
-                                                            std::rc::Rc::new(|_| {}),
-                                                            window)
+        crate::panel_view::permission_prompt::render_permission_prompt(
+            &self.state,
+            &self.request,
+            &crate::panel_view::message_tests::panel_style(),
+            &(std::rc::Rc::new(|_| {}) as std::rc::Rc<dyn Fn(knot_acp::PermissionDecision)>),
+            window,
+        )
     }
 }
 
@@ -87,25 +88,38 @@ fn the_prompt_paints_a_key_hint_on_each_decision_button(cx: &mut gpui_kit::TestA
     assert!(deny, "the Deny button painted no {DENY_HINT} hint");
 }
 
-/// With kinds, the prompt offers every option by the agent's own name -
-/// Always Allow included (#530) - and each decision key's hint sits on the
-/// option it answers with, not on whichever is listed first.
+/// With kinds, the prompt offers every option - Always Allow included
+/// (#530) - labelled by what its kind means, with the agent's own wording as
+/// secondary text, and each decision key's hint on the option it answers
+/// with, not on whichever is listed first.
 #[test]
 fn every_offered_option_is_a_choice_with_its_key() {
-    use knot_acp::PermissionDecision;
+    use knot_acp::{PermissionDecision, PermissionOptionKind};
 
-    use crate::panel_view::render::{ChoiceKey, ChoiceLook, prompt_choices};
+    use crate::panel_view::permission_prompt::{
+        ChoiceKey, ChoiceLook, kind_label_key, prompt_choices,
+    };
 
     let choices = prompt_choices(&claude_request());
 
+    let label = |kind| knot_core::l10n::t(kind_label_key(kind));
     let summary: Vec<_> = choices.iter()
-                                 .map(|choice| (choice.label.as_str(), choice.look, choice.key))
+                                 .map(|choice| (choice.label.clone(), choice.look, choice.key))
                                  .collect();
     assert_eq!(summary,
-               [("Always Allow", ChoiceLook::Outline, Some(ChoiceKey::AllowAlways)),
-                ("Allow", ChoiceLook::Primary, Some(ChoiceKey::Allow)),
-                ("Reject", ChoiceLook::Quiet, Some(ChoiceKey::Deny))]);
+               [(label(PermissionOptionKind::AllowAlways),
+                 ChoiceLook::Outline,
+                 Some(ChoiceKey::AllowAlways)),
+                (label(PermissionOptionKind::AllowOnce),
+                 ChoiceLook::Primary,
+                 Some(ChoiceKey::Allow)),
+                (label(PermissionOptionKind::RejectOnce),
+                 ChoiceLook::Quiet,
+                 Some(ChoiceKey::Deny))]);
     assert_eq!(choices[0].decision, PermissionDecision::Choose(0));
+    assert_eq!(choices[2].agents.as_deref(),
+               Some("Reject"),
+               "the agent's wording is kept as secondary text");
 }
 
 /// Without kinds the prompt keeps its Allow and Deny pair, which answer as
@@ -114,7 +128,7 @@ fn every_offered_option_is_a_choice_with_its_key() {
 fn an_adapter_without_kinds_keeps_allow_and_deny() {
     use knot_acp::PermissionDecision;
 
-    use crate::panel_view::render::{ChoiceKey, prompt_choices};
+    use crate::panel_view::permission_prompt::{ChoiceKey, prompt_choices};
 
     let choices = prompt_choices(&permission_request());
 

@@ -58,32 +58,10 @@ impl Inbound {
     }
 
     fn permission(self, id: Value, params: &Value) {
-        // The spec nests the tool call: `params.toolCall.toolCallId`
-        // (<https://agentclientprotocol.com/protocol/tool-calls>,
-        // "Requesting Permission"). The flat spelling is kept as a fallback
-        // for adapters that send it.
-        let tool_call_id = params.get("toolCall")
-                                 .and_then(|call| call.get("toolCallId"))
-                                 .or_else(|| params.get("toolCallId"))
-                                 .and_then(Value::as_str)
-                                 .unwrap_or_default()
-                                 .to_owned();
-        let tool_call_title = params.get("toolCall")
-                                    .and_then(|call| call.get("title"))
-                                    .and_then(Value::as_str)
-                                    .map(str::to_owned);
-        let options: Vec<PermissionOption> =
-            serde_json::from_value(params.get("options")
-                                         .cloned()
-                                         .unwrap_or(Value::Array(vec![]))).unwrap_or_default();
+        let request = PermissionRequest::from_params(id.clone(), params);
+        let options = request.options.clone();
         let answer = self.pending.add_permission(id.to_string());
-        let _ =
-            self.events
-                .send(SessionEvent::PermissionRequest(PermissionRequest { rpc_id: id.clone(),
-                                                                          tool_call_id,
-                                                                          tool_call_title,
-                                                                          options:
-                                                                              options.clone() }));
+        let _ = self.events.send(SessionEvent::PermissionRequest(request));
         tokio::spawn(async move {
             let answer = answer.await
                                .unwrap_or(PermissionAnswer::Decided(PermissionDecision::Deny));

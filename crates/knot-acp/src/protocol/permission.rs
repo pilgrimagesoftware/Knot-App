@@ -22,10 +22,53 @@ pub struct PermissionRequest {
     pub rpc_id:          Value,
     pub tool_call_id:    String,
     pub tool_call_title: Option<String>,
+    /// The tool call's `kind` (`execute`, `edit`, ...) as the request's
+    /// `toolCall` gives it, when it does.
+    pub tool_kind:       Option<String>,
+    /// The tool call's `rawInput` as the request's `toolCall` gives it: what
+    /// the tool would be run with.
+    pub raw_input:       Option<Value>,
     pub options:         Vec<PermissionOption>,
 }
 
 impl PermissionRequest {
+    /// Reads a `session/request_permission` request's `params`, answered by
+    /// `rpc_id`.
+    ///
+    /// The spec nests the tool call: `params.toolCall` is a
+    /// `ToolCallUpdate` with the `toolCallId` and, optionally, the call's
+    /// `title`, `kind` and `rawInput`
+    /// (<https://agentclientprotocol.com/protocol/tool-calls>, "Requesting
+    /// Permission"). A flat `params.toolCallId` is kept as a fallback for
+    /// adapters that send it. Options that will not parse leave none, so
+    /// the request is still asked rather than dropped.
+    #[must_use]
+    pub fn from_params(rpc_id: Value, params: &Value) -> Self {
+        let tool_call = params.get("toolCall");
+        let text = |field: &str| {
+            tool_call.and_then(|call| call.get(field))
+                     .and_then(Value::as_str)
+                     .map(str::to_owned)
+        };
+        let tool_call_id = text("toolCallId").or_else(|| {
+                                                 params.get("toolCallId")
+                                                       .and_then(Value::as_str)
+                                                       .map(str::to_owned)
+                                             })
+                                             .unwrap_or_default();
+        Self { rpc_id,
+               tool_call_id,
+               tool_call_title: text("title"),
+               tool_kind: text("kind"),
+               raw_input: tool_call.and_then(|call| call.get("rawInput"))
+                                   .filter(|input| !input.is_null())
+                                   .cloned(),
+               options: params.get("options")
+                              .cloned()
+                              .and_then(|options| serde_json::from_value(options).ok())
+                              .unwrap_or_default() }
+    }
+
     /// Whether `decision` names an option this request offers - an Always
     /// Allow the agent did not offer is not a decision the user can make.
     #[must_use]
@@ -130,8 +173,9 @@ impl PermissionDecision {
     /// With kinds, each decision takes its own kind and nothing else: an
     /// Allow on a request offering only Always Allow picks nothing, rather
     /// than granting more than the user chose. Without kinds - an adapter
-    /// that predates them - Allow is the first option and Deny the first
-    /// that reads as a refusal, as before.
+    /// that predates them - nothing says which option allows once, so Allow
+    /// picks none and the user chooses an option by name; Deny is the first
+    /// that reads as a refusal, since refusing is the safe direction.
     #[must_use]
     pub fn option_index(self, options: &[PermissionOption]) -> Option<usize> {
         let of_kind = |wanted: PermissionOptionKind| {
@@ -143,13 +187,12 @@ impl PermissionDecision {
         }
         if !has_kinds(options) {
             return match self {
-                Self::Allow => (!options.is_empty()).then_some(0),
+                Self::Allow | Self::AllowAlways | Self::Choose(_) => None,
                 Self::Deny => {
                     options.iter().position(|option| {
                                       ["deny", "reject"].iter().any(|word| reads_as(option, word))
                                   })
                 }
-                Self::AllowAlways | Self::Choose(_) => None,
             };
         }
         match self {
@@ -167,9 +210,11 @@ impl PermissionDecision {
     /// The option id to answer with, or `None` when this decision is not on
     /// offer.
     ///
-    /// Without kinds, an Allow or Deny that matches no option still answers
-    /// with the bare `allow` / `deny` it always did, so an adapter listing
-    /// nothing recognisable is still answered rather than left hanging.
+    /// Without kinds, a Deny that matches no option still answers with the
+    /// bare `deny` it always did, so an adapter listing nothing recognisable
+    /// can still be refused. An Allow does so only when there are no options
+    /// at all: with options to choose from, which of them allows is the
+    /// user's call, by name.
     #[must_use]
     pub fn option_id(self, options: &[PermissionOption]) -> Option<String> {
         if let Some(index) = self.option_index(options) {
@@ -179,7 +224,7 @@ impl PermissionDecision {
             return None;
         }
         match self {
-            Self::Allow => Some("allow".to_owned()),
+            Self::Allow => options.is_empty().then(|| "allow".to_owned()),
             Self::Deny => Some("deny".to_owned()),
             Self::AllowAlways | Self::Choose(_) => None,
         }

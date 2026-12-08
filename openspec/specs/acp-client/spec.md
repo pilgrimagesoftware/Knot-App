@@ -207,9 +207,13 @@ options' order or wording:
 A decision whose kind the request does not offer SHALL NOT be answered with
 some other option.
 
-When no option carries a kind, Allow SHALL answer with the first option and
-Deny with the first option whose id or name reads as a refusal, as before
-kinds were read.
+When no option carries a kind, Allow SHALL answer with no option, since
+nothing says which allows once; the user chooses an option by name. Deny SHALL
+answer with the first option whose id or name reads as a refusal. With no
+options at all, Allow and Deny SHALL answer with the bare `allow` and `deny`.
+
+A request SHALL also surface its tool call's `kind` and `rawInput` when
+`params.toolCall` carries them.
 
 #### Scenario: Always Allow listed first
 
@@ -227,6 +231,12 @@ kinds were read.
 - **WHEN** the agent's refusal option is named "Reject" with kind
   `reject_once`, and the user denies
 - **THEN** the agent receives that option's id
+
+#### Scenario: Allow without kinds
+
+- **WHEN** an agent offers options with no kinds, the first allowing always,
+  and the user allows by key
+- **THEN** no option is answered and the request stays pending
 
 #### Scenario: An unknown kind
 

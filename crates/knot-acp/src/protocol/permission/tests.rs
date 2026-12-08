@@ -93,6 +93,8 @@ fn a_decision_not_on_offer_picks_nothing() {
     let request = PermissionRequest { rpc_id:          json!(1),
                                       tool_call_id:    "tc".to_owned(),
                                       tool_call_title: None,
+                                      tool_kind:       None,
+                                      raw_input:       None,
                                       options:         only_always, };
     assert!(!request.offers(PermissionDecision::Allow));
     assert!(request.offers(PermissionDecision::AllowAlways));
@@ -109,18 +111,31 @@ fn deny_falls_back_to_reject_always() {
                Some("never"));
 }
 
-/// An adapter without kinds is answered as before.
+/// An adapter without kinds: nothing says which option allows once, so a
+/// plain Allow picks none - not the first option, which could be one that
+/// allows for good - and the user chooses by name. Deny still finds the
+/// option that reads as a refusal.
 #[test]
-fn without_kinds_the_old_reading_applies() {
+fn without_kinds_allow_picks_no_option() {
     let legacy = options(json!([
+                             { "optionId": "always", "name": "Always allow" },
                              { "optionId": "allow-once", "name": "Allow" },
                              { "optionId": "deny", "name": "Deny" }
                          ]));
-    assert_eq!(PermissionDecision::Allow.option_id(&legacy).as_deref(),
-               Some("allow-once"));
+    assert_eq!(PermissionDecision::Allow.option_index(&legacy), None);
+    assert_eq!(PermissionDecision::Allow.option_id(&legacy), None);
     assert_eq!(PermissionDecision::Deny.option_id(&legacy).as_deref(),
                Some("deny"));
     assert_eq!(PermissionDecision::AllowAlways.option_id(&legacy), None);
+    assert_eq!(PermissionDecision::Choose(1).option_id(&legacy).as_deref(),
+               Some("allow-once"),
+               "choosing an option by name answers with it");
+}
+
+/// With no options at all there is nothing to choose between, so the bare
+/// answers still go, and the request is not left hanging.
+#[test]
+fn without_options_the_bare_answers_remain() {
     assert_eq!(PermissionDecision::Allow.option_id(&[]).as_deref(),
                Some("allow"));
     assert_eq!(PermissionDecision::Deny.option_id(&[]).as_deref(),
@@ -134,4 +149,42 @@ fn choosing_an_option_answers_with_it() {
                Some("acceptEdits"));
     assert_eq!(PermissionDecision::Choose(9).option_id(&exit_plan_mode()),
                None);
+}
+
+/// The spec's `session/request_permission` example, with the
+/// `ToolCallUpdate` fields a real adapter fills in
+/// (<https://agentclientprotocol.com/protocol/tool-calls>).
+#[test]
+fn a_request_reads_its_tool_calls_kind_and_raw_input() {
+    let params = json!({
+        "sessionId": "sess_abc123def456",
+        "toolCall": {
+            "toolCallId": "call_001",
+            "title": "Run the tests",
+            "kind": "execute",
+            "rawInput": { "command": "cargo test" }
+        },
+        "options": [
+            { "optionId": "allow-once", "name": "Allow once", "kind": "allow_once" },
+            { "optionId": "reject-once", "name": "Reject", "kind": "reject_once" }
+        ]
+    });
+
+    let request = PermissionRequest::from_params(json!(5), &params);
+
+    assert_eq!(request.tool_call_id, "call_001");
+    assert_eq!(request.tool_call_title.as_deref(), Some("Run the tests"));
+    assert_eq!(request.tool_kind.as_deref(), Some("execute"));
+    assert_eq!(request.raw_input, Some(json!({ "command": "cargo test" })));
+    assert_eq!(request.options.len(), 2);
+}
+
+#[test]
+fn a_request_without_the_optional_fields_still_reads() {
+    let request = PermissionRequest::from_params(json!(1),
+                                                 &json!({ "toolCallId": "flat", "options": "bad" }));
+
+    assert_eq!(request.tool_call_id, "flat");
+    assert_eq!((request.tool_kind, request.raw_input), (None, None));
+    assert!(request.options.is_empty());
 }

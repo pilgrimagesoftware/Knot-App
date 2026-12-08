@@ -23,9 +23,26 @@ impl McpToolCatalog {
     /// second call from an agent that already has one waiting: one dialog per
     /// agent at a time, so an agent cannot bury the user in them (review of
     /// #522).
-    pub(crate) async fn unconfirmed(&self, tool: &str, arguments: &serde_json::Value)
+    ///
+    /// `bound` is the agent the connection belongs to, when it says. A call
+    /// that needs confirming but names no agent Knot can put in the dialog is
+    /// refused: a dialog asking on behalf of nobody is one the user cannot
+    /// judge.
+    pub(crate) async fn unconfirmed(&self, tool: &str, arguments: &serde_json::Value,
+                                    bound: Option<Uuid>)
                                     -> Option<ToolCallResult> {
-        let request = self.confirmation_request(tool, arguments)?;
+        let requester = self.requester(tool, arguments, bound);
+        let Some(requester) = requester
+        else {
+            return self.confirmation_request(tool, arguments, (Uuid::nil(), String::new()))
+                       .map(|_| {
+                           ToolCallResult::error(
+                "Refused: this call needs the user's confirmation, but it does not say which \
+                 agent is asking. Pass your knot agent ID as agentId.",
+            )
+                       });
+        };
+        let request = self.confirmation_request(tool, arguments, requester.clone())?;
         if let Some(invalid) = super::validate::invalid(tool, arguments) {
             return Some(invalid);
         }
@@ -47,16 +64,18 @@ impl McpToolCatalog {
                  before retrying.",
             ));
         }
-        (self.confirmation_request(tool, arguments).as_ref() != Some(&request)).then(|| {
+        (self.confirmation_request(tool, arguments, requester)
+             .as_ref()
+         != Some(&request)).then(|| {
             ToolCallResult::error("Refused: the call changed while it waited for confirmation, \
                                    so nothing was created.")
         })
     }
 
     /// What `tool` called with `arguments` needs confirmed, if anything.
-    fn confirmation_request(&self, tool: &str, arguments: &serde_json::Value)
+    fn confirmation_request(&self, tool: &str, arguments: &serde_json::Value,
+                            requester: (Uuid, String))
                             -> Option<ConfirmationRequest> {
-        let requester = self.requester(arguments);
         match tool {
             consts::CREATE_AGENT => {
                 let bench_agents = self.bench_agents.lock();
@@ -74,16 +93,22 @@ impl McpToolCatalog {
         }
     }
 
-    /// The calling agent, as its `agentId` argument names it (the identity
-    /// check has already held that to the connection), and its name.
-    fn requester(&self, arguments: &serde_json::Value) -> (Uuid, String) {
-        let id = optional_str(arguments, "agentId").and_then(|id| Uuid::parse_str(id).ok())
-                                                   .unwrap_or_else(Uuid::nil);
-        let name = self.agents
-                       .lock()
-                       .agent(id)
-                       .map_or_else(|| id.to_string(), |agent| agent.name.clone());
-        (id, name)
+    /// The calling agent and its name: `bound`, the agent the connection
+    /// belongs to, else the one `agentId` names, by name or by id (the
+    /// identity check has already held that to the connection). `None` when
+    /// neither names an agent - never the nil id.
+    fn requester(&self, tool: &str, arguments: &serde_json::Value, bound: Option<Uuid>)
+                 -> Option<(Uuid, String)> {
+        let store = self.agents.lock();
+        let id =
+            bound.or_else(|| crate::identity::claimed_agent(&store, tool, arguments))
+                 .or_else(|| {
+                     optional_str(arguments, "agentId").and_then(|id| Uuid::parse_str(id).ok())
+                 })
+                 .filter(|id| !id.is_nil())?;
+        let name = store.agent(id)
+                        .map_or_else(|| id.to_string(), |agent| agent.name.clone());
+        Some((id, name))
     }
 }
 
