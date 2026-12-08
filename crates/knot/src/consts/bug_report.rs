@@ -11,3 +11,14 @@ pub(crate) const APP_LOG_PREVIOUS_FILE_NAME: &str = "knot.log.1";
 /// application log. The stamping thread takes microseconds; this bounds a
 /// stuck one, which must not hold up a quit.
 pub(crate) const APP_LOG_FLUSH_TIMEOUT: std::time::Duration = std::time::Duration::from_millis(500);
+
+/// The size the application log may reach before it is rotated: the current
+/// file becomes [`APP_LOG_PREVIOUS_FILE_NAME`] and an empty one is started.
+/// The log otherwise grew for as long as Knot ran, at whatever rate adapters
+/// and servers wrote to stderr.
+pub(crate) const APP_LOG_MAX_BYTES: u64 = 32 * 1024 * 1024;
+
+/// The most of one stderr line the stamping thread holds and writes; the
+/// rest of a longer line is skipped. A backstop for writers that do not cut
+/// their own lines - adapter lines are already cut far shorter by `knot-acp`.
+pub(crate) const APP_LOG_MAX_LINE_BYTES: usize = 16 * 1024;

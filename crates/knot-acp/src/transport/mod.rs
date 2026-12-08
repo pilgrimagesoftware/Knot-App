@@ -12,17 +12,30 @@ use std::sync::atomic::{AtomicI64, Ordering};
 
 use parking_lot::Mutex;
 use serde_json::Value;
-use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio::io::{AsyncRead, AsyncWriteExt};
 use tokio::process::{Child, ChildStdin, Command};
 use tokio::sync::{Mutex as AsyncMutex, mpsc, oneshot};
+use tokio_util::codec::LinesCodecError;
 
+use crate::consts::MAX_LINE_BYTES;
 use crate::error::{AcpError, Result, SessionEndCause};
 use crate::protocol::{
     IncomingMessage, JsonRpcErrorPayload, JsonRpcNotification, JsonRpcRequest, JsonRpcResponse,
 };
 
+mod bounded_lines;
 mod events;
+mod log_line;
+use bounded_lines::BoundedLines;
 pub use events::TransportEvent;
+pub(crate) use log_line::loggable;
+
+/// A line reader over `pipe` that holds at most `max_line` bytes of one line:
+/// a longer line is reported as [`LinesCodecError::MaxLineLengthExceeded`]
+/// and skipped to its end, and the next line reads normally.
+fn bounded_lines<R: AsyncRead + Unpin>(pipe: R, max_line: usize) -> BoundedLines<R> {
+    BoundedLines::new(pipe, max_line)
+}
 
 pub struct Transport {
     child:     Mutex<Child>,
@@ -67,8 +80,16 @@ impl Transport {
     /// Spawns `command` and starts the background read loop over its
     /// stdout. Returns the transport plus the event receiver for
     /// server-to-client requests, notifications, and session-end.
-    pub fn spawn(mut command: Command)
+    pub fn spawn(command: Command)
                  -> Result<(std::sync::Arc<Self>, mpsc::UnboundedReceiver<TransportEvent>)> {
+        Self::spawn_bounded(command, MAX_LINE_BYTES)
+    }
+
+    /// [`Self::spawn`], reading lines of at most `max_line` bytes - a
+    /// separate entry so a test can use a small limit.
+    fn spawn_bounded(mut command: Command, max_line: usize)
+                     -> Result<(std::sync::Arc<Self>, mpsc::UnboundedReceiver<TransportEvent>)>
+    {
         let program = command.as_std()
                              .get_program()
                              .to_string_lossy()
@@ -109,9 +130,15 @@ impl Transport {
 
         let stderr_tag = tag.clone();
         let stderr_task = tokio::spawn(async move {
-            let mut lines = BufReader::new(stderr).lines();
-            while let Ok(Some(line)) = lines.next_line().await {
-                eprintln!("[{stderr_tag}] {line}");
+            let mut lines = bounded_lines(stderr, max_line);
+            while let Some(next) = lines.next().await {
+                match next {
+                    Ok(line) => eprintln!("[{stderr_tag}] {}", loggable(&line)),
+                    Err(LinesCodecError::MaxLineLengthExceeded) => {
+                        eprintln!("[{stderr_tag}] (a line over {max_line} bytes was dropped)");
+                    }
+                    Err(LinesCodecError::Io(_)) => break,
+                }
             }
         });
 
@@ -125,7 +152,7 @@ impl Transport {
 
         let reader_transport = std::sync::Arc::downgrade(&transport);
         let reader_task = tokio::spawn(async move {
-            Self::read_loop(reader_transport, stdout).await;
+            Self::read_loop(reader_transport, stdout, max_line).await;
         });
         {
             let mut tasks = transport.tasks.lock();
@@ -142,28 +169,37 @@ impl Transport {
     /// Takes a `Weak`, not an `Arc`: see `Transport::tasks`. The upgrade
     /// happens per line rather than once, so the last owner dropping ends
     /// the loop at the next line instead of pinning the subprocess.
-    async fn read_loop(transport: std::sync::Weak<Self>, stdout: tokio::process::ChildStdout) {
-        let mut lines = BufReader::new(stdout).lines();
+    ///
+    /// A line longer than `max_line` is dropped, not parsed: the codec holds
+    /// no more than that of it and skips to its end, and the connection goes
+    /// on with the next line.
+    async fn read_loop(transport: std::sync::Weak<Self>, stdout: tokio::process::ChildStdout,
+                       max_line: usize) {
+        let mut lines = bounded_lines(stdout, max_line);
         loop {
-            let next = lines.next_line().await;
+            let next = lines.next().await;
             let Some(transport) = transport.upgrade()
             else {
                 return;
             };
             match next {
-                Ok(Some(line)) => {
+                Some(Ok(line)) => {
                     if line.trim().is_empty() {
                         continue;
                     }
                     transport.handle_line(&line);
                 }
-                Ok(None) => {
+                Some(Err(LinesCodecError::MaxLineLengthExceeded)) => {
+                    eprintln!("knot-acp: [{}] dropped a line over {max_line} bytes",
+                              transport.tag);
+                }
+                None => {
                     let cause = transport.exit_cause().await;
                     eprintln!("knot-acp: [{}] ended: {cause}", transport.tag);
                     transport.end_session(cause);
                     break;
                 }
-                Err(_) => {
+                Some(Err(LinesCodecError::Io(_))) => {
                     let cause = SessionEndCause::BrokenPipe;
                     eprintln!("knot-acp: [{}] ended: {cause}", transport.tag);
                     transport.end_session(cause);
@@ -202,12 +238,12 @@ impl Transport {
             Ok(value) => match serde_json::from_value(value) {
                 Ok(message) => vec![message],
                 Err(_) => {
-                    eprintln!("knot-acp: discarding malformed message: {line}");
+                    eprintln!("knot-acp: discarding malformed message: {}", loggable(line));
                     Vec::new()
                 }
             },
             Err(_) => {
-                eprintln!("knot-acp: discarding non-json line: {line}");
+                eprintln!("knot-acp: discarding non-json line: {}", loggable(line));
                 Vec::new()
             }
         };
@@ -297,8 +333,9 @@ impl Transport {
             }
             Ok(Err(error)) => {
                 let message = error.described();
-                eprintln!("knot-acp: [{tag}] <- {method} (id {id}) error: {} {message}",
-                          error.code);
+                eprintln!("knot-acp: [{tag}] <- {method} (id {id}) error: {} {}",
+                          error.code,
+                          loggable(&message));
                 Err(AcpError::Rpc { code: error.code,
                                     message })
             }
@@ -376,6 +413,24 @@ mod tests {
                    serde_json::json!({ "echoed": true }));
         assert_eq!(second.expect("second response"),
                    serde_json::json!({ "echoed": true }));
+    }
+
+    /// An adapter line over the limit is dropped and the connection carries
+    /// on: the request after it is still answered.
+    #[tokio::test]
+    async fn an_oversized_line_is_dropped_and_the_transport_stays_alive() {
+        let mut command = Command::new("sh");
+        command.arg("-c").arg(
+            r#"head -c 5000 /dev/zero | tr '\0' x; echo; while IFS= read -r line; do id=$(echo "$line" | sed -E 's/.*"id":([0-9]+).*/\1/'); echo "{\"jsonrpc\":\"2.0\",\"id\":$id,\"result\":{\"echoed\":true}}"; done"#,
+        );
+        let (transport, _events) = Transport::spawn_bounded(command, 1024).expect("spawn");
+
+        let result = tokio::time::timeout(std::time::Duration::from_secs(10),
+                                          transport.request("ping", None)).await
+                                                                          .expect("answered")
+                                                                          .expect("response");
+
+        assert_eq!(result, serde_json::json!({ "echoed": true }));
     }
 
     #[tokio::test]

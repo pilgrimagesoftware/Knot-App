@@ -117,3 +117,23 @@ fn a_credential_in_a_logged_line_is_replaced() {
     assert!(matches!(plain, std::borrow::Cow::Borrowed(_)),
             "an ordinary line is not copied");
 }
+
+/// One line far past the cap is cut, says so, and the line after it is
+/// logged whole: the stamping thread never holds more than the cap of it.
+#[test]
+fn a_line_past_the_cap_is_cut_and_the_next_one_still_logged() {
+    let long = vec![b'x'; crate::consts::APP_LOG_MAX_LINE_BYTES * 4];
+    let mut first = long.clone();
+    first.push(b'\n');
+
+    let (log, _) = through_pipe(&[&first, b"after\n"]);
+
+    let lines: Vec<&str> = log.lines().collect();
+    assert_eq!(lines.len(), 2, "{} lines", lines.len());
+    let (_, cut) = parts(lines[0]);
+    assert!(cut.ends_with("... [line cut]"));
+    assert!(cut.len() < crate::consts::APP_LOG_MAX_LINE_BYTES + 32,
+            "{} bytes",
+            cut.len());
+    assert_eq!(parts(lines[1]).1, "after");
+}
