@@ -75,6 +75,8 @@ pub struct McpToolCatalog {
     repos:                 watch::Receiver<Vec<RepoInfo>>,
     bench_agents:          Mutex<Vec<BenchAgent>>,
     settings:              Mutex<Option<SharedSettings>>,
+    /// Roster saves, written in the order their snapshots were taken.
+    roster_writes:         Arc<blocking_work::RosterWrites>,
     trackers:              Mutex<HashMap<Uuid, Tracker>>,
     awaiting_input:        Mutex<Option<AwaitingInputQueue>>,
     activation:            Mutex<Option<ActivationQueue>>,
@@ -113,6 +115,7 @@ impl McpToolCatalog {
                repos,
                bench_agents: Mutex::new(Vec::new()),
                settings: Mutex::new(None),
+               roster_writes: Arc::default(),
                trackers: Mutex::new(HashMap::new()),
                awaiting_input: Mutex::new(None),
                activation: Mutex::new(None),
@@ -180,22 +183,26 @@ impl McpToolCatalog {
     }
 
     /// The settings with the store's agents and workspaces copied in,
-    /// installed and ready to write, or `None` when no settings are attached.
+    /// installed and ready to write, and the snapshot's generation; `None`
+    /// when no settings are attached.
     ///
-    /// The roster is copied under the store's lock and the lock released
-    /// before anything else: the settings are installed, and the caller
-    /// writes them, with no lock held.
-    fn updated_settings(&self) -> Option<std::sync::Arc<knot_core::Settings>> {
+    /// The roster is copied, numbered and installed under the store's lock -
+    /// an in-memory swap, no I/O - so a snapshot taken later is never
+    /// installed before an earlier one, and its generation says which is
+    /// newer when the writes land. The caller writes them with no lock held.
+    fn updated_settings(&self) -> Option<(std::sync::Arc<knot_core::Settings>, u64)> {
         let settings = self.settings.lock().clone()?;
         let restore_conversation = settings.read().restore_conversation_on_launch;
-        let (agents, workspaces) = {
-            let store = self.agents.lock();
-            (store.saved_agents(restore_conversation), store.saved_workspaces())
-        };
-        Some(settings.write(|settings| {
-                         settings.saved_agents.clone_from(&agents);
-                         settings.saved_workspaces.clone_from(&workspaces);
-                     }))
+        let store = self.agents.lock();
+        let agents = store.saved_agents(restore_conversation);
+        let workspaces = store.saved_workspaces();
+        let generation = self.roster_writes.next();
+        let installed = settings.write(|settings| {
+                                    settings.saved_agents.clone_from(&agents);
+                                    settings.saved_workspaces.clone_from(&workspaces);
+                                });
+        drop(store);
+        Some((installed, generation))
     }
 
     fn tracker_for(&self, id: Uuid, agent_type: &str) -> bool {

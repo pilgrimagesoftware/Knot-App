@@ -67,13 +67,16 @@ impl McpToolCatalog {
     /// makes it twice. The result stays a success with a warning that the
     /// change was applied but not saved.
     pub(crate) async fn persist_after(&self, mut result: ToolCallResult) -> ToolCallResult {
-        let Some(installed) = self.updated_settings()
+        let Some((installed, generation)) = self.updated_settings()
         else {
             return result;
         };
+        let writes = std::sync::Arc::clone(&self.roster_writes);
         let saved = blocking(move || {
-                        installed.persist_roster()
-                                 .map_err(|error| error.to_string())
+                        writes.write_if_newest(generation, || {
+                                  installed.persist_roster()
+                                           .map_err(|error| error.to_string())
+                              })
                     }).await
                       .unwrap_or_else(|_| Err("the save did not finish".to_owned()));
         if let Err(error) = saved {
@@ -84,6 +87,41 @@ impl McpToolCatalog {
             )));
         }
         result
+    }
+}
+
+/// Roster saves, one at a time and never older over newer.
+///
+/// Each save runs on the blocking pool, and two can finish in either order.
+/// A snapshot is numbered when it is taken - under the store's lock, so the
+/// numbers follow the order the roster changed in - and a save whose
+/// snapshot is older than the one last written is skipped: the file always
+/// ends with the latest roster.
+#[derive(Default)]
+pub(crate) struct RosterWrites {
+    taken:   std::sync::atomic::AtomicU64,
+    written: parking_lot::Mutex<u64>,
+}
+
+impl RosterWrites {
+    /// The generation for the next snapshot. Call it under the store's lock.
+    pub(crate) fn next(&self) -> u64 {
+        self.taken.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1
+    }
+
+    /// Runs `write` for the snapshot of `generation` unless a newer one has
+    /// been written already. Writes run one at a time: the lock is held for
+    /// the write, which runs on the blocking pool, never on an async worker.
+    pub(crate) fn write_if_newest<E>(&self, generation: u64,
+                                     write: impl FnOnce() -> Result<(), E>)
+                                     -> Result<(), E> {
+        let mut written = self.written.lock();
+        if *written >= generation {
+            return Ok(());
+        }
+        write()?;
+        *written = generation;
+        Ok(())
     }
 }
 

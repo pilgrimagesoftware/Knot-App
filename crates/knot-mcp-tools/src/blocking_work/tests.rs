@@ -131,3 +131,43 @@ async fn an_agent_is_created_in_the_worktree_made_for_it() {
             created.folder);
     assert_ne!(std::path::Path::new(&created.folder), repo);
 }
+
+/// Two saves finishing out of order: the older snapshot, landing after the
+/// newer one, is not written over it.
+#[test]
+fn an_older_snapshot_never_overwrites_a_newer_one() {
+    let writes = crate::blocking_work::RosterWrites::default();
+    let (older, newer) = (writes.next(), writes.next());
+    let mut written = Vec::new();
+
+    writes.write_if_newest::<()>(newer, || {
+              written.push(newer);
+              Ok(())
+          })
+          .unwrap();
+    writes.write_if_newest::<()>(older, || {
+              written.push(older);
+              Ok(())
+          })
+          .unwrap();
+
+    assert_eq!(written, [newer], "the older snapshot was skipped");
+}
+
+/// A save that failed leaves nothing written, so an older snapshot after it
+/// is still written: the file gets the newest roster that could be saved.
+#[test]
+fn a_failed_save_does_not_hold_back_an_older_one() {
+    let writes = crate::blocking_work::RosterWrites::default();
+    let (older, newer) = (writes.next(), writes.next());
+    let mut written = Vec::new();
+
+    assert!(writes.write_if_newest(newer, || Err("disk full")).is_err());
+    writes.write_if_newest::<()>(older, || {
+              written.push(older);
+              Ok(())
+          })
+          .unwrap();
+
+    assert_eq!(written, [older]);
+}
