@@ -70,6 +70,7 @@ pub(crate) fn skip_key(reason: SkipReason) -> &'static str {
         SkipReason::QuestionPending => "agent.schedule_skipped_question",
         SkipReason::PromptQueued => "agent.schedule_skipped_queued",
         SkipReason::OwesReply => "agent.schedule_skipped_reply",
+        SkipReason::RecentlyActive { .. } => "agent.schedule_skipped_recent",
     }
 }
 

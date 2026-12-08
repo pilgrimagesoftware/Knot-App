@@ -91,10 +91,10 @@ fn a_schedule_set_after_its_time_waits_for_the_next_run() {
     let schedule: Schedule = "daily 09:00".parse().expect("a preset");
     store.set_schedule_at(id, Some(schedule.clone()), la(16, 9, 5).timestamp());
 
-    assert_eq!(decide(&schedule, handled(&store, id), &la(16, 9, 6), None),
+    assert_eq!(decide(&schedule, handled(&store, id), &la(16, 9, 6), None, None),
                RunDecision::NotDue,
                "the 09:00 run fell due before the schedule existed");
-    assert!(matches!(decide(&schedule, handled(&store, id), &la(17, 9, 0), None),
+    assert!(matches!(decide(&schedule, handled(&store, id), &la(17, 9, 0), None, None),
                      RunDecision::Start { .. }),
             "the next occurrence runs");
 }

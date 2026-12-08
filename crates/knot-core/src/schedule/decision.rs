@@ -7,6 +7,7 @@ use jiff::{SignedDuration, Timestamp, ZonedDateTime};
 
 use super::definition::Schedule;
 use super::evaluate::previous_run;
+use crate::consts::SCHEDULE_RECENT_ACTIVITY;
 
 /// How late a run may be and still start: the Mac was asleep, or Knot was
 /// launching. Older runs are missed. See the spec's "Missed runs run at most
@@ -24,6 +25,12 @@ pub enum SkipReason {
     PromptQueued,
     /// It read a message and has not answered it (#405).
     OwesReply,
+    /// The session started, or finished a turn, at `since` - within
+    /// [`SCHEDULE_RECENT_ACTIVITY`] before the run (#553). It is in use, and
+    /// a new conversation would replace one the user is working in.
+    RecentlyActive {
+        since: Timestamp,
+    },
 }
 
 /// The answer for one agent on one tick.
@@ -61,10 +68,15 @@ impl RunDecision {
 /// Only the latest due run is considered, so at most one run is handled per
 /// agent per tick and missed runs are never replayed in a batch. A run at or
 /// before `last_handled` has been dealt with already.
+///
+/// `busy` is what would be discarded by starting now, if anything - a turn
+/// in progress included, which skips the run rather than waiting for the turn
+/// (#553: a start when it ended would replace the conversation all the same).
+/// `last_active` is when a live session last started or finished a turn:
+/// within [`SCHEDULE_RECENT_ACTIVITY`] before the run, the run is skipped.
 #[must_use]
-/// `busy` is what would be discarded by starting now, if anything.
 pub fn decide(schedule: &Schedule, last_handled: Option<Timestamp>, now: &ZonedDateTime,
-              busy: Option<SkipReason>)
+              busy: Option<SkipReason>, last_active: Option<Timestamp>)
               -> RunDecision {
     let Some(run) = previous_run(schedule, now)
     else {
@@ -78,6 +90,12 @@ pub fn decide(schedule: &Schedule, last_handled: Option<Timestamp>, now: &ZonedD
     }
     if let Some(reason) = busy {
         return RunDecision::Skip { run, reason };
+    }
+    if let Some(since) = last_active
+       && run.timestamp().duration_since(since) <= SCHEDULE_RECENT_ACTIVITY
+    {
+        return RunDecision::Skip { run,
+                                   reason: SkipReason::RecentlyActive { since } };
     }
     RunDecision::Start { run }
 }

@@ -22,6 +22,11 @@
 //! when it reproduces the listed line exactly and every such entry agrees,
 //! so the list itself is still the CLI's.
 //!
+//! The one write is [`remove`]: on the user's confirmed request, the CLI's own
+//! remove command for a copy of Knot's server in the agent's configuration
+//! (#549), followed by a fresh probe. Nothing else here changes
+//! configuration.
+//!
 //! What it costs, and the honesty that buys: the probe is a *separate
 //! process* resolving the same configuration, so it is a fresh health check
 //! and not a window into the running session. ACP offers nothing better -
@@ -38,16 +43,20 @@ pub mod inventory;
 pub mod launch;
 pub mod parse;
 pub mod probe;
+pub mod remove;
 pub mod runner;
+pub mod scope;
 pub mod server;
 pub mod state;
 
 pub use endpoint::same_endpoint;
 pub use error::{ProbeError, Result};
 pub use inventory::Inventory;
-pub use launch::{ConfigRoots, recover_launches};
+pub use launch::{ConfigRoots, recover_from_config, recover_launches};
 pub use parse::ListFormat;
 pub use probe::{ProbePlan, plan_for, probe};
+pub use remove::{RemovalOutcome, ScopedRemoval, removal_for, remove_then_probe};
 pub use runner::{CommandRunner, McpRunner, ProbeCommand};
+pub use scope::ConfigScope;
 pub use server::{ServerRow, Target};
 pub use state::{ALL_STATES, ServerState};

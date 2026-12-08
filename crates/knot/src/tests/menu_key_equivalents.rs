@@ -191,6 +191,10 @@ fn the_view_menu_carries_the_navigation_shortcuts(cx: &mut TestAppContext) {
           assert_bound(cx,
                        crate::consts::COLLAPSE_ALL_CHORD,
                        &crate::app_bootstrap::CollapseAllToolCalls);
+          // Edit > Recall Prompt (#561), fixed and cross-platform likewise.
+          assert_bound(cx,
+                       crate::consts::RECALL_PROMPT_CHORD,
+                       &crate::app_bootstrap::RecallPrompt);
           assert_bound(cx, "cmd-alt-a", &ToggleArtifacts);
           assert_bound(cx, "cmd-2", &SelectAgent2);
           assert_bound(cx, "cmd-alt-3", &SelectWorkspace3);

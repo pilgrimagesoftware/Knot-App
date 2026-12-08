@@ -54,6 +54,9 @@ pub struct PanelState {
     pub turn_active:                bool,
     /// When the running turn began - the prompt that started it (#35).
     pub turn_started_at:            Option<SystemTime>,
+    /// When the last turn ended, normally or on an error: the session's
+    /// latest activity, which a scheduled run reads (#553).
+    pub turn_ended_at:              Option<SystemTime>,
     /// What the running turn has sent and received, for its token count
     /// (#35, #531).
     pub(super) turn_tally:          TurnTally,
@@ -109,6 +112,11 @@ pub struct PanelState {
     pub(super) subagent_orphans:    Vec<(String, super::message::SubagentItem)>,
     /// The pinned messages' indices, most recently pinned first. See `pins`.
     pub(super) pins:                Vec<usize>,
+    /// The running turn's prompt and the draft it came from, while it can
+    /// still be recalled. See `recall`.
+    pub(super) recall_draft:        Option<(usize, super::PromptDraft)>,
+    /// The recalled prompts' indices. See `recall`.
+    pub(super) recalled:            Vec<usize>,
 }
 
 impl PanelState {
@@ -254,6 +262,7 @@ impl PanelState {
                 .and_then(|limit| limit.lifts_at(std::time::SystemTime::now()));
         self.push_message(PanelMessage::Error(text));
         self.turn_active = false;
+        self.turn_ended_at = Some(SystemTime::now());
         // The turn is over, so a subagent report still waiting for its card
         // belongs to this turn's conversation, not the next one's.
         self.release_subagent_orphans();
