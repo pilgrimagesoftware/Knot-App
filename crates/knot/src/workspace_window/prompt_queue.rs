@@ -80,6 +80,10 @@ pub(crate) struct QueuedPanelPrompt {
     /// back (#26). Not taken at turn end - that would send it twice - and
     /// not steered again.
     pub(crate) steering: bool,
+    /// What the user wrote, for a prompt they can recall (#561): the
+    /// composer's text and attachments. `None` for one Knot sent of its own
+    /// accord.
+    pub(crate) draft:    Option<crate::panel_state::PromptDraft>,
 }
 
 impl QueuedPanelPrompt {
@@ -89,7 +93,14 @@ impl QueuedPanelPrompt {
                failed: false,
                origin,
                send_now: false,
-               steering: false }
+               steering: false,
+               draft: None }
+    }
+
+    /// The same entry, recallable with `draft`.
+    pub(crate) fn with_draft(mut self, draft: Option<crate::panel_state::PromptDraft>) -> Self {
+        self.draft = draft;
+        self
     }
 }
 
@@ -115,6 +126,18 @@ pub(crate) fn remove(queue: &mut Vec<QueuedPanelPrompt>, id: Uuid) -> bool {
 pub(crate) fn take(queue: &mut Vec<QueuedPanelPrompt>, id: Uuid) -> Option<String> {
     let index = position(queue, id)?;
     Some(queue.remove(index).text)
+}
+
+/// Takes the newest entry the user can recall (#561), with its draft.
+///
+/// The newest, because it is the user's most recent prompt. Only an entry
+/// with a draft - one the user wrote - and not one being steered into the
+/// running turn, which is already on its way to the agent.
+pub(crate) fn take_recallable(queue: &mut Vec<QueuedPanelPrompt>)
+                              -> Option<crate::panel_state::PromptDraft> {
+    let index = queue.iter()
+                     .rposition(|prompt| prompt.draft.is_some() && !prompt.steering)?;
+    queue.remove(index).draft
 }
 
 /// Clears the failed mark on `id` so the pump offers the entry again.

@@ -92,6 +92,10 @@ pub(crate) fn fixed_bindings() -> Vec<FixedBinding> {
                                              CollapseAllToolCalls,
                                              None),
                              "menu.view.collapse_all_tool_calls"),
+                       fixed(KeyBinding::new(crate::consts::RECALL_PROMPT_CHORD,
+                                             crate::app_bootstrap::RecallPrompt,
+                                             None),
+                             "menu.edit.recall_prompt"),
                        // The reference's Find File… key (#5).
                        fixed(KeyBinding::new("cmd-shift-f", crate::app_bootstrap::FindFile, None),
                              "menu.edit.find_file"),];

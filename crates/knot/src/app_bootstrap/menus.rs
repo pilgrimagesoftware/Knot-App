@@ -70,6 +70,10 @@ pub(crate) fn set_app_menus(snapshot: &MenuBarSnapshot, cx: &mut App) {
             // Enabled only with an agent selected: the window registers its
             // handler then, and AppKit greys out an item nothing handles.
             MenuItem::action(knot_core::l10n::t("menu.edit.find_file"), FindFile),
+            // Enabled while the selected agent has a prompt to recall:
+            // a queued one, or the one its running turn started (#561).
+            MenuItem::action(knot_core::l10n::t("menu.edit.recall_prompt"),
+                             crate::app_bootstrap::RecallPrompt),
         ]),
         // The navigation shortcuts. macOS still appends its own Enter Full
         // Screen below them; see the note beside the `actions!` block.
