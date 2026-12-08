@@ -39,6 +39,7 @@ make             # fmt + size + clippy + test + build for the whole workspace
 make fmt         # reformat with the pinned nightly
 make fmt-check   # verify formatting
 make size-check  # fail on any .rs file over 500 lines
+make pins-check  # fail on a workflow `uses:` not pinned to a commit SHA
 make lint
 make test
 make build
@@ -46,6 +47,14 @@ make build
 
 `make fmt` reformats with the pinned nightly; `make fmt-check` is the read-only
 check CI runs. Run `make fmt` before committing.
+
+CI also builds from `Cargo.lock` as committed (`--locked`) and runs
+`cargo audit` against it, so a published RustSec vulnerability in a locked
+dependency fails the `audit` job. Every third-party action and reusable
+workflow is used at a full commit SHA with its version in a comment
+(`uses: actions/checkout@<sha> # v7.0.1`); Dependabot's `github-actions`
+updates move both. A new `uses:` must follow the same form, or
+`make pins-check` fails.
 
 ## Commit messages
 

@@ -123,6 +123,7 @@ make             # the whole gate, in the order CI runs it
 make fmt         # reformat with the pinned nightly
 make fmt-check   # verify formatting (what CI runs)
 make size-check  # fail on any .rs file over 500 lines
+make pins-check  # fail on a workflow `uses:` not pinned to a commit SHA
 make lint        # cargo clippy --workspace --all-targets -- -D warnings
 make test        # cargo test --workspace
 make build       # cargo build --workspace

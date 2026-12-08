@@ -19,7 +19,7 @@ on:
 
 jobs:
   release:
-    uses: pilgrimagesoftware/github-actions/.github/workflows/rust-release.yaml@master
+    uses: pilgrimagesoftware/github-actions/.github/workflows/rust-release.yaml@7d27c46ad9f99909c29c47d6054c763d8382a82e # master
     with:
       tag: ${{ inputs.tag }}
       # `--exclude knot` keeps the test *binary* for the `knot` crate from
@@ -60,18 +60,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.tag != '' && inputs.tag || github.ref_name }}
 
       - name: Tap token
         id: token
-        uses: actions/create-github-app-token@v3
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           app-id: ${{ secrets.PSW_CI_APP_ID }}
           private-key: ${{ secrets.PSW_CI_PRIVATE_KEY }}
           owner: pilgrimagesoftware
           repositories: homebrew-tap
+          # Only what pushing the cask needs, not every permission the App
+          # was granted on the tap.
+          permission-contents: write
 
       - name: Render the cask
         env:
