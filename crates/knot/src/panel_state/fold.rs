@@ -13,7 +13,6 @@ use super::message::ToolCallCard;
 use super::message::render_json;
 use super::state::PanelState;
 use super::subagent::parent_tool_use_id;
-use super::turn_progress::tool_call_chars;
 
 impl PanelState {
     /// Applies one event from the session's ordered stream.
@@ -46,16 +45,6 @@ impl PanelState {
             if let ToolCallContent::Text(text) = item {
                 self.note_pull_request_urls(text);
             }
-        }
-    }
-
-    /// Records a tool call's size, `measured` while its card was borrowed,
-    /// in the running turn's tally; `None` when no card had that id.
-    fn remeasure(&mut self, id: &str, measured: Option<usize>) {
-        if let Some(chars) = measured
-           && self.turn_active
-        {
-            self.turn_tally.record_tool_call(id, chars);
         }
     }
 
@@ -120,7 +109,9 @@ impl PanelState {
                                             meta, } => {
                 self.note_pull_requests_in(&content);
                 let mut failed_now = false;
-                let mut measured = None;
+                let (input_arrived, content_arrived) = (raw_input.is_some(), !content.is_empty());
+                let turn_active = self.turn_active;
+                let mut tally = std::mem::take(&mut self.turn_tally);
                 if let Some(card) = self.tool_call_mut(&tool_call_id) {
                     // Absent fields mean "unchanged", per the ACP spec's
                     // partial updates - only overwrite what arrived.
@@ -146,9 +137,13 @@ impl PanelState {
                     if meta.is_some() {
                         card.meta = meta;
                     }
-                    measured = Some(tool_call_chars(card));
+                    // Only what this update carried is counted again (#531's
+                    // sizes, without recounting the whole card each time).
+                    if turn_active {
+                        tally.update_tool_call(card, input_arrived, content_arrived);
+                    }
                 }
-                self.remeasure(&tool_call_id, measured);
+                self.turn_tally = tally;
                 if failed_now {
                     self.failure_reopens(&tool_call_id);
                 }
@@ -162,12 +157,16 @@ impl PanelState {
                                             output, } => {
                 let rendered = render_json(&output);
                 self.note_pull_request_urls(&rendered);
-                let measured = self.tool_call_mut(&tool_call_id).map(|card| {
-                                                                    card.content
-                                                             .push(ToolCallContent::Text(rendered));
-                                                                    tool_call_chars(card)
-                                                                });
-                self.remeasure(&tool_call_id, measured);
+                let turn_active = self.turn_active;
+                let mut tally = std::mem::take(&mut self.turn_tally);
+                if let Some(card) = self.tool_call_mut(&tool_call_id) {
+                    let item = ToolCallContent::Text(rendered);
+                    if turn_active {
+                        tally.append_tool_output(card, &item);
+                    }
+                    card.content.push(item);
+                }
+                self.turn_tally = tally;
             }
             SessionUpdate::Diff { path, diff } => {
                 if let Some(PanelMessage::ToolCall(card)) =
@@ -176,11 +175,13 @@ impl PanelState {
                         .rev()
                         .find(|m| matches!(m, PanelMessage::ToolCall(_)))
                 {
-                    card.content.push(ToolCallContent::Diff { path,
-                                                              old_text: None,
-                                                              new_text: diff });
-                    let (id, chars) = (card.id.clone(), tool_call_chars(card));
-                    self.remeasure(&id, Some(chars));
+                    let item = ToolCallContent::Diff { path,
+                                                       old_text: None,
+                                                       new_text: diff };
+                    if self.turn_active {
+                        self.turn_tally.append_tool_output(card, &item);
+                    }
+                    card.content.push(item);
                 }
             }
             // The tool call/message list already reflects the turn's last

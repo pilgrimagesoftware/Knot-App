@@ -48,7 +48,10 @@ pub(super) struct TurnTally {
     /// running sum, because an update's `content` replaces the card's
     /// wholesale: a terminal call that streams its output in ten updates
     /// would otherwise count its first lines ten times.
-    tool_chars:      HashMap<String, usize>,
+    tool_sizes:      HashMap<String, ToolSize>,
+    /// The sum of [`Self::tool_sizes`]' totals, kept as they change so the
+    /// count read every frame is not a walk over every call.
+    tool_total:      usize,
     /// The last context occupancy the agent reported, the baseline for the
     /// next reading's growth.
     context_reading: Option<u64>,
@@ -70,18 +73,53 @@ impl TurnTally {
 
     /// Records `card`'s current size, replacing what it measured before.
     pub(super) fn measure_tool_call(&mut self, card: &ToolCallCard) {
-        self.record_tool_call(&card.id, tool_call_chars(card));
+        self.set_tool(&card.id, ToolSize::of_card(card));
     }
 
-    /// As [`Self::measure_tool_call`], for a size measured while the card
-    /// was borrowed from the state that owns this tally.
-    pub(super) fn record_tool_call(&mut self, id: &str, chars: usize) {
-        match self.tool_chars.get_mut(id) {
-            Some(size) => *size = chars,
-            None => {
-                self.tool_chars.insert(id.to_owned(), chars);
-            }
+    /// Folds in a `tool_call_update` for `card`, which has already taken it:
+    /// only the parts the update carried are counted again - `raw_input` when
+    /// it arrived, the content when it replaced the card's. A call this turn
+    /// has not measured yet is measured whole.
+    pub(super) fn update_tool_call(&mut self, card: &ToolCallCard, input_arrived: bool,
+                                   content_arrived: bool) {
+        let Some(mut size) = self.tool_sizes.get(&card.id).copied()
+        else {
+            self.measure_tool_call(card);
+            return;
+        };
+        if input_arrived {
+            size.input = card.raw_input.as_ref().map_or(0, json_chars);
+            size.has_input = card.raw_input.is_some();
         }
+        if content_arrived {
+            (size.text, size.diff) = content_chars(&card.content);
+        }
+        self.set_tool(&card.id, size);
+    }
+
+    /// Folds in `item`, just appended to `card`'s content: counted alone,
+    /// not the card again.
+    pub(super) fn append_tool_output(&mut self, card: &ToolCallCard, item: &ToolCallContent) {
+        let Some(mut size) = self.tool_sizes.get(&card.id).copied()
+        else {
+            self.measure_tool_call(card);
+            return;
+        };
+        let (text, diff) = content_chars(std::slice::from_ref(item));
+        size.text += text;
+        size.diff += diff;
+        self.set_tool(&card.id, size);
+    }
+
+    fn set_tool(&mut self, id: &str, size: ToolSize) {
+        let previous = match self.tool_sizes.get_mut(id) {
+            Some(existing) => std::mem::replace(existing, size).total(),
+            None => {
+                self.tool_sizes.insert(id.to_owned(), size);
+                0
+            }
+        };
+        self.tool_total = self.tool_total - previous + size.total();
     }
 
     /// Folds in a `usage_update` reading of `used` context tokens.
@@ -95,32 +133,77 @@ impl TurnTally {
     /// The larger of the context's measured growth and the estimate over
     /// everything streamed; see the module docs for why both.
     pub(super) fn approx_tokens(&self) -> usize {
-        let streamed = self.text_chars + self.tool_chars.values().sum::<usize>();
+        let streamed = self.text_chars + self.tool_total;
         let estimated = streamed.div_ceil(CHARS_PER_TOKEN);
         let measured = usize::try_from(self.context_growth).unwrap_or(usize::MAX);
         estimated.max(measured)
     }
 }
 
-/// A tool call's input and output, in characters. A diff counts only when
-/// the call carried no input: an edit's input already holds the text the
-/// diff shows. A terminal block is an id, not output.
+/// One tool call's size, in characters, kept by part so an update can
+/// recount only the part it changed.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+struct ToolSize {
+    input:     usize,
+    text:      usize,
+    diff:      usize,
+    has_input: bool,
+}
+
+impl ToolSize {
+    fn of_card(card: &ToolCallCard) -> Self {
+        let (text, diff) = content_chars(&card.content);
+        Self { input: card.raw_input.as_ref().map_or(0, json_chars),
+               text,
+               diff,
+               has_input: card.raw_input.is_some() }
+    }
+
+    /// A diff counts only when the call carried no input: an edit's input
+    /// already holds the text the diff shows.
+    fn total(self) -> usize {
+        self.input + self.text + if self.has_input { 0 } else { self.diff }
+    }
+}
+
+/// The characters of `content`'s text and of its diffs' new text. A terminal
+/// block is an id, not output.
+fn content_chars(content: &[ToolCallContent]) -> (usize, usize) {
+    content.iter()
+           .fold((0, 0), |(text, diff), item| match item {
+               ToolCallContent::Text(body) => (text + body.chars().count(), diff),
+               ToolCallContent::Diff { new_text, .. } => (text, diff + new_text.chars().count()),
+               ToolCallContent::Terminal { .. } => (text, diff),
+           })
+}
+
+/// The characters of `value` written as compact JSON, counted as it is
+/// written rather than by building the string.
+fn json_chars(value: &serde_json::Value) -> usize {
+    struct CharCounter(usize);
+    impl std::io::Write for CharCounter {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            // A UTF-8 character is one byte that is not a continuation byte.
+            self.0 += bytes.iter().filter(|byte| (**byte & 0xC0) != 0x80).count();
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let mut counter = CharCounter(0);
+    match serde_json::to_writer(&mut counter, value) {
+        Ok(()) => counter.0,
+        Err(_) => 0,
+    }
+}
+
+/// A tool call's input and output, in characters - [`ToolSize::of_card`]'s
+/// total, for a check against the running count.
+#[cfg(test)]
 pub(super) fn tool_call_chars(card: &ToolCallCard) -> usize {
-    let input = card.raw_input
-                    .as_ref()
-                    .map_or(0, |input| input.to_string().chars().count());
-    let output: usize =
-        card.content
-            .iter()
-            .map(|item| match item {
-                ToolCallContent::Text(text) => text.chars().count(),
-                ToolCallContent::Diff { new_text, .. } if card.raw_input.is_none() => {
-                    new_text.chars().count()
-                }
-                ToolCallContent::Diff { .. } | ToolCallContent::Terminal { .. } => 0,
-            })
-            .sum();
-    input + output
+    ToolSize::of_card(card).total()
 }
 
 impl PanelState {
