@@ -31,6 +31,7 @@ mod pane_frame;
 mod panes;
 mod processes_pane;
 mod processes_summary;
+mod pull_requests_merge_badge;
 pub(super) mod pull_requests_pane;
 mod pull_requests_row;
 mod pull_requests_toolbar;
