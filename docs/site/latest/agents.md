@@ -330,6 +330,26 @@ same button on the message; a pinned prompt keeps its pin button in view.
 Prompts and responses can be pinned; tool calls, `!` command cards and notices cannot. Pins last as
 long as the agent's session: restarting the agent, or Knot, starts with none.
 
+### Recalling a prompt
+
+Sent a prompt with a typo, or with half of what you meant to say? While its turn is running, the
+prompt shows a recall button. Click it, or choose Edit > Recall Prompt (Option-Cmd+Z; Ctrl+Alt+Z on
+Linux and Windows), and Knot stops the turn the way the stop control does and puts the prompt back in
+the input box, with its attached files, for you to fix and send again.
+
+- **What you were typing stays.** If the input box already holds a new draft, the recalled prompt goes
+  in front of it, with a blank line between.
+- **The agent still saw it.** The prompt stays in the conversation marked *Recalled*, with whatever
+  part of an answer the agent had written, because there is no way to take a prompt back from an
+  agent once it has it. Output of a `!` command that went with the prompt is not put back; the agent
+  already has it.
+- **A queued prompt comes back untouched.** If your latest prompt is still waiting in the queue,
+  Recall takes it out of the queue and nothing is stopped.
+
+Recall works on your latest prompt while its turn runs. It is not offered once the turn has
+finished, for an earlier prompt, after you steer another message into the turn, or for prompts Knot
+sends itself, such as an inbox check.
+
 ### Answering an agent's question
 
 When Claude asks you something with set answers (its AskUserQuestion tool), the question appears as a

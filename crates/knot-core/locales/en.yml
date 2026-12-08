@@ -166,6 +166,11 @@ panel:
   copy_response: "Copy response"
   copied_prompt: "Copied prompt to clipboard"
   save_prompt: "Save to prompt library"
+  # A prompt's hover control while its turn runs (#561): stops the turn and
+  # puts the prompt back in the input box to fix.
+  recall_prompt: "Recall: stop and edit this prompt"
+  # Under a prompt the user recalled. The agent still saw it.
+  prompt_recalled: "Recalled"
   copied_response: "Copied response to clipboard"
   reply_to_response: "Reply"
   # Pinning messages (#526). The strip above the conversation lists them; each
@@ -526,6 +531,7 @@ menu:
   # The Edit menu's own items, beside the text actions gpui supplies.
   edit:
     find_file: "Find File…"
+    recall_prompt: "Recall Prompt"
   # The File menu's own items.
   file:
     new_agent: "New Agent…"

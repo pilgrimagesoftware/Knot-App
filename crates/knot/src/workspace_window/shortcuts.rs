@@ -23,6 +23,9 @@ pub(crate) struct ShortcutAvailability {
     /// Collapse All Tool Calls (#488): on the same terms as Jump to Bottom, a
     /// conversation on screen.
     pub(crate) collapse_all_tool_calls: bool,
+    /// Recall Prompt (#561): the selected agent has a prompt to recall, and
+    /// its composer is on screen to take it.
+    pub(crate) recall_prompt:           bool,
     /// The selected agent has an artifact panel shown, or one closed that
     /// can be reopened - the two states Toggle Artifacts moves between.
     pub(crate) toggle_artifacts:        bool,
@@ -45,11 +48,15 @@ impl WorkspaceWindow {
         // Not gated on the view mode: the panel stays beside the dashboard
         // and pull requests (`artifact-panel`), so it can be toggled there.
         let toggle_artifacts = selected.is_some_and(|id| self.artifact_panel_toggleable(id));
+        let recall_prompt = !self.view_mode.is_takeover()
+                            && has_conversation
+                            && selected.is_some_and(|id| self.can_recall_prompt(id));
         ShortcutAvailability { agents,
                                focus_input: selected.is_some(),
                                jump_to_bottom: !self.view_mode.is_takeover() && has_conversation,
                                collapse_all_tool_calls: !self.view_mode.is_takeover()
                                                         && has_conversation,
+                               recall_prompt,
                                toggle_artifacts }
     }
 
@@ -118,6 +125,16 @@ impl WorkspaceWindow {
                                       cx| {
                                          view.collapse_all_tool_calls(cx)
                                      }))
+        }
+        else {
+            el
+        };
+        let el = if available.recall_prompt {
+            el.on_action(cx.listener(|view, _: &crate::app_bootstrap::RecallPrompt, window, cx| {
+                               if let Some(id) = view.selected_agent {
+                                   view.recall_panel_prompt(id, window, cx);
+                               }
+                           }))
         }
         else {
             el

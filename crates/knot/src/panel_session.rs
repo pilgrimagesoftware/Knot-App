@@ -144,6 +144,16 @@ impl PanelSessionHandle {
         self.dirty.store(true, Ordering::SeqCst);
     }
 
+    /// Records a prompt the user can recall while its turn runs (#561) -
+    /// see `PanelState::push_recallable_prompt`.
+    pub fn record_recallable_prompt(&self, text: String, follow: bool,
+                                    draft: crate::panel_state::PromptDraft) {
+        self.state
+            .lock()
+            .push_recallable_prompt(text, follow, draft);
+        self.dirty.store(true, Ordering::SeqCst);
+    }
+
     /// Records a prompt steered into the running turn - see
     /// `PanelState::push_steered_prompt`.
     pub fn record_steered_prompt(&self, text: String) {
