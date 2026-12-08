@@ -1123,6 +1123,15 @@ mcp:
   # as injected into its session. One row, and this says why it will outlive
   # the session Knot controls.
   also_configured: "Also registered in this agent's own configuration"
+  # That copy is asking for something (#549): it is what the collapsed header
+  # named, so the row says so. The copy has no credential for Knot's local
+  # server, so it cannot sign in, and every other session of the same CLI on
+  # this machine keeps retrying it.
+  cli_copy_needs_attention: "Also configured in %{agent}'s own settings as %{name}: %{state}. That copy can't sign in to Knot's local server, so other %{agent} sessions on this Mac keep retrying it."
+  # Removing that copy: the tooltip, then the confirmation.
+  action_remove_cli_copy: "Remove %{name} from %{agent}'s settings"
+  remove_cli_copy_title: "Remove the %{agent} entry?"
+  remove_cli_copy_body: "This runs “%{command}”. Knot's own server stays available to this agent; only the copy in %{agent}'s settings (%{scopes}) is removed."
   # The rows are a separate process's view of the same configuration, not the
   # running session's live connections, so they are stamped rather than
   # presented as current.

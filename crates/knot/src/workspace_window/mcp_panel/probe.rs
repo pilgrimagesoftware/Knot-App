@@ -20,7 +20,7 @@
 //! process sampler uses would be a different change with a different cost.
 
 use knot_core::ViewMode;
-use knot_mcp_probe::{CommandRunner, Inventory, ProbePlan};
+use knot_mcp_probe::{CommandRunner, Inventory, ProbeCommand, ProbePlan, ServerRow};
 use uuid::Uuid;
 
 use super::state::{McpSection, ProbeClaim};
@@ -176,20 +176,62 @@ impl WorkspaceWindow {
         else {
             // In flight. The request is dropped rather than queued, per the
             // spec - the running probe's result answers this one too - and
-            // dropping it here is deliberate, not an early return.
-            self.take_mcp_request(agent_id);
+            // dropping it here is deliberate, not an early return. A removal
+            // is the exception: the running probe does not perform it, so
+            // its request waits for the next tick (#549).
+            if !self.mcp_sections
+                    .get(&agent_id)
+                    .is_some_and(McpSection::has_removal)
+            {
+                self.take_mcp_request(agent_id);
+            }
             return;
         };
 
         // Nothing between here and the spawn may fail.
         self.take_mcp_request(agent_id);
+        let removal = self.mcp_sections
+                          .get_mut(&agent_id)
+                          .map(McpSection::take_removal)
+                          .unwrap_or_default();
 
         // `spawn_blocking`, not `spawn`: the probe runs a subprocess and
         // blocks until it has drained its output.
         self.runtime.spawn_blocking(move || {
                         let runner = CommandRunner::new();
-                        claim.report(knot_mcp_probe::probe(&runner, &plan));
+                        claim.report(knot_mcp_probe::remove_then_probe(&runner, &removal, &plan));
                     });
+    }
+
+    /// The commands that would remove `copy` - an entry of the agent's own
+    /// configuration - from every scope defining it, run as the probe runs
+    /// (#549). Empty when this agent's CLI offers no such removal, or no
+    /// scope is known to define the entry.
+    ///
+    /// No I/O: the plan is built from the store and settings, and the scopes
+    /// were recorded by the probe that produced `copy`.
+    pub(in crate::workspace_window) fn mcp_removal(&self, agent_id: Uuid, copy: &ServerRow,
+                                                   cx: &gpui_kit::App)
+                                                   -> Vec<ProbeCommand> {
+        self.mcp_probe_plan(agent_id, cx)
+            .map(|plan| knot_mcp_probe::removal_for(&plan, copy))
+            .unwrap_or_default()
+    }
+
+    /// Asks for `copy` to be removed from the agent's configuration, then a
+    /// probe to show the result. Answers whether there was anything to run.
+    pub(in crate::workspace_window) fn request_mcp_removal(&mut self, agent_id: Uuid,
+                                                           copy: &ServerRow, cx: &gpui_kit::App)
+                                                           -> bool {
+        let removal = self.mcp_removal(agent_id, copy, cx);
+        if removal.is_empty() {
+            return false;
+        }
+        self.mcp_sections
+            .entry(agent_id)
+            .or_default()
+            .request_removal(removal);
+        true
     }
 
     /// Consumes this agent's pending probe request.

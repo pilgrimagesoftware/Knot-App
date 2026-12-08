@@ -10,7 +10,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use knot_mcp_probe::{Inventory, ProbeError};
+use knot_mcp_probe::{Inventory, ProbeCommand, ProbeError};
 use parking_lot::Mutex;
 use uuid::Uuid;
 
@@ -74,6 +74,10 @@ pub(crate) struct McpSection {
     pub(crate) expanded: bool,
     /// A probe is wanted and has not been started.
     requested:           bool,
+    /// Commands to run before that probe: a confirmed removal of a server
+    /// from the agent's configuration (#549). Run in the probe's own task so
+    /// its outcome lands the way a probe's does.
+    removal:             Vec<ProbeCommand>,
     /// A probe has been asked for at least once since this section appeared,
     /// so becoming visible again does not re-ask.
     ever_requested:      bool,
@@ -109,6 +113,24 @@ impl McpSection {
     /// delegated terminal exits.
     pub(crate) fn request(&mut self) {
         self.requested = true;
+    }
+
+    /// Asks for `removal` to run, followed by a probe that shows its result.
+    pub(crate) fn request_removal(&mut self, removal: Vec<ProbeCommand>) {
+        self.removal = removal;
+        self.requested = true;
+    }
+
+    /// Whether a removal is waiting. A probe already running does not answer
+    /// one, so the request is kept for the next tick rather than dropped.
+    pub(crate) fn has_removal(&self) -> bool {
+        !self.removal.is_empty()
+    }
+
+    /// Takes the waiting removal, once the probe that runs it is certain to
+    /// start.
+    pub(crate) fn take_removal(&mut self) -> Vec<ProbeCommand> {
+        std::mem::take(&mut self.removal)
     }
 
     /// Whether this section has never asked for anything, and so should on

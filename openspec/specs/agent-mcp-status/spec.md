@@ -83,6 +83,23 @@ that row SHALL carry the state Knot's own supervision reports. The row SHALL
 say that the agent configures it independently, because that copy outlives
 the session Knot controls and is the user's to remove.
 
+The copy's own state SHALL NOT be dropped by folding it in (#549). When the
+probe reports the copy in a state that needs attention, Knot's row SHALL show
+that state and why it matters: the copy has no credential for Knot's local
+endpoint, so it cannot sign in, and every other session of the same CLI keeps
+retrying it. Whether a copy needs attention SHALL be decided by the same rule
+the collapsed header uses, so the header names a copy exactly when Knot's row
+shows it asking.
+
+For an agent whose CLI has a scoped remove command the system knows (Claude
+Code's `mcp remove --scope`), and when the scopes defining the copy are
+known, Knot's row SHALL offer to remove a copy that needs attention. The
+system SHALL ask for confirmation first, naming the command, then run that
+command once per scope defining the copy, with the probe's own program,
+folder and environment, and then probe again so the section shows the result.
+A removal that fails SHALL be reported like a failed probe, and nothing after
+it SHALL run.
+
 Identity SHALL be decided by what the server points at, not by its name
 alone: a differently-named entry addressing Knot's own MCP endpoint is the
 same server, and a same-named entry addressing something else is not.
@@ -93,6 +110,27 @@ same server, and a same-named entry addressing something else is not.
   MCP endpoint
 - **THEN** the list holds a single row for Knot's server, showing the state
   Knot reports, and noting that the agent configures it independently
+
+#### Scenario: The agent's copy cannot sign in
+
+- **WHEN** the agent's configuration defines a server addressing Knot's own
+  MCP endpoint, and the probe reports it as needing authentication
+- **THEN** Knot's row shows that the copy needs authentication and why, the
+  collapsed header names it as needing attention, and the row offers to
+  remove it from the scopes it was found in
+
+#### Scenario: Removing the agent's copy
+
+- **WHEN** the user confirms removing the copy
+- **THEN** the agent's CLI removes it from each scope defining it, the section
+  probes again, and the copy no longer appears
+
+#### Scenario: The agent's copy connects
+
+- **WHEN** the agent's configuration defines a server addressing Knot's own
+  MCP endpoint, and the probe reports it connected
+- **THEN** Knot's row only notes that the agent configures it independently,
+  and the collapsed header names nothing
 
 #### Scenario: A different server under the same name
 
@@ -162,6 +200,12 @@ an empty label. Expanded, the header SHALL count the rows listed below it.
 - **WHEN** the section is collapsed and two of the agent's servers need
   authentication, one of which the user has dismissed
 - **THEN** the header names only the other as needing attention
+
+#### Scenario: The header and the rows agree
+
+- **WHEN** the header names a server as needing attention
+- **THEN** a row of the expanded section shows that server asking for
+  attention - its own row, or, for a copy of Knot's own server, Knot's row
 
 ### Requirement: Not knowing is distinguished from knowing there are none
 
@@ -363,7 +407,10 @@ anything starts.
 
 The row for Knot's own MCP server SHALL offer no delegated action. Its
 lifecycle is Knot's own: it is supervised and restarted by Knot, and its
-configuration is the settings window's MCP tab.
+configuration is the settings window's MCP tab. Removing a copy of it from
+the agent's configuration is not a delegated action on Knot's server; it is
+governed by "Knot's server appears once even when the agent also configures
+it".
 
 #### Scenario: Knot's row has no action
 
@@ -373,9 +420,11 @@ configuration is the settings window's MCP tab.
 ### Requirement: The section never writes the agent's MCP configuration
 
 The system SHALL NOT create, modify or delete any MCP server entry in any
-agent's configuration. Every command it runs on the agent's behalf SHALL be
-one that reads state; every change to that configuration SHALL happen in the
-delegated flow, under the user's own hands.
+agent's configuration, with one exception: the confirmed removal of a copy of
+Knot's own server, as "Knot's server appears once even when the agent also
+configures it" describes. Every other command it runs on the agent's behalf
+SHALL be one that reads state; every other change to that configuration SHALL
+happen in the delegated flow, under the user's own hands.
 
 #### Scenario: Probing does not mutate
 

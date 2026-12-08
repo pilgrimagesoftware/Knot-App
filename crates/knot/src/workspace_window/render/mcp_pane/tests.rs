@@ -73,3 +73,30 @@ fn every_tools_string_resolves_from_the_catalog() {
     assert!(failed.contains("HTTP 401"), "{failed}");
     assert!(!failed.contains("%{"), "{failed}");
 }
+
+/// #549's strings resolve, and every value survives substitution.
+#[test]
+fn the_cli_copy_strings_resolve_with_their_values() {
+    let detail = knot_core::l10n::t_with("mcp.cli_copy_needs_attention",
+                                         &[("agent", "Claude"),
+                                           ("name", "knot"),
+                                           ("state", "Needs authentication")]);
+    let tooltip = knot_core::l10n::t_with("mcp.action_remove_cli_copy",
+                                          &[("name", "knot"), ("agent", "Claude")]);
+    let title = knot_core::l10n::t_with("mcp.remove_cli_copy_title", &[("agent", "Claude")]);
+    let body = knot_core::l10n::t_with("mcp.remove_cli_copy_body",
+                                       &[("command", "claude mcp remove --scope user -- knot"),
+                                         ("agent", "Claude"),
+                                         ("scopes", "user")]);
+
+    for (text, values) in [(&detail, &["Claude", "knot", "Needs authentication"][..]),
+                           (&tooltip, &["knot", "Claude"][..]),
+                           (&title, &["Claude"][..]),
+                           (&body, &["claude mcp remove --scope user -- knot", "user"][..])]
+    {
+        assert!(!text.contains("mcp.") && !text.contains("%{"), "{text}");
+        for value in values {
+            assert!(text.contains(value), "{value} lost from {text}");
+        }
+    }
+}

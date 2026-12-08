@@ -47,6 +47,7 @@ use crate::consts::{
     GEMINI_SETTINGS_FILE, MCP_SERVERS_KEY,
 };
 use crate::parse::ListFormat;
+use crate::scope::ConfigScope;
 use crate::server::{ServerRow, Target};
 
 /// Where an agent's configuration lives: the user's home, and the folder the
@@ -108,23 +109,71 @@ enum Candidate {
 /// One configuration file's servers, by name.
 type Scope = BTreeMap<String, Candidate>;
 
+/// One configuration file, with the scope it is to its CLI when that CLI
+/// names its scopes (Claude Code). Gemini's are untagged: nothing removes
+/// from them.
+type TaggedScope = (Option<ConfigScope>, Scope);
+
 /// Fills in the launch of every stdio row in `rows` that has none, from the
 /// configuration `format`'s CLI reads, under the rules in the module docs.
 pub fn recover_launches(format: ListFormat, rows: &mut [ServerRow], roots: &ConfigRoots) {
-    let scopes = match format {
-        ListFormat::ClaudeCode => claude_scopes(roots),
-        ListFormat::Gemini => gemini_scopes(roots),
+    if let Some(scopes) = scopes_for(format, roots) {
+        apply_launches(&scopes, rows);
+    }
+}
+
+/// [`recover_launches`], and also records on every row which scopes define
+/// its name (#549) - from one read of the configuration.
+pub fn recover_from_config(format: ListFormat, rows: &mut [ServerRow], roots: &ConfigRoots) {
+    let Some(scopes) = scopes_for(format, roots)
+    else {
+        return;
+    };
+    apply_launches(&scopes, rows);
+    for row in rows.iter_mut() {
+        row.scopes = defining_scopes(&scopes, &row.name);
+    }
+}
+
+/// The configuration `format`'s CLI reads, or `None` when nothing is
+/// recovered for it.
+fn scopes_for(format: ListFormat, roots: &ConfigRoots) -> Option<Vec<TaggedScope>> {
+    match format {
+        ListFormat::ClaudeCode => Some(claude_scopes(roots)),
+        ListFormat::Gemini => Some(gemini_scopes(roots).into_iter()
+                                                       .map(|scope| (None, scope))
+                                                       .collect()),
         // Codex lists its launches in separate words already.
-        ListFormat::Codex => return,
+        ListFormat::Codex => None,
         // `agy` lists a stdio command as one string, and recovering its words
         // from `~/.gemini/config/mcp_config.json` is not done yet.
-        ListFormat::Antigravity => return,
-    };
+        ListFormat::Antigravity => None,
+    }
+}
+
+fn apply_launches(scopes: &[TaggedScope], rows: &mut [ServerRow]) {
+    let scopes: Vec<&Scope> = scopes.iter().map(|(_, scope)| scope).collect();
     for row in rows.iter_mut().filter(|row| row.launch.is_none()) {
         if let Target::Stdio { command } = &row.target {
             row.launch = agreed_launch(&scopes, &row.name, command.trim());
         }
     }
+}
+
+/// The named scopes holding an entry called `name`, each once, in the order
+/// the files were read. An unreadable entry counts: it is still there for the
+/// CLI to remove.
+fn defining_scopes(scopes: &[TaggedScope], name: &str) -> Vec<ConfigScope> {
+    let mut found = Vec::new();
+    for (tag, scope) in scopes {
+        if let Some(tag) = tag
+           && scope.contains_key(name)
+           && !found.contains(tag)
+        {
+            found.push(*tag);
+        }
+    }
+    found
 }
 
 /// The launch every same-named candidate agrees on, or `None` when there is
@@ -133,7 +182,7 @@ pub fn recover_launches(format: ListFormat, rows: &mut [ServerRow], roots: &Conf
 /// Only the line match narrows the candidates. Nothing else is filtered out
 /// before the agreement check, because a skipped entry is exactly how a
 /// launch the CLI would not use gets chosen.
-fn agreed_launch(scopes: &[Scope], name: &str, listed: &str) -> Option<StdioServer> {
+fn agreed_launch(scopes: &[&Scope], name: &str, listed: &str) -> Option<StdioServer> {
     let mut agreed: Option<&Entry> = None;
     for candidate in scopes.iter().filter_map(|scope| scope.get(name)) {
         let entry = match candidate {
@@ -155,7 +204,7 @@ fn agreed_launch(scopes: &[Scope], name: &str, listed: &str) -> Option<StdioServ
 /// `~/.claude.json` (keyed by the git root's real path - the folder's own
 /// real path is tried too), each `.mcp.json` from the folder up to the
 /// filesystem root, and the user scope in `~/.claude.json`.
-fn claude_scopes(roots: &ConfigRoots) -> Vec<Scope> {
+fn claude_scopes(roots: &ConfigRoots) -> Vec<TaggedScope> {
     let mut scopes = Vec::new();
     let user_file = read_json(&roots.home.join(CLAUDE_USER_CONFIG));
     if let Some(projects) = user_file.as_ref()
@@ -169,10 +218,13 @@ fn claude_scopes(roots: &ConfigRoots) -> Vec<Scope> {
         keys.dedup();
         scopes.extend(keys.iter()
                           .filter_map(|key| projects.get(key.to_string_lossy().as_ref()))
-                          .map(servers_in));
+                          .map(|project| (Some(ConfigScope::Local), servers_in(project))));
     }
-    scopes.extend(ancestors_with(&roots.folder, Path::new(CLAUDE_PROJECT_CONFIG)));
-    scopes.extend(user_file.as_ref().map(servers_in));
+    scopes.extend(ancestors_with(&roots.folder, Path::new(CLAUDE_PROJECT_CONFIG))
+                      .into_iter()
+                      .map(|scope| (Some(ConfigScope::Project), scope)));
+    scopes.extend(user_file.as_ref()
+                           .map(|file| (Some(ConfigScope::User), servers_in(file))));
     scopes
 }
 

@@ -167,3 +167,23 @@ fn collapsing_does_not_cancel_a_request() {
     assert!(section.take_request(),
             "the request survived being opened and shut");
 }
+
+/// #549: a confirmed removal asks for a probe and is kept until the probe
+/// that runs it takes it - a probe already in flight does not perform it.
+#[test]
+fn a_removal_asks_for_a_probe_and_waits_to_be_taken() {
+    let mut section = McpSection::default();
+    let removal = vec![knot_mcp_probe::ProbeCommand::new("claude",
+                                                         vec!["mcp".to_owned(),
+                                                              "remove".to_owned()],
+                                                         "/projects/api")];
+
+    section.request_removal(removal.clone());
+
+    assert!(section.wants_probe());
+    assert!(section.has_removal());
+    assert_eq!(section.take_removal(), removal);
+    assert!(!section.has_removal(), "taken once");
+    assert!(section.wants_probe(),
+            "the probe request is taken separately");
+}

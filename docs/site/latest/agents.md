@@ -444,6 +444,16 @@ for every agent and across launches. A dismissed server that connects is no long
 is listed with the others again, and if it later needs authentication or fails, it is named as
 needing attention like any other.
 
+If you added Knot's own server to the agent's CLI yourself (for example with `claude mcp add`),
+that copy is shown on Knot's `knot` row rather than as a second row. A copy can't sign in to
+Knot's local server: it has no credential for it, so the CLI reports it as needing authentication,
+and every other `claude` session on your Mac keeps retrying it. Knot's row then says so, and the
+collapsed section names it as needing attention. For a Claude agent the row also has a red trash
+button: after you confirm, Knot runs `claude mcp remove --scope <scope> -- <name>` for each
+configuration file the entry was found in (user, local or project), then checks the servers again.
+Your agents are unaffected, since Knot gives each session its own authenticated `knot` server.
+A copy that connects is only noted on the row.
+
 A row that needs authentication, has failed, or is waiting for approval or disabled has an
 external-link button. It opens an "MCP" terminal beside the agent, in its folder, running the
 agent's own MCP command, and you finish there. Knot doesn't sign
