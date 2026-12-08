@@ -275,8 +275,3 @@ pub const KNOT_LIBRARY_BRANCH: &str = "master";
 /// is already doing what the run would start, so the run is skipped rather
 /// than restarting it. Longer idle, and the run reactivates it as configured.
 pub const SCHEDULE_RECENT_ACTIVITY: jiff::SignedDuration = jiff::SignedDuration::from_mins(30);
-
-/// The longest a scheduled run waits for a turn in progress to end before
-/// that occurrence is given up (#553). Long enough for a working turn to
-/// finish; short enough that a run never starts most of an hour late.
-pub const SCHEDULE_DEFER_CAP: jiff::SignedDuration = jiff::SignedDuration::from_mins(30);

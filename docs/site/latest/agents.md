@@ -99,20 +99,15 @@ Schedules run only while Knot is running. A run missed by up to 10 minutes, beca
 asleep or Knot was still launching, runs once when Knot notices; an older one is skipped and the
 sidebar shows it as missed for an hour. A scheduled agent's row shows its next run.
 
-A run never interrupts work:
+A run never interrupts work. It is skipped, and the sidebar shows why for an hour, when:
 
-- **Mid-turn** (including a turn waiting on a permission request or a question card): the run waits
-  for the turn to end, then starts. The sidebar shows it waiting, and the conversation says so. If
-  the turn is still going after 30 minutes, that run is skipped. Only one run waits at a time: if
-  the next one comes due first, it replaces the one waiting.
-- **Recently used**: if the session started, or finished a turn, in the 30 minutes before the run
-  (say you started the agent by hand at 7:53 for an 8:00 schedule), the run is skipped rather than
-  restarting a conversation you're working in, and the conversation notes it. A session idle for
-  longer than that is restarted as scheduled.
-- **A queued prompt, or a reply it owes another agent**: the run is skipped.
-
-Each skip shows in the sidebar for an hour. A run that was waiting when Knot quits is not started
-after relaunch.
+- **A turn is in progress**, including one waiting on a permission request or a question card. The
+  conversation notes "Scheduled start at 8:00 skipped: a turn was in progress".
+- **The session was used recently**: it started, or finished a turn, in the 30 minutes before the run.
+  Say you start the agent by hand at 7:53 for an 8:00 schedule. The run leaves the conversation
+  you're working in alone, and notes "skipped: session active since 7:57". A session idle for longer
+  is restarted as scheduled, and so is one whose agent process has exited.
+- **A prompt is queued, or it owes another agent a reply.**
 
 **When idle** stops an agent that has done nothing for a while. Set a default in Settings >
 General > Idle agents, and override it per agent in the editor: use the default, never stop it,

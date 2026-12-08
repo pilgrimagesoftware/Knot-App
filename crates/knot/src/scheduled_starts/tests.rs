@@ -64,7 +64,6 @@ fn fixture(startup_prompt: bool, cx: &mut TestAppContext) -> Fixture {
           WindowRegistry::install(cx);
           crate::settings_global::install(knot_core::Settings::with_store_root(dir.path()), cx);
           cx.set_global(ScheduleOutcomes::default());
-          cx.set_global(super::DeferredRuns::default());
       });
     Fixture { store,
               messages,
@@ -266,83 +265,4 @@ fn a_scheduled_window_is_listed_in_the_window_menu(cx: &mut TestAppContext) {
                          .any(|workspace| workspace.id == fixture.workspace)
                    });
     assert!(listed);
-}
-
-/// Holds `fixture`'s 09:00 run as deferred for a turn, the way a tick that
-/// found the agent mid-turn leaves it: handled, and waiting.
-fn defer_the_nine_oclock_run(fixture: &Fixture, cx: &mut TestAppContext) {
-    let run = la(9, 0).timestamp();
-    fixture.store
-           .lock()
-           .record_schedule_run_handled(fixture.workspace, fixture.agent, run.as_second());
-    cx.update(|cx| {
-          cx.global_mut::<super::DeferredRuns>()
-            .0
-            .insert(fixture.agent,
-                    super::DeferredRun { workspace: fixture.workspace,
-                                         run });
-      });
-}
-
-fn waiting(fixture: &Fixture, cx: &mut TestAppContext) -> bool {
-    cx.update(|cx| {
-          cx.global::<super::DeferredRuns>()
-            .0
-            .contains_key(&fixture.agent)
-      })
-}
-
-/// #553: a run deferred for a turn starts once the agent is free, and only
-/// once.
-#[gpui_kit::test]
-fn a_deferred_run_starts_once_the_turn_has_ended(cx: &mut TestAppContext) {
-    let fixture = fixture(true, cx);
-    defer_the_nine_oclock_run(&fixture, cx);
-
-    fixture.tick(&la(9, 7), cx);
-
-    assert!(fixture.activated(), "started once nothing was in the way");
-    assert_eq!(fixture.outcome(cx),
-               Some(ScheduleOutcome::Started(la(9, 0).timestamp())));
-    assert!(!waiting(&fixture, cx));
-    let token = fixture.restart_token();
-    fixture.tick(&la(9, 8), cx);
-    assert_eq!(fixture.restart_token(), token, "not started a second time");
-}
-
-/// Busy in a way that does not end on its own gives the waiting run up.
-#[gpui_kit::test]
-fn a_deferred_run_is_given_up_for_an_owed_reply(cx: &mut TestAppContext) {
-    let fixture = fixture(true, cx);
-    {
-        let mut messages = fixture.messages.lock();
-        messages.add(knot_messaging::Message::new(fixture.sender, fixture.agent, "review #12"));
-        messages.mark_read(fixture.agent);
-    }
-    defer_the_nine_oclock_run(&fixture, cx);
-
-    fixture.tick(&la(9, 7), cx);
-
-    assert!(!fixture.activated());
-    assert_eq!(fixture.outcome(cx),
-               Some(ScheduleOutcome::Skipped(la(9, 0).timestamp(), SkipReason::OwesReply)));
-    assert!(!waiting(&fixture, cx));
-}
-
-/// A newer occurrence replaces a run still waiting: the agent starts for the
-/// newer one, once, and the old wait is gone.
-#[gpui_kit::test]
-fn a_newer_occurrence_replaces_a_waiting_run(cx: &mut TestAppContext) {
-    let fixture = fixture(true, cx);
-    defer_the_nine_oclock_run(&fixture, cx);
-    let next_day = la(9, 1).checked_add(jiff::SignedDuration::from_hours(24))
-                           .expect("in range");
-
-    fixture.tick(&next_day, cx);
-
-    assert!(!waiting(&fixture, cx), "the older wait is dropped");
-    assert_eq!(fixture.outcome(cx),
-               Some(ScheduleOutcome::Started(next_day.timestamp()
-                                             - jiff::SignedDuration::from_mins(1))));
-    assert!(fixture.activated());
 }

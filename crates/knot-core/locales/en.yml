@@ -106,13 +106,11 @@ agent:
   # #553: the session was started, or finished a turn, shortly before the
   # run, so the run did not restart it.
   schedule_skipped_recent: "Skipped %{when}: the session was in use"
-  # #553: the run waits for the turn in progress to end, then starts.
-  schedule_deferred: "Run %{when} waits for the current turn to end"
-  # Notes added to the agent's conversation about a scheduled run (#553).
-  # `%{time}` and `%{since}` are times as `schedule.when_*` writes them.
-  schedule_note_deferred: "Scheduled start at %{time} waits for this turn to end, then starts a new conversation."
+  # Notes added to the agent's conversation about a skipped scheduled run
+  # (#553). `%{time}` and `%{since}` are times as `schedule.when_*` writes
+  # them.
+  schedule_note_busy: "Scheduled start at %{time} skipped: a turn was in progress."
   schedule_note_recent: "Scheduled start at %{time} skipped: session active since %{since}."
-  schedule_note_gave_up: "Scheduled start at %{time} skipped: the turn was still going after %{minutes} minutes."
   # Minutes, abbreviated as elsewhere (`mcp.age_minutes`), so no plural.
   idle_deactivating: "Idle %{idle}m · deactivating in %{left}m"
   idle_resetting: "Idle %{idle}m · resetting in %{left}m"

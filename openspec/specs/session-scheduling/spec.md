@@ -59,45 +59,29 @@ and a time that occurs twice SHALL run once.
 
 ### Requirement: A scheduled run never discards the agent's work
 
-A run that comes due while the agent has a turn in progress - including a
-turn waiting on a permission request or a question card - SHALL wait for the
-turn to end and then start (#553). It SHALL be skipped, and recorded with the
-reason, if the turn is still in progress 30 minutes after the run was due
-(`SCHEDULE_DEFER_CAP`). At most one run SHALL wait per agent: a newer
-occurrence that comes due while one waits replaces it, so one wait never
-starts the agent twice. A waiting run is not kept across a relaunch.
-
 A run SHALL be skipped, and recorded as skipped with the reason, when the
-agent has a queued prompt or an unanswered message it holds.
+agent is busy: it has a turn in progress, a pending permission request, a
+pending question card, a queued prompt, or an unanswered message it holds.
+A turn in progress is not waited for (#553): a start when it ended would
+replace the conversation the user was in all the same.
 
-A run SHALL also be skipped when the agent's session started, or finished a
-turn, within 30 minutes before the run was due (`SCHEDULE_RECENT_ACTIVITY`):
-the session is in use, and a new conversation would replace one the user is
-working in. A session idle for longer SHALL be started as configured.
+A run SHALL also be skipped when the agent's live session started, or
+finished a turn, within 30 minutes before the run was due
+(`SCHEDULE_RECENT_ACTIVITY`): the session is in use, and a new conversation
+would replace one the user is working in. Only a live session counts: one
+whose adapter has ended, crashed or exited is not running, and the run
+starts it. A session idle for longer SHALL be started as configured.
 
-Each deferral and skip SHALL be logged, and a deferral, a skip for recent
-activity and a skip after the cap SHALL be noted in the agent's conversation.
-The next occurrence is unaffected.
+Each skip SHALL be logged, and a skip for a turn in progress or for recent
+activity SHALL be noted in the agent's conversation. The next occurrence is
+unaffected.
 
 #### Scenario: Busy at run time
 
 - **WHEN** a run comes due while the agent is working
-- **THEN** the turn continues, no new conversation is started, and the run
-  waits; when the turn ends, the run starts once
-
-#### Scenario: A turn that outlasts the wait
-
-- **WHEN** a run is waiting and the turn is still in progress 30 minutes
-  after the run was due
-- **THEN** the run is skipped and recorded as skipped because a turn was in
-  progress, and the conversation says so
-
-#### Scenario: The next occurrence comes due while one waits
-
-- **WHEN** a run is waiting for a turn and the schedule's next occurrence
-  comes due
-- **THEN** the newer occurrence is decided on its own and the older wait is
-  dropped; the agent starts at most once
+- **THEN** the turn continues, no new conversation is started, the run is
+  recorded as skipped, and the conversation notes "Scheduled start at 08:00
+  skipped: a turn was in progress"
 
 #### Scenario: Started by hand shortly before the run
 
@@ -111,6 +95,11 @@ The next occurrence is unaffected.
 
 - **WHEN** the agent's session last finished a turn 31 minutes before its run
 - **THEN** the run starts the agent in a new conversation, as configured
+
+#### Scenario: A session whose adapter ended
+
+- **WHEN** the agent's adapter exited 5 minutes before its run
+- **THEN** the session is not live, so the run starts the agent
 
 #### Scenario: An unanswered brief
 

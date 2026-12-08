@@ -12,7 +12,7 @@ mod definition;
 mod evaluate;
 mod idle;
 
-pub use decision::{DeferredDecision, GRACE, RunDecision, SkipReason, decide, resolve_deferred};
+pub use decision::{GRACE, RunDecision, SkipReason, decide};
 pub use definition::{Preset, Schedule, TimeOfDay, Weekday, WeekdaySet};
 pub use evaluate::next_run;
 pub use idle::{IdleAction, IdlePolicy, IdleRule, lenient_idle_rule};

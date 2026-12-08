@@ -13,18 +13,19 @@
 //! without taking focus from another app.
 //!
 //! A session the user is working in is never restarted (#553): a turn in
-//! progress defers the run until it ends ([`deferred`]), and a session that
-//! started or finished a turn shortly before the run skips it.
+//! progress skips the run, and so does a live session that started or
+//! finished a turn shortly before it. Each such skip is noted in the
+//! conversation ([`note`]).
 
-mod deferred;
+mod note;
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use deferred::{DeferredRun, DeferredRuns, Note};
 use gpui_kit::{App, Global};
 use jiff::{Timestamp, ZonedDateTime};
 use knot_core::schedule::{RunDecision, Schedule, SkipReason, decide};
+use note::Note;
 use parking_lot::Mutex;
 use uuid::Uuid;
 
@@ -37,8 +38,6 @@ use crate::workspace_window::scheduling::owes_a_reply;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ScheduleOutcome {
     Started(Timestamp),
-    /// Waiting for a turn in progress to end (#553).
-    Deferred(Timestamp),
     Skipped(Timestamp, SkipReason),
     Missed(Timestamp),
 }
@@ -54,7 +53,6 @@ impl Global for ScheduleOutcomes {}
 pub(crate) fn install(store: Arc<Mutex<knot_agents::AgentStore>>,
                       messages: Arc<Mutex<knot_messaging::MessageStore>>, cx: &mut App) {
     cx.set_global(ScheduleOutcomes::default());
-    cx.set_global(DeferredRuns::default());
     cx.spawn(async move |cx| {
           // For the app's lifetime, like the adapter update check.
           loop {
@@ -83,7 +81,6 @@ pub(crate) fn tick(store: &Arc<Mutex<knot_agents::AgentStore>>,
     // store lock again - a deadlock, since `parking_lot` locks are not
     // reentrant.
     let scheduled_agents = scheduled_agents(&store.lock());
-    let mut decided_now = BTreeSet::new();
     for scheduled in scheduled_agents {
         let (workspace, agent) = (scheduled.workspace, scheduled.agent);
         let activity = activity(store, messages, workspace, agent, cx);
@@ -96,34 +93,17 @@ pub(crate) fn tick(store: &Arc<Mutex<knot_agents::AgentStore>>,
         else {
             continue;
         };
-        // A newer occurrence replaces one still waiting for a turn, so one
-        // wait never starts the agent twice (#553).
-        decided_now.insert(agent);
-        cx.global_mut::<DeferredRuns>().0.remove(&agent);
         record_handled(store, &scheduled, handled, cx);
         match &decision {
             RunDecision::Start { .. } => {
                 record_outcome(agent, ScheduleOutcome::Started(handled), cx);
                 start_run(store, messages, workspace, agent, cx);
             }
-            RunDecision::Defer { .. } => {
-                eprintln!("scheduled start: agent {agent} run {handled} deferred: a turn is in progress");
-                record_outcome(agent, ScheduleOutcome::Deferred(handled), cx);
-                cx.global_mut::<DeferredRuns>().0.insert(agent,
-                                                         DeferredRun { workspace,
-                                                                       run: handled });
-                note(agent, workspace, handled, now, Note::Deferred, cx);
-            }
             RunDecision::Skip { reason, .. } => {
                 eprintln!("scheduled start: agent {agent} run {handled} skipped: {reason:?}");
                 record_outcome(agent, ScheduleOutcome::Skipped(handled, *reason), cx);
-                if let SkipReason::RecentlyActive { since } = reason {
-                    note(agent,
-                         workspace,
-                         handled,
-                         now,
-                         Note::RecentlyActive { since: *since },
-                         cx);
+                if let Some(text) = Note::for_skip(*reason) {
+                    note(agent, workspace, handled, now, text, cx);
                 }
             }
             RunDecision::Missed { .. } => {
@@ -135,7 +115,6 @@ pub(crate) fn tick(store: &Arc<Mutex<knot_agents::AgentStore>>,
         // or not; nothing else would repaint an idle window for it.
         WindowRegistry::refresh(WindowKey::Workspace(workspace), cx);
     }
-    deferred::resolve(store, messages, now, &decided_now, cx);
 }
 
 /// What a scheduled run must not discard, and when the session last did

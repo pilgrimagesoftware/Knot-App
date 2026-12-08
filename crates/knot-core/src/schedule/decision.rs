@@ -7,7 +7,7 @@ use jiff::{SignedDuration, Timestamp, ZonedDateTime};
 
 use super::definition::Schedule;
 use super::evaluate::previous_run;
-use crate::consts::{SCHEDULE_DEFER_CAP, SCHEDULE_RECENT_ACTIVITY};
+use crate::consts::SCHEDULE_RECENT_ACTIVITY;
 
 /// How late a run may be and still start: the Mac was asleep, or Knot was
 /// launching. Older runs are missed. See the spec's "Missed runs run at most
@@ -33,20 +33,6 @@ pub enum SkipReason {
     },
 }
 
-impl SkipReason {
-    /// Whether a run that finds the agent busy for this reason waits for the
-    /// turn to end rather than being skipped (#553): a turn in progress,
-    /// including one waiting on a permission request or a question. The rest
-    /// are not a turn that will end on its own.
-    #[must_use]
-    pub fn defers(self) -> bool {
-        match self {
-            Self::TurnInProgress | Self::PermissionPending | Self::QuestionPending => true,
-            Self::PromptQueued | Self::OwesReply | Self::RecentlyActive { .. } => false,
-        }
-    }
-}
-
 /// The answer for one agent on one tick.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RunDecision {
@@ -54,9 +40,6 @@ pub enum RunDecision {
     NotDue,
     /// Start the agent for the run due at `run`.
     Start { run: ZonedDateTime },
-    /// The run due at `run` waits for the turn in progress to end, then
-    /// starts - see [`resolve_deferred`].
-    Defer { run: ZonedDateTime },
     /// The run due at `run` is skipped, with the reason.
     Skip {
         run:    ZonedDateTime,
@@ -73,10 +56,9 @@ impl RunDecision {
     pub fn handled(&self) -> Option<Timestamp> {
         match self {
             Self::NotDue => None,
-            Self::Start { run }
-            | Self::Defer { run }
-            | Self::Skip { run, .. }
-            | Self::Missed { run } => Some(run.timestamp()),
+            Self::Start { run } | Self::Skip { run, .. } | Self::Missed { run } => {
+                Some(run.timestamp())
+            }
         }
     }
 }
@@ -87,11 +69,11 @@ impl RunDecision {
 /// agent per tick and missed runs are never replayed in a batch. A run at or
 /// before `last_handled` has been dealt with already.
 ///
-/// `busy` is what would be discarded by starting now, if anything; a turn in
-/// progress defers the run rather than skipping it ([`SkipReason::defers`]).
-/// `last_active` is when the session last started or finished a turn, if it
-/// has a session: within [`SCHEDULE_RECENT_ACTIVITY`] before the run, the run
-/// is skipped (#553).
+/// `busy` is what would be discarded by starting now, if anything - a turn
+/// in progress included, which skips the run rather than waiting for the turn
+/// (#553: a start when it ended would replace the conversation all the same).
+/// `last_active` is when a live session last started or finished a turn:
+/// within [`SCHEDULE_RECENT_ACTIVITY`] before the run, the run is skipped.
 #[must_use]
 pub fn decide(schedule: &Schedule, last_handled: Option<Timestamp>, now: &ZonedDateTime,
               busy: Option<SkipReason>, last_active: Option<Timestamp>)
@@ -107,9 +89,6 @@ pub fn decide(schedule: &Schedule, last_handled: Option<Timestamp>, now: &ZonedD
         return RunDecision::Missed { run };
     }
     if let Some(reason) = busy {
-        if reason.defers() {
-            return RunDecision::Defer { run };
-        }
         return RunDecision::Skip { run, reason };
     }
     if let Some(since) = last_active
@@ -119,35 +98,4 @@ pub fn decide(schedule: &Schedule, last_handled: Option<Timestamp>, now: &ZonedD
                                    reason: SkipReason::RecentlyActive { since } };
     }
     RunDecision::Start { run }
-}
-
-/// What to do on this tick with a run [`RunDecision::Defer`] held back.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum DeferredDecision {
-    /// The turn is still going and the cap has not passed.
-    Wait,
-    /// The turn ended: start the run now.
-    Start,
-    /// Give this occurrence up, for `reason`: the turn outlasted
-    /// [`SCHEDULE_DEFER_CAP`], or the agent is now busy in a way that does
-    /// not end on its own.
-    Skip(SkipReason),
-}
-
-/// Whether a run due at `run`, deferred for a turn in progress, starts now.
-///
-/// It starts as soon as nothing is in the way. Recent activity does not skip
-/// it: the run was due while the turn ran, and the user's own turn ending is
-/// what it was waiting for.
-#[must_use]
-pub fn resolve_deferred(run: Timestamp, now: Timestamp, busy: Option<SkipReason>)
-                        -> DeferredDecision {
-    match busy {
-        None => DeferredDecision::Start,
-        Some(reason) if !reason.defers() => DeferredDecision::Skip(reason),
-        Some(reason) if now.duration_since(run) > SCHEDULE_DEFER_CAP => {
-            DeferredDecision::Skip(reason)
-        }
-        Some(_) => DeferredDecision::Wait,
-    }
 }

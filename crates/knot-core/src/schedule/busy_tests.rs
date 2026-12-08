@@ -1,14 +1,14 @@
 //! #553: a scheduled run never restarts a session the user is working in. A
-//! turn in progress defers the run until it ends (capped); a session that
-//! started or finished a turn shortly before the run skips it; a session idle
-//! for longer is reactivated as configured.
+//! turn in progress skips the run; so does a session that started or
+//! finished a turn shortly before it; a session idle for longer is
+//! reactivated as configured.
 
 use jiff::civil::date;
 use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp, ZonedDateTime};
 
 use super::*;
-use crate::consts::{SCHEDULE_DEFER_CAP, SCHEDULE_RECENT_ACTIVITY};
+use crate::consts::SCHEDULE_RECENT_ACTIVITY;
 
 fn la(hour: i8, minute: i8, second: i8) -> ZonedDateTime {
     date(2026, 12, 4).at(hour, minute, second, 0)
@@ -71,10 +71,11 @@ fn activity_after_the_due_time_also_skips() {
                                          .. }));
 }
 
-/// A turn in progress defers rather than skips, even when the session is
-/// also recently active: the turn decides.
+/// A turn in progress - one waiting on a permission request or a question
+/// included - skips the run, and the turn is the reason given even when the
+/// session is also recently active.
 #[test]
-fn a_turn_in_progress_defers_even_when_recently_active() {
+fn a_turn_in_progress_skips_the_run() {
     for busy in [SkipReason::TurnInProgress,
                  SkipReason::PermissionPending,
                  SkipReason::QuestionPending]
@@ -85,43 +86,8 @@ fn a_turn_in_progress_defers_even_when_recently_active() {
                               Some(busy),
                               Some(ts(7, 59, 0)));
         assert_eq!(decision,
-                   RunDecision::Defer { run: la(8, 0, 0) },
+                   RunDecision::Skip { run:    la(8, 0, 0),
+                                       reason: busy, },
                    "{busy:?}");
     }
-}
-
-/// A deferred run starts once nothing is in the way - recent activity does
-/// not skip it, since the turn ending is what it waited for.
-#[test]
-fn a_deferred_run_starts_when_the_turn_ends() {
-    let run = ts(8, 0, 0);
-
-    assert_eq!(resolve_deferred(run, ts(8, 10, 0), Some(SkipReason::TurnInProgress)),
-               DeferredDecision::Wait);
-    assert_eq!(resolve_deferred(run, ts(8, 12, 0), None),
-               DeferredDecision::Start);
-}
-
-/// A turn that outlasts the cap gives the occurrence up.
-#[test]
-fn a_deferred_run_is_skipped_after_the_cap() {
-    let run = ts(8, 0, 0);
-    let at_cap = run + SCHEDULE_DEFER_CAP;
-    let past_cap = at_cap + SignedDuration::from_secs(1);
-
-    assert_eq!(resolve_deferred(run, at_cap, Some(SkipReason::TurnInProgress)),
-               DeferredDecision::Wait);
-    assert_eq!(resolve_deferred(run, past_cap, Some(SkipReason::TurnInProgress)),
-               DeferredDecision::Skip(SkipReason::TurnInProgress));
-    assert_eq!(SCHEDULE_DEFER_CAP, SignedDuration::from_mins(30));
-}
-
-/// Busy in a way that does not end on its own - a queued prompt, an owed
-/// reply - gives the occurrence up at once.
-#[test]
-fn a_deferred_run_is_skipped_for_work_that_does_not_end_by_itself() {
-    let run = ts(8, 0, 0);
-
-    assert_eq!(resolve_deferred(run, ts(8, 1, 0), Some(SkipReason::OwesReply)),
-               DeferredDecision::Skip(SkipReason::OwesReply));
 }

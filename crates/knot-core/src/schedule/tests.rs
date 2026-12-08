@@ -211,19 +211,17 @@ fn a_relaunch_inside_the_grace_window_does_not_start_the_run_again() {
                RunDecision::NotDue);
 }
 
-/// #553: a turn in progress defers the run rather than skipping it, and the
-/// run is handled once - the deferral, not the next tick, decides whether it
-/// starts.
 #[test]
-fn a_turn_in_progress_defers_the_run_once() {
+fn a_busy_agent_skips_the_run_and_the_skip_is_final() {
     let daily = schedule("daily 09:00");
     let decision = decide(&daily,
                           None,
                           &la(2026, 11, 16, 9, 0),
                           Some(SkipReason::TurnInProgress),
                           None);
-    assert!(matches!(decision, RunDecision::Defer { .. }),
-            "{decision:?}");
+    assert!(matches!(decision,
+                     RunDecision::Skip { reason: SkipReason::TurnInProgress,
+                                         .. }));
     // Free again at 09:03: still inside the grace window, but already handled.
     assert_eq!(decide(&daily,
                       decision.handled(),
@@ -233,7 +231,7 @@ fn a_turn_in_progress_defers_the_run_once() {
                RunDecision::NotDue);
 }
 
-/// What is not a turn that ends on its own is still skipped.
+/// A queued prompt or an owed reply skips too.
 #[test]
 fn a_queued_prompt_or_an_owed_reply_still_skips() {
     let daily = schedule("daily 09:00");

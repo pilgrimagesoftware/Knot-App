@@ -123,24 +123,12 @@ fn the_skipped_line_is_real_text() {
     assert!(!line.starts_with("agent."), "unresolved key: {line}");
 }
 
-/// #553: a run waiting for a turn says so for as long as it waits, naming
-/// the run.
-#[test]
-fn a_waiting_run_is_named_while_it_waits() {
-    let waiting = Some(ScheduleOutcome::Deferred(la(13, 9, 0).timestamp()));
-    let line =
-        schedule_line(Some(&schedule("daily 09:00")), waiting, &la(13, 9, 20)).expect("a line");
-    assert!(!line.starts_with("agent.") && line.contains("09:00"),
-            "{line}");
-}
-
 /// #553's conversation notes resolve, and their values survive.
 #[test]
 fn the_scheduled_run_notes_carry_their_times() {
-    for (key, values) in
-        [("agent.schedule_note_deferred", &[("time", "09:00")][..]),
-         ("agent.schedule_note_recent", &[("time", "09:00"), ("since", "08:51")][..]),
-         ("agent.schedule_note_gave_up", &[("time", "09:00"), ("minutes", "30")][..])]
+    for (key, values) in [("agent.schedule_note_busy", &[("time", "09:00")][..]),
+                          ("agent.schedule_note_recent",
+                           &[("time", "09:00"), ("since", "08:51")][..])]
     {
         let text = knot_core::l10n::t_with(key, values);
         assert!(!text.starts_with("agent.") && !text.contains("%{"),
