@@ -107,7 +107,7 @@ impl Fixture {
     fn type_draft(&mut self, text: &str) {
         self.composer
             .update_in(&mut self.window, |state, window, cx| {
-                state.set_value(text, window, cx)
+                state.set_value(text, window, cx);
             });
         self.window.run_until_parked();
     }
@@ -273,4 +273,63 @@ fn a_prompt_sent_from_the_composer_comes_back_as_written(cx: &mut TestAppContext
                                });
     assert_eq!(attached, Some(vec![notes]));
     assert!(fixture.stopping());
+}
+
+/// Prompts Knot sends of its own accord go through the same delivery as the
+/// user's, and must not come back as the user's draft: an inbox nudge running
+/// and an Autopilot reply queued behind it are neither of them recallable.
+/// A prompt the user queues after them is, which shows the check is the
+/// origin and not the state.
+#[gpui_kit::test]
+fn prompts_knot_sent_itself_cannot_be_recalled(cx: &mut TestAppContext) {
+    let mut fixture = window(cx);
+    let agent = fixture.agent;
+    fixture.view.update(&mut fixture.window, |view, cx| {
+                    assert!(view.deliver_panel_prompt(agent,
+                                                      "check your inbox".into(),
+                                                      PromptOrigin::InboxNudge));
+                    assert!(view.deliver_panel_prompt(agent,
+                                                      "carry on".into(),
+                                                      PromptOrigin::Autopilot));
+                    cx.notify();
+                });
+    fixture.window.run_until_parked();
+    let (running, queued) =
+        fixture.view.update(&mut fixture.window, |view, _| {
+                        (view.panel_prompts_in_flight.contains_key(&agent)
+                         || fixture_turn_active(view, agent),
+                         view.panel_prompt_queues.get(&agent).map_or(0, Vec::len))
+                    });
+    assert!(running, "the nudge is the running turn");
+    assert_eq!(queued, 1, "the Autopilot reply waits behind it");
+
+    let recallable = fixture.view
+                            .update(&mut fixture.window, |view, _| view.can_recall_prompt(agent));
+    assert!(!recallable);
+    assert!(!fixture.recall_available());
+    fixture.window.simulate_keystrokes("secondary-alt-z");
+    fixture.window.run_until_parked();
+    assert_eq!(fixture.composer().0, "", "nothing came back");
+    assert!(!fixture.stopping(), "and nothing was stopped");
+    let queued = fixture.view.update(&mut fixture.window, |view, _| {
+                                 view.panel_prompt_queues.get(&agent).map_or(0, Vec::len)
+                             });
+    assert_eq!(queued, 1, "the Autopilot reply is still queued");
+
+    // The same delivery with the user's origin is recallable.
+    fixture.view.update(&mut fixture.window, |view, cx| {
+                    assert!(view.deliver_panel_prompt(agent, "mine".into(), PromptOrigin::User));
+                    cx.notify();
+                });
+    fixture.window.run_until_parked();
+    assert!(fixture.recall_available());
+}
+
+fn fixture_turn_active(view: &WorkspaceWindow, agent: Uuid) -> bool {
+    view.panel_sessions
+        .get(&agent)
+        .is_some_and(|slot| match &*slot.lock() {
+            PanelSessionSlot::Ready(handle) => handle.state().lock().turn_active,
+            _ => false,
+        })
 }

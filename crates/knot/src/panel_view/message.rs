@@ -212,7 +212,7 @@ pub(super) fn render_message(ctx: Message<'_>, message: &PanelMessage,
                                     cluster.child(
                                         recall_button(index, callbacks.on_recall.clone())
                                             .invisible()
-                                            .group_hover(PROMPT_HOVER_GROUP, |style| style.visible()),
+                                            .group_hover(PROMPT_HOVER_GROUP, gpui_kit::Styled::visible),
                                     )
                                 })
                                 .child({

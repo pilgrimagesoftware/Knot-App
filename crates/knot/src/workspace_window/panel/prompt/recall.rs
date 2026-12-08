@@ -54,7 +54,7 @@ impl WorkspaceWindow {
                                  .get_mut(&id)
                                  .and_then(prompt_queue::take_recallable)
         {
-            self.restore_draft(id, draft, window, cx);
+            self.restore_draft(id, &draft, window, cx);
             return true;
         }
         let Some(index) = self.with_panel_state(id, PanelState::recallable_prompt)
@@ -84,7 +84,7 @@ impl WorkspaceWindow {
             return false;
         };
         self.stop_panel_prompt(id, cx);
-        self.restore_draft(id, draft, window, cx);
+        self.restore_draft(id, &draft, window, cx);
         true
     }
 
@@ -106,7 +106,7 @@ impl WorkspaceWindow {
 
     /// Puts `draft` in `id`'s composer ahead of whatever the user has typed
     /// since, with the caret at the end, and attaches its files again.
-    fn restore_draft(&mut self, id: Uuid, draft: PromptDraft, window: &mut Window,
+    fn restore_draft(&mut self, id: Uuid, draft: &PromptDraft, window: &mut Window,
                      cx: &mut Context<Self>) {
         let Some(input) = self.panel_prompt_inputs.get(&id).cloned()
         else {
