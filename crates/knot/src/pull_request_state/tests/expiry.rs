@@ -120,3 +120,18 @@ fn re_recording_an_unchanged_merged_state_does_not_flag_the_cache() {
     assert!(!cache.take_changed(),
             "an identical answer schedules no frame - so expiry needs its own chain entry");
 }
+
+/// GitHub computes mergeability lazily (#547): an open pull request whose
+/// answer is still unknown is asked again on the normal refresh, never held
+/// as final.
+#[test]
+fn an_open_pull_request_with_unknown_mergeability_is_asked_again() {
+    let state = knot_forge::PullRequestState { number:    Some(1),
+                                               title:     None,
+                                               status:    knot_forge::PullRequestStatus::Open,
+                                               checks:    None,
+                                               mergeable: knot_forge::Mergeability::Unknown,
+                                               merged_at: None, };
+
+    assert!(!PullRequestLookup::Known(state).is_final());
+}

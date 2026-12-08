@@ -4266,6 +4266,7 @@ dependencies = [
  "objc2-core-text",
  "objc2-foundation 0.3.2",
  "parking_lot 0.13.0",
+ "postillion",
  "regex",
  "security-framework",
  "serde",
@@ -6178,6 +6179,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "postillion"
+version = "0.3.1"
+source = "git+https://github.com/pilgrimagesoftware/Postillion?tag=v0.3.1#177031e3c76a636d4ccbb09cf6198db031dffaeb"
+dependencies = [
+ "gpui-kit",
+ "libc",
+ "percent-encoding",
+ "regex",
+ "tempfile",
+]
+
+[[package]]
 name = "potential_utf"
 version = "0.1.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7248,9 +7261,9 @@ dependencies = [
 
 [[package]]
 name = "serde_json"
-version = "1.0.154"
+version = "1.0.157"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e7e9cc8b1b85264074fbcc02a88680c4096b1e47df8f739dceb03bf482f04bd6"
+checksum = "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc"
 dependencies = [
  "foldhash",
  "indexmap",

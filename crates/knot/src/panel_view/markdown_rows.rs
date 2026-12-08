@@ -75,6 +75,9 @@ impl MarkdownRows {
     pub(super) fn state(&self, index: usize, text: &str, list: &ListState, window: &Window,
                         cx: &mut App)
                         -> Entity<TextViewState> {
+        // Rendered as the agent's terminal showed it (#552).
+        let text = crate::reply_markdown::own_line_code_spans(text);
+        let text = text.as_ref();
         // Cloned out so the map is not borrowed while the state updates.
         let known = self.0.borrow().get(&index).map(|row| row.state.clone());
         if let Some(state) = known {
@@ -93,6 +96,15 @@ impl MarkdownRows {
                                                  highlighted: None,
                                                  _remeasure:  remeasure, });
         state
+    }
+
+    /// The text message `index`'s reply renders, if it has a state yet.
+    #[cfg(test)]
+    pub(crate) fn rendered_text(&self, index: usize, cx: &App) -> Option<String> {
+        self.0
+            .borrow()
+            .get(&index)
+            .map(|row| row.state.read(cx).rendered_text().as_str().to_owned())
     }
 
     /// Paints `find`'s matches in message `index`'s reply, or clears them
