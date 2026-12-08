@@ -103,6 +103,14 @@ agent:
   schedule_skipped_question: "Skipped %{when}: a question was waiting for an answer"
   schedule_skipped_queued: "Skipped %{when}: a prompt was queued"
   schedule_skipped_reply: "Skipped %{when}: it owed a reply"
+  # #553: the session was started, or finished a turn, shortly before the
+  # run, so the run did not restart it.
+  schedule_skipped_recent: "Skipped %{when}: the session was in use"
+  # Notes added to the agent's conversation about a skipped scheduled run
+  # (#553). `%{time}` and `%{since}` are times as `schedule.when_*` writes
+  # them.
+  schedule_note_busy: "Scheduled start at %{time} skipped: a turn was in progress."
+  schedule_note_recent: "Scheduled start at %{time} skipped: session active since %{since}."
   # Minutes, abbreviated as elsewhere (`mcp.age_minutes`), so no plural.
   idle_deactivating: "Idle %{idle}m · deactivating in %{left}m"
   idle_resetting: "Idle %{idle}m · resetting in %{left}m"
@@ -150,6 +158,18 @@ panel:
   turn_stopped_other: "Turn stopped: %{reason}"
   allow: "Allow"
   deny: "Deny"
+  # The inline permission prompt. The title and detail carry the agent's own
+  # text, escaped; each button says what its option's kind means.
+  permission_requested_for: "Permission requested for %{title}"
+  permission_detail: "%{kind}: %{input}"
+  # Above options the agent sent without saying what each does: their
+  # buttons carry the agent's own words.
+  permission_agent_options: "The agent didn't say what these options do. Each button shows the agent's own words."
+  permission_kind:
+    allow_once: "Allow once"
+    allow_always: "Always allow"
+    reject_once: "Deny"
+    reject_always: "Always deny"
   question_submit: "Submit"
   question_skip: "Skip"
   question_other: "Other"
@@ -1144,6 +1164,22 @@ mcp:
   # as injected into its session. One row, and this says why it will outlive
   # the session Knot controls.
   also_configured: "Also registered in this agent's own configuration"
+  # That copy is asking for something (#549): it is what the collapsed header
+  # named, so the row says so. The copy has no credential for Knot's local
+  # server, so it cannot sign in, and every other session of the same CLI on
+  # this machine keeps retrying it.
+  cli_copy_needs_attention: "Also configured in %{agent}'s own settings as %{name}: %{state}. That copy can't sign in to Knot's local server, so other %{agent} sessions on this computer keep retrying it."
+  # Removing that copy: the tooltip, then the confirmation.
+  action_remove_cli_copy: "Remove %{name} from %{agent}'s settings"
+  remove_cli_copy_title: "Remove the %{agent} entry?"
+  # `%{commands}` is one command per line, quoted as a shell would read it.
+  remove_cli_copy_body: "This runs:\n\n%{commands}\n\nKnot's own server stays available to this agent; only the copy in %{agent}'s settings (%{scopes}) is removed."
+  # Added when one of the scopes is the project's: that file is usually
+  # committed and shared with everyone working in the repository.
+  remove_cli_copy_project_note: "The project scope is the .mcp.json in this agent's folder, which is usually committed to the repository: removing it there changes it for everyone who uses the repository."
+  # A removal that failed in some scope, shown on Knot's row until the next
+  # removal. `%{failures}` lists each scope and why.
+  remove_cli_copy_failed: "Could not remove the copy from %{agent}'s settings in every scope - %{failures}"
   # The rows are a separate process's view of the same configuration, not the
   # running session's live connections, so they are stamped rather than
   # presented as current.

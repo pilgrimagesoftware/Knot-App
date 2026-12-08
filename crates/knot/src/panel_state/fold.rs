@@ -191,6 +191,7 @@ impl PanelState {
             // agent that announced work and went idle.
             SessionUpdate::TurnEnd { stop_reason } => {
                 self.turn_active = false;
+                self.turn_ended_at = Some(std::time::SystemTime::now());
                 self.release_subagent_orphans();
                 self.clear_inputs();
                 if let Some(notice) = stop_notice(&stop_reason) {

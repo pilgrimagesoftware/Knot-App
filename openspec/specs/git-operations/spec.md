@@ -34,6 +34,16 @@ The child's `PATH` exists because git runs helpers of its own - credential
 helpers, hooks, `git-lfs`, `ssh` - and looks them up in the environment it is
 handed rather than in the one the application was launched with.
 
+Every git the runner spawns SHALL run with `GIT_OPTIONAL_LOCKS=0`, so a read
+such as `status` does not refresh and rewrite the index under an agent's own
+git.
+
+#### Scenario: A status leaves the index alone
+
+- **WHEN** a tracked file's timestamp has changed but not its content, and the
+  runner runs `status`
+- **THEN** the index file is not rewritten
+
 #### Scenario: Timeout terminates the process
 
 - **WHEN** a git command runs longer than the timeout

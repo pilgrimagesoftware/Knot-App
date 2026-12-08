@@ -270,6 +270,12 @@ pub const MCP_AGENT_QUERY: &str = "agent";
 pub const KNOT_LIBRARY_REPO: &str = "pilgrimagesoftware/Knot-Library";
 pub const KNOT_LIBRARY_BRANCH: &str = "master";
 
+/// How long before a scheduled run the agent's session counts as in use
+/// (#553): a session that started, or finished a turn, this close to the run
+/// is already doing what the run would start, so the run is skipped rather
+/// than restarting it. Longer idle, and the run reactivates it as configured.
+pub const SCHEDULE_RECENT_ACTIVITY: jiff::SignedDuration = jiff::SignedDuration::from_mins(30);
+
 /// The largest Mermaid source the `view-mermaid` tool accepts, in bytes, and
 /// the plan pane draws. Shared by both so a diagram the tool stored is one
 /// the pane will try to draw.

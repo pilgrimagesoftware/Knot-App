@@ -94,3 +94,18 @@ fn a_right_click_on_a_link_does_nothing() {
     assert_eq!(click_outcome("https://example.com", &mouse(MouseButton::Right)),
                ClickOutcome::Ignore);
 }
+
+/// A right-to-left override or a zero-width space can make an address read
+/// as somewhere it does not go; such a link is refused, not opened.
+#[test]
+fn invisible_or_reordering_characters_are_refused() {
+    for url in ["https://example.com/\u{202e}fdp.exe",
+                "https://exa\u{200b}mple.com/",
+                "https://example.com/?q=\u{2066}x\u{2069}",
+                "https://\u{feff}example.com/"]
+    {
+        assert!(!is_web_url(url), "{url:?}");
+    }
+    assert!(is_web_url("https://example.com/naïve/日本"),
+            "ordinary non-ASCII text is not hidden");
+}

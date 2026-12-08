@@ -13,6 +13,8 @@ fn permission(title: Option<&str>) -> PermissionRequest {
     PermissionRequest { rpc_id:          serde_json::json!(1),
                         tool_call_id:    "call-1".to_string(),
                         tool_call_title: title.map(str::to_owned),
+                        tool_kind:       None,
+                        raw_input:       None,
                         options:         Vec::new(), }
 }
 

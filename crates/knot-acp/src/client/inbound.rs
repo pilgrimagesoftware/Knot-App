@@ -13,7 +13,7 @@ use crate::consts::MAX_PENDING_INPUTS;
 use crate::protocol::FormAnswer;
 use crate::protocol::elicitation::parse_form;
 use crate::protocol::{
-    JsonRpcErrorPayload, PermissionDecision, PermissionOption, PermissionRequest,
+    JsonRpcErrorPayload, PermissionDecision, PermissionOption, PermissionOutcome, PermissionRequest,
 };
 use crate::transport::Transport;
 
@@ -76,32 +76,10 @@ impl Inbound {
     }
 
     fn permission(self, id: Value, params: &Value) {
-        // The spec nests the tool call: `params.toolCall.toolCallId`
-        // (<https://agentclientprotocol.com/protocol/tool-calls>,
-        // "Requesting Permission"). The flat spelling is kept as a fallback
-        // for adapters that send it.
-        let tool_call_id = params.get("toolCall")
-                                 .and_then(|call| call.get("toolCallId"))
-                                 .or_else(|| params.get("toolCallId"))
-                                 .and_then(Value::as_str)
-                                 .unwrap_or_default()
-                                 .to_owned();
-        let tool_call_title = params.get("toolCall")
-                                    .and_then(|call| call.get("title"))
-                                    .and_then(Value::as_str)
-                                    .map(str::to_owned);
-        let options: Vec<PermissionOption> =
-            serde_json::from_value(params.get("options")
-                                         .cloned()
-                                         .unwrap_or(Value::Array(vec![]))).unwrap_or_default();
+        let request = PermissionRequest::from_params(id.clone(), params);
+        let options = request.options.clone();
         let answer = self.pending.add_permission(id.to_string());
-        let _ =
-            self.events
-                .send(SessionEvent::PermissionRequest(PermissionRequest { rpc_id: id.clone(),
-                                                                          tool_call_id,
-                                                                          tool_call_title,
-                                                                          options:
-                                                                              options.clone() }));
+        let _ = self.events.send(SessionEvent::PermissionRequest(request));
         tokio::spawn(async move {
             let answer = answer.await
                                .unwrap_or(PermissionAnswer::Decided(PermissionDecision::Deny));
@@ -197,8 +175,14 @@ fn permission_result(answer: PermissionAnswer, options: &[PermissionOption])
         PermissionAnswer::Cancelled => return Ok(json!({ "outcome": { "outcome": "cancelled" } })),
         PermissionAnswer::Withdrawn => return Err(error(REQUEST_CANCELLED, "request cancelled")),
     };
-    let outcome = decision.option_id(options)
-                          .or_else(|| PermissionDecision::Deny.option_id(options))
-                          .unwrap_or_else(|| "deny".to_owned());
-    Ok(json!({ "outcome": { "outcome": "selected", "optionId": outcome } }))
+    // A decision not on offer refuses: the safe direction, and never an
+    // option the user did not choose.
+    let outcome = decision.answer(options)
+                          .unwrap_or(PermissionOutcome::Cancelled);
+    Ok(match outcome {
+        PermissionOutcome::Selected(id) => {
+            json!({ "outcome": { "outcome": "selected", "optionId": id } })
+        }
+        PermissionOutcome::Cancelled => json!({ "outcome": { "outcome": "cancelled" } }),
+    })
 }

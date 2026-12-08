@@ -97,9 +97,17 @@ the first valid time after it, and a time that happens twice runs once.
 
 Schedules run only while Knot is running. A run missed by up to 10 minutes, because the Mac was
 asleep or Knot was still launching, runs once when Knot notices; an older one is skipped and the
-sidebar shows it as missed for an hour. A run never interrupts work: if the agent is mid-turn, has
-a permission request, a question card or a queued prompt waiting, or owes another agent a reply, that run is skipped
-and the sidebar says so. A scheduled agent's row shows its next run.
+sidebar shows it as missed for an hour. A scheduled agent's row shows its next run.
+
+A run never interrupts work. It is skipped, and the sidebar shows why for an hour, when:
+
+- **A turn is in progress**, including one waiting on a permission request or a question card. The
+  conversation notes "Scheduled start at 8:00 skipped: a turn was in progress".
+- **The session was used recently**: it started, or finished a turn, in the 30 minutes before the run.
+  Say you start the agent by hand at 7:53 for an 8:00 schedule. The run leaves the conversation
+  you're working in alone, and notes "skipped: session active since 7:57". A session idle for longer
+  is restarted as scheduled, and so is one whose agent process has exited.
+- **A prompt is queued, or it owes another agent a reply.**
 
 **When idle** stops an agent that has done nothing for a while. Set a default in Settings >
 General > Idle agents, and override it per agent in the editor: use the default, never stop it,
@@ -268,7 +276,15 @@ input and output. An agent that doesn't report its context usage gets only the e
 reads low for a turn that mostly thinks.
 
 A permission request appears inline with its options as buttons, names the tool it is for, and
-blocks further prompts until you answer. A message sent while a response is in progress is queued
+blocks further prompts until you answer. Under the name it shows what kind of tool it is and what it
+would run, such as `execute: cargo test`. Each button says what answering with it does - Allow once,
+Always allow, Deny - whatever the agent called the option; point at a button to see the agent's own
+wording. Text from the agent is shown on one line and shortened if long, and characters that could
+hide or reorder it, such as right-to-left overrides or zero-width spaces, are written out (`\u{202e}`).
+If an agent's options don't say what they do, each is offered by its name and none is preselected;
+the prompt notes that these are the agent's own words, and the Allow key leaves the request for you
+to choose. Unless one of them is plainly a refusal (named "Deny", "Reject" or "No"), Knot adds its own
+Deny, which refuses without picking any of the agent's options. A message sent while a response is in progress is queued
 and delivered when the turn ends; a stop control interrupts the active turn.
 
 For an agent that can take a message mid-turn - Claude, Codex and opencode advertise it - a queued
@@ -287,9 +303,15 @@ Send now. You can switch one
 agent between the panel and the raw terminal without interrupting its turn or terminal process, and
 each agent remembers the mode you last chose.
 
+Replies are drawn as Markdown, so a paragraph an agent wrapped across lines reflows to the panel's
+width. A line that is nothing but an inline code span stays on a line of its own, the way the agent's
+terminal shows it: the rules around a Claude "Insight" block, for example, no longer run into the text
+beside them.
+
 Resting the pointer on a link in a response, or in a Markdown pane, shows the address it goes to
 beside the pointer, so you can see where a link leads before you click it.
-Clicking opens web links (`http` and `https`) in your browser. Knot does not open any other kind of
+Clicking opens web links (`http` and `https`) in your browser, unless the address holds a hidden or
+reordering character, which the tooltip then shows written out. Knot does not open any other kind of
 link from a reply or a Markdown pane - a `file:` link, another application's link, a bare path - and
 shows a notice with the address instead, so you can open it yourself if you meant to.
 
@@ -463,6 +485,16 @@ it. Click the eye on a dismissed row to bring it back. Knot remembers dismissed 
 for every agent and across launches. A dismissed server that connects is no longer dismissed: it
 is listed with the others again, and if it later needs authentication or fails, it is named as
 needing attention like any other.
+
+If you added Knot's own server to the agent's CLI yourself (for example with `claude mcp add`),
+that copy is shown on Knot's `knot` row rather than as a second row. A copy can't sign in to
+Knot's local server: it has no credential for it, so the CLI reports it as needing authentication,
+and every other `claude` session on your Mac keeps retrying it. Knot's row then says so, and the
+collapsed section names it as needing attention. For a Claude agent the row also has a red trash
+button: after you confirm, Knot runs `claude mcp remove --scope <scope> -- <name>` for each
+configuration file the entry was found in (user, local or project), then checks the servers again.
+Your agents are unaffected, since Knot gives each session its own authenticated `knot` server.
+A copy that connects is only noted on the row.
 
 A row that needs authentication, has failed, or is waiting for approval or disabled has an
 external-link button. It opens an "MCP" terminal beside the agent, in its folder, running the

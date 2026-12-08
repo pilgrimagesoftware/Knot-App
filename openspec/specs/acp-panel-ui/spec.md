@@ -107,6 +107,41 @@ the setting changes.
 - **WHEN** the indicator is shown animating and then shown held still
 - **THEN** it occupies the same space in both cases
 
+### Requirement: A link shows and opens only the address it is
+
+A link in rendered Markdown SHALL open only when it is an `http` or `https`
+address with a host and holds no whitespace, control, format (bidirectional
+and zero-width) or otherwise invisible character; any other link SHALL be
+refused with a notice showing its address escaped. The address shown beside
+the pointer SHALL be escaped the same way.
+
+#### Scenario: A reordered address
+
+- **WHEN** a link's address holds a right-to-left override
+- **THEN** clicking it opens nothing, and the address beside the pointer shows
+  the override written out
+
+### Requirement: A reply's code-span-only lines stay on their own line
+
+In an agent's reply, a line that holds nothing but one inline code span SHALL
+render on a line of its own, as the agent's terminal shows it, and the text on
+the next line SHALL NOT be joined to it. Other lines a reply wraps across SHALL
+still reflow as Markdown paragraphs, and code blocks SHALL be unchanged. Find in
+the conversation SHALL count matches in the text as it renders.
+
+#### Scenario: An Insight block
+
+- **WHEN** a reply has a line that is only `` `★ Insight ─────` ``, two list
+  items, a line that is only `` `─────` `` and then a line of text
+- **THEN** each rule is drawn on its own line and the text after it starts a
+  line of its own
+
+#### Scenario: Wrapped prose still reflows
+
+- **WHEN** a reply's paragraph is written across three lines with no blank
+  line between them
+- **THEN** it is drawn as one paragraph that wraps to the panel's width
+
 ### Requirement: Rendered Markdown separates body from headers by font
 
 Every Markdown surface — the panel's assistant messages and the Markdown pane

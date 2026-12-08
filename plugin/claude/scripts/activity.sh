@@ -20,7 +20,7 @@ fi
 # Fire and forget — don't block the agent
 # Forward raw hook payload for server-side metadata extraction
 knot_post /api/v1/agent/status \
-  "{\"agent_id\":\"${KNOT_AGENT_ID}\",\"agent\":\"claude\",\"hook\":\"${hook}\",\"status\":\"${status}\",\"payload\":${input:-\{\}}}" \
+  "{\"agent_id\":$(knot_json_string "$KNOT_AGENT_ID"),\"agent\":\"claude\",\"hook\":$(knot_json_string "$hook"),\"status\":$(knot_json_string "$status"),\"payload\":${input:-\{\}}}" \
   >/dev/null &
 
 exit 0

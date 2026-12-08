@@ -233,6 +233,8 @@ fn a_pending_permission_holds_steering(cx: &mut TestAppContext) {
         handle.state().lock().pending_input = Some(crate::panel_state::PendingInput::Permission(knot_acp::PermissionRequest { rpc_id:          serde_json::json!(9),
                                                tool_call_id:    "tc1".to_string(),
                                                tool_call_title: None,
+                                               tool_kind: None,
+                                               raw_input: None,
                                                options:         Vec::new(), }));
     }
 
