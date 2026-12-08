@@ -27,7 +27,12 @@ use std::borrow::Cow;
 /// `text` with every line that is only an inline code span set apart by
 /// blank lines. Borrowed when there is no such line.
 pub(crate) fn own_line_code_spans(text: &str) -> Cow<'_, str> {
-    let mut out = String::new();
+    // Called for every reply on screen, every frame: almost every reply has
+    // no such line, and those are handed back without copying a byte.
+    if !text.lines().any(is_lone_code_span) {
+        return Cow::Borrowed(text);
+    }
+    let mut out = String::with_capacity(text.len() + 16);
     let mut changed = false;
     let mut fence: Option<Fence> = None;
     // Whether the next non-blank line needs a blank line put before it.

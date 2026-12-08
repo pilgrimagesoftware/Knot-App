@@ -120,3 +120,24 @@ fn crlf_line_endings_are_kept() {
     assert_eq!(own_line_code_spans("text\r\n`rule`\r\nmore\r\n"),
                "text\r\n\n`rule`\r\n\nmore\r\n");
 }
+
+/// Four spaces or more is code, or a nested list's text, and is left as it
+/// is - with neighbours on both sides, so a blank line would show.
+#[test]
+fn a_span_line_indented_four_spaces_or_more_is_left_alone() {
+    for source in ["A paragraph.\n\n    let x = 1;\n    `only code`\n    let y = 2;\n\nafter",
+                   "- outer\n  - inner\n    text\n    `rule`\n    more",
+                   "- outer\n  - inner\n     `rule`\n     more"]
+    {
+        assert!(matches!(own_line_code_spans(source), std::borrow::Cow::Borrowed(_)),
+                "{source:?} changed to {:?}",
+                own_line_code_spans(source));
+    }
+}
+
+/// Up to three spaces is still a line of its own, and is set apart.
+#[test]
+fn a_span_line_indented_three_spaces_is_set_apart() {
+    assert_eq!(own_line_code_spans("text\n   `rule`\nmore"),
+               "text\n\n   `rule`\n\nmore");
+}
