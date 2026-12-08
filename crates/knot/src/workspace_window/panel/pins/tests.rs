@@ -24,14 +24,14 @@ use crate::workspace_window::WorkspaceWindow;
 
 const INERT_AGENT_TYPE: &str = "pin-strip-test-inert";
 
-struct Fixture {
-    window:    VisualTestContext,
-    view:      Entity<WorkspaceWindow>,
-    agent:     Uuid,
-    state:     Arc<Mutex<PanelState>>,
+pub(in crate::workspace_window::panel) struct Fixture {
+    pub(in crate::workspace_window::panel) window: VisualTestContext,
+    pub(in crate::workspace_window::panel) view: Entity<WorkspaceWindow>,
+    pub(in crate::workspace_window::panel) agent: Uuid,
+    state: Arc<Mutex<PanelState>>,
     _settings: TempDir,
-    _folder:   TempDir,
-    _runtime:  tokio::runtime::Runtime,
+    _folder: TempDir,
+    _runtime: tokio::runtime::Runtime,
 }
 
 /// A conversation long enough to scroll: `count` prompt/response pairs.
@@ -44,7 +44,9 @@ fn conversation(count: usize) -> Vec<PanelMessage> {
 }
 
 /// A workspace window over one agent whose conversation is `messages`.
-fn window_with(cx: &mut TestAppContext, messages: Vec<PanelMessage>) -> Fixture {
+pub(in crate::workspace_window::panel) fn window_with(cx: &mut TestAppContext,
+                                                      messages: Vec<PanelMessage>)
+                                                      -> Fixture {
     let runtime = tokio::runtime::Runtime::new().expect("a tokio runtime");
     let slot = crate::workspace_window::panel::input::tests::ready_slot(&runtime);
     let state = match &*slot.lock() {

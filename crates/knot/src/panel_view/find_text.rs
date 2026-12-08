@@ -127,11 +127,11 @@ impl PlainTexts {
             Entry::Occupied(slot) => {
                 let entry = slot.into_mut();
                 if entry.0 != fingerprint {
-                    *entry = (fingerprint, plain_text(source));
+                    *entry = (fingerprint, reply_text(source));
                 }
                 entry
             }
-            Entry::Vacant(slot) => slot.insert((fingerprint, plain_text(source))),
+            Entry::Vacant(slot) => slot.insert((fingerprint, reply_text(source))),
         };
         &entry.1
     }
@@ -141,6 +141,12 @@ impl PlainTexts {
     pub(crate) fn truncate(&mut self, len: usize) {
         self.0.retain(|&index, _| index < len);
     }
+}
+
+/// The text a reply renders: [`plain_text`] of the source the reply view is
+/// given, which sets apart lines that are only a code span (#552).
+fn reply_text(source: &str) -> String {
+    plain_text(&crate::reply_markdown::own_line_code_spans(source))
 }
 
 #[cfg(test)]

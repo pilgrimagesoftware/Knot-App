@@ -35,6 +35,8 @@ mod prompt_expansion;
 mod prompt_inputs_sheet;
 pub(super) mod question;
 pub(crate) mod reply;
+#[cfg(test)]
+mod reply_markdown_tests;
 mod scroll_to_latest;
 mod session;
 #[cfg(test)]
