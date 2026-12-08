@@ -334,6 +334,12 @@ async fn stopping_while_retrying_does_not_start_the_server() {
 /// nothing is left to run, and this test's wait is woken by the state's
 /// publication - so seeing it is guaranteed by the clock rather than by how
 /// the runtime happens to order its queue against 20 ms of real time.
+///
+/// The paused clock also jumps ahead whenever the runtime is idle, including
+/// while it waits on real I/O. These tests only bind and abort in-process
+/// sockets, which never leave it waiting; a step added here that waits on
+/// slow real I/O (an HTTP probe, a child process) would let `WAIT` and the
+/// probe timers fire in virtual time before the I/O completes.
 #[tokio::test(start_paused = true)]
 async fn a_start_then_die_loop_backs_off_rather_than_hot_looping() {
     let port = free_port().await;

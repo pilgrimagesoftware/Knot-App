@@ -105,7 +105,7 @@ publisher = "Pilgrimage Software"
 license_file = "../../LICENSE.md"
 copyright = "Copyright (c) 2026 Pilgrimage Software"
 category = "DeveloperTool"
-before-packaging-command = "cargo build --release --package knot"
+before-packaging-command = "cargo build --locked --release --package knot"
 icons = ["assets/icon/icon.png", "assets/icon/icon.icns"]
 
 [package.metadata.packager.macos]
