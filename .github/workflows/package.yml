@@ -47,25 +47,27 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref || github.ref }}
           fetch-depth: 0
           fetch-tags: true
 
       - name: Toolchain
-        uses: actions-rust-lang/setup-rust-toolchain@v2
+        uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
         with:
           target: aarch64-apple-darwin
           cache-key: package
 
       - name: Install cargo-packager and cargo-cyclonedx
-        uses: taiki-e/install-action@v2
+        uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2.90.17
         with:
-          # cargo-cyclonedx is pinned: its output format and file naming
+          # Both are pinned. cargo-packager builds and signs what users
+          # install, so a new release of it is taken deliberately, not on the
+          # next run. cargo-cyclonedx's output format and file naming
           # (`--override-filename`, one file per member) are what the SBOM step
           # below relies on.
-          tool: cargo-packager,cargo-cyclonedx@0.5.9
+          tool: cargo-packager@0.11.8,cargo-cyclonedx@0.5.9
 
       # cargo-packager resolves `[package.metadata.packager]` from the manifest
       # in the current directory, not from a workspace root with `--packages`
@@ -160,7 +162,7 @@ jobs:
           cat SHA256SUMS
 
       - name: Upload package artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Knot-macOS-${{ github.run_number }}
           path: |
@@ -171,12 +173,15 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      # The tag reaches the shell as a variable, never spliced into the
+      # script text, so its value cannot become part of a command.
       - name: Attach to release
         if: inputs.tag != ''
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
         run: |
-          gh release upload "${{ inputs.tag }}" \
+          gh release upload "$TAG" \
             target/aarch64-apple-darwin/release/*.dmg \
             target/aarch64-apple-darwin/release/*.cdx.json \
             target/aarch64-apple-darwin/release/SHA256SUMS \
@@ -207,7 +212,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref || github.ref }}
           fetch-depth: 0
@@ -223,13 +228,13 @@ jobs:
             libssl-dev libzstd-dev
 
       - name: Toolchain
-        uses: actions-rust-lang/setup-rust-toolchain@v2
+        uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
         with:
           target: ${{ matrix.target }}
           cache-key: archive-${{ matrix.target }}
 
       - name: Build
-        run: cargo build --release --package knot --target ${{ matrix.target }}
+        run: cargo build --locked --release --package knot --target ${{ matrix.target }}
 
       - name: Archive and checksum
         run: |
@@ -252,7 +257,7 @@ jobs:
           cat "$name.${{ matrix.ext }}.sha256"
 
       - name: Upload package artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Knot-${{ matrix.name }}-${{ github.run_number }}
           path: |
@@ -265,4 +270,5 @@ jobs:
         if: inputs.tag != ''
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "${{ inputs.tag }}" dist/*.${{ matrix.ext }} dist/*.sha256 --clobber
+          TAG: ${{ inputs.tag }}
+        run: gh release upload "$TAG" dist/*.${{ matrix.ext }} dist/*.sha256 --clobber

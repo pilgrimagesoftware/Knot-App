@@ -23,8 +23,16 @@ fn request(requester: Uuid) -> ConfirmationRequest {
 
 /// A window over one agent with `queue` installed, and a request from that
 /// agent queued on it.
+///
+/// Motion is reduced so the dialog is drawn where it rests from its first
+/// frame (#546). Its entrance animation runs on the test clock, but a test
+/// window only redraws when something dirties it: once the clock had moved
+/// on, `debug_bounds` still reported the entrance's first frame, the mouse
+/// down redrew the dialog further along its slide, and the mouse up landed
+/// beside Allow. Nothing here is about the animation.
 fn queued(cx: &mut TestAppContext) -> (Fixture, ConfirmationQueue, oneshot::Receiver<bool>) {
     let fixture = window_with_agents(1, cx);
+    cx.update(|cx| cx.set_reduce_motion(true));
     let queue = ConfirmationQueue::default();
     cx.update(|cx| cx.set_global(crate::app_support::Confirmations(Arc::clone(&queue))));
     let (pending, answered) = PendingConfirmation::new(request(fixture.agents[0]));
@@ -39,6 +47,15 @@ fn shown(fixture: &mut Fixture) -> bool {
     fixture.window.run_until_parked();
     fixture.window
            .update(|window, cx| window.has_active_dialog(cx))
+}
+
+/// Where Allow is drawn now. The window is redrawn first, so the bounds come
+/// from a frame laid out at the current clock rather than from whichever
+/// frame last happened to be dirtied.
+fn allow_bounds(fixture: &mut Fixture) -> Option<gpui_kit::Bounds<gpui_kit::Pixels>> {
+    fixture.window.update(|window, _| window.refresh());
+    fixture.window.run_until_parked();
+    fixture.window.debug_bounds("mcp-confirm-allow")
 }
 
 /// Review of #522: the dialog can appear while the user is typing, so a
@@ -60,9 +77,15 @@ fn enter_denies(cx: &mut TestAppContext) {
 fn only_a_click_on_allow_answers_yes(cx: &mut TestAppContext) {
     let (mut fixture, _queue, mut answered) = queued(cx);
     assert!(shown(&mut fixture));
-    let allow = fixture.window
-                       .debug_bounds("mcp-confirm-allow")
-                       .expect("the Allow button is drawn");
+    // Time passes before the user clicks, as it did on a loaded CI runner
+    // (#546): the expiry watch ticks and the window's repaint poll runs.
+    // Driven here rather than left to the runner, so the click is tested
+    // against the dialog as it is after that time, every run.
+    fixture.window
+           .executor()
+           .advance_clock(crate::consts::MCP_CONFIRM_EXPIRY_POLL_INTERVAL * 2);
+    fixture.window.run_until_parked();
+    let allow = allow_bounds(&mut fixture).expect("the Allow button is drawn");
 
     fixture.window
            .simulate_click(allow.center(), gpui_kit::Modifiers::none());
@@ -181,9 +204,7 @@ fn an_open_dialog_stops_offering_allow_once_its_call_gives_up(cx: &mut TestAppCo
            .executor()
            .advance_clock(crate::consts::MCP_CONFIRM_EXPIRY_POLL_INTERVAL * 2);
     fixture.window.run_until_parked();
-    let allow = fixture.window
-                       .debug_bounds("mcp-confirm-allow")
-                       .expect("the Allow button is still drawn");
+    let allow = allow_bounds(&mut fixture).expect("the Allow button is still drawn");
     fixture.window
            .simulate_click(allow.center(), gpui_kit::Modifiers::none());
     fixture.window.run_until_parked();
