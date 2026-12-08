@@ -280,7 +280,7 @@ pub(super) fn render_message(ctx: Message<'_>, message: &PanelMessage,
                             ),
                             None => crate::markdown_view::markdown_view(
                                 ("panel-message-markdown", index as u64),
-                                text.clone(),
+                                crate::reply_markdown::own_line_code_spans(text).into_owned(),
                                 style.ui_font_family.clone(),
                                 &style.markdown_style,
                             ),

@@ -70,3 +70,16 @@ fn a_message_is_worked_out_again_only_when_it_changes() {
     texts.truncate(1);
     assert_eq!(texts.0.len(), 1, "messages past the end are forgotten");
 }
+
+/// A reply is rendered from its source with lines that are only a code span
+/// set apart (#552), so find works its text out from that same source: a
+/// rule that renders on its own line is not counted as part of the line
+/// before it.
+#[gpui_kit::test]
+fn a_replys_text_is_worked_out_from_the_source_it_renders(cx: &mut TestAppContext) {
+    let source = "- point two\n`── end ──`\nText after.";
+    let shown = rendered(&crate::reply_markdown::own_line_code_spans(source), cx);
+
+    assert_eq!(PlainTexts::default().get(0, source), shown);
+    assert!(shown.lines().any(|line| line == "── end ──"), "{shown:?}");
+}

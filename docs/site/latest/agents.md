@@ -287,6 +287,11 @@ Send now. You can switch one
 agent between the panel and the raw terminal without interrupting its turn or terminal process, and
 each agent remembers the mode you last chose.
 
+Replies are drawn as Markdown, so a paragraph an agent wrapped across lines reflows to the panel's
+width. A line that is nothing but an inline code span stays on a line of its own, the way the agent's
+terminal shows it: the rules around a Claude "Insight" block, for example, no longer run into the text
+beside them.
+
 Resting the pointer on a link in a response, or in a Markdown pane, shows the address it goes to
 beside the pointer, so you can see where a link leads before you click it.
 Clicking opens web links (`http` and `https`) in your browser. Knot does not open any other kind of
