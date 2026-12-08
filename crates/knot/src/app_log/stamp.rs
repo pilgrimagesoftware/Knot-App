@@ -108,11 +108,14 @@ pub(super) fn redirect_through_stamper(_: impl Write + Send + 'static) -> std::i
 pub(super) fn copy_stamped(input: impl Read, mut output: impl Write, drained: &Drained) {
     let mut reader = BufReader::new(input);
     let mut line = Vec::new();
-    let limit = u64::try_from(APP_LOG_MAX_LINE_BYTES).unwrap_or(u64::MAX);
+    // The cap, and enough past it to see any credential that starts before
+    // the cut whole enough to match: a prefix and the pattern's 16 characters.
+    let held = APP_LOG_MAX_LINE_BYTES + redaction_margin();
+    let limit = u64::try_from(held).unwrap_or(u64::MAX);
     loop {
         line.clear();
-        // At most the cap of one line is held; the rest of a longer line is
-        // read past below, and the line logged cut, saying so.
+        // At most `held` bytes of one line are held; the rest of a longer
+        // line is read past below, and the line logged cut, saying so.
         match reader.by_ref().take(limit).read_until(b'\n', &mut line) {
             Ok(0) => return,
             Ok(_) => {}
@@ -123,8 +126,15 @@ pub(super) fn copy_stamped(input: impl Read, mut output: impl Write, drained: &D
         if ended {
             line.pop();
         }
-        else if line.len() >= APP_LOG_MAX_LINE_BYTES {
+        else if line.len() >= held {
             skip_rest_of_line(&mut reader, limit);
+        }
+        if line.len() > APP_LOG_MAX_LINE_BYTES {
+            // Redacted before the cut, never after: a credential the cut ran
+            // through would otherwise be left as its prefix and the first
+            // characters of the token, too short for the pattern to match.
+            line = redact_credentials(&line).into_owned();
+            line.truncate(APP_LOG_MAX_LINE_BYTES);
             line.extend_from_slice(b"... [line cut]");
         }
         let flushing = line.ends_with(FLUSH_MARKER);
@@ -140,6 +150,18 @@ pub(super) fn copy_stamped(input: impl Read, mut output: impl Write, drained: &D
             drained.mark();
         }
     }
+}
+
+#[cfg(unix)]
+/// How far past the cap a line is read before it is cut: the longest
+/// credential prefix and the 16 characters the pattern needs after it, so a
+/// credential starting before the cut is redacted rather than cut short.
+fn redaction_margin() -> usize {
+    knot_mcp::CredentialKind::ALL.iter()
+                                 .map(|kind| kind.prefix().len())
+                                 .max()
+                                 .unwrap_or(0)
+    + 16
 }
 
 #[cfg(unix)]

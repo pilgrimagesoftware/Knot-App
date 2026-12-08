@@ -98,8 +98,11 @@ fn a_shape_outside_the_dialect_is_not_mistaken_for_a_node() {
 }
 
 fn nodes(count: usize) -> String {
-    (0..count).map(|index| format!("    n{index}[\"task {index}\"]\n"))
-              .collect()
+    use std::fmt::Write as _;
+    (0..count).fold(String::new(), |mut out, index| {
+                  writeln!(out, "    n{index}[\"task {index}\"]").expect("writing to a String");
+                  out
+              })
 }
 
 /// At each limit the diagram parses; one past it, it is marked too large and
@@ -141,9 +144,14 @@ fn a_cycle_at_the_limit_lays_out() {
     use knot_core::consts::MERMAID_MAX_NODES;
 
     let count = MERMAID_MAX_NODES;
-    let ring: String =
-        (0..count).map(|index| format!("    n{index} --> n{}\n", (index + 1) % count))
-                  .collect();
+    let ring = {
+        use std::fmt::Write as _;
+        (0..count).fold(String::new(), |mut out, index| {
+                      writeln!(out, "    n{index} --> n{}", (index + 1) % count)
+                          .expect("writing to a String");
+                      out
+                  })
+    };
     let graph = parse(&format!("flowchart LR\n{}{ring}", nodes(count)));
     assert!(!graph.too_large);
 

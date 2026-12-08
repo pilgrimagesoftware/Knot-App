@@ -112,12 +112,12 @@ impl TurnTally {
     }
 
     fn set_tool(&mut self, id: &str, size: ToolSize) {
-        let previous = match self.tool_sizes.get_mut(id) {
-            Some(existing) => std::mem::replace(existing, size).total(),
-            None => {
-                self.tool_sizes.insert(id.to_owned(), size);
-                0
-            }
+        let previous = if let Some(existing) = self.tool_sizes.get_mut(id) {
+            std::mem::replace(existing, size).total()
+        }
+        else {
+            self.tool_sizes.insert(id.to_owned(), size);
+            0
         };
         self.tool_total = self.tool_total - previous + size.total();
     }

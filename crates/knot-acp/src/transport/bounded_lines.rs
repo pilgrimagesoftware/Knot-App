@@ -11,6 +11,17 @@ use tokio::io::{AsyncRead, AsyncReadExt};
 use tokio_util::bytes::BytesMut;
 use tokio_util::codec::{Decoder, LinesCodec, LinesCodecError};
 
+/// One read from [`BoundedLines`].
+#[derive(Debug, PartialEq, Eq)]
+pub(super) enum Line {
+    Text(String),
+    /// Longer than the limit: skipped to its end.
+    TooLong,
+    /// Not UTF-8: skipped. The codec consumes such a line before saying so,
+    /// so the next one reads normally.
+    NotUtf8,
+}
+
 /// Lines read from `pipe`, each at most `max_line` bytes.
 pub(super) struct BoundedLines<R> {
     pipe:   R,
@@ -31,9 +42,10 @@ impl<R: AsyncRead + Unpin> BoundedLines<R> {
                done: false }
     }
 
-    /// The next line; [`LinesCodecError::MaxLineLengthExceeded`] for one over
-    /// the limit, after which the next call reads on; `None` at the end.
-    pub(super) async fn next(&mut self) -> Option<Result<String, LinesCodecError>> {
+    /// The next line, or a line that was skipped and why - after which the
+    /// next call reads on; `None` at the end; an error only when reading the
+    /// pipe itself fails, which ends it.
+    pub(super) async fn next(&mut self) -> Option<std::io::Result<Line>> {
         loop {
             if self.done {
                 return None;
@@ -41,39 +53,44 @@ impl<R: AsyncRead + Unpin> BoundedLines<R> {
             if self.eof {
                 // The last, unterminated line - once.
                 self.done = true;
-                return self.codec.decode_eof(&mut self.buffer).transpose();
+                return classify(self.codec.decode_eof(&mut self.buffer)).map(Ok);
             }
-            match self.codec.decode(&mut self.buffer) {
-                Ok(Some(line)) => return Some(Ok(line)),
-                Ok(None) => {}
-                Err(error) => return Some(Err(error)),
+            if let Some(line) = classify(self.codec.decode(&mut self.buffer)) {
+                return Some(Ok(line));
             }
             match self.pipe.read_buf(&mut self.buffer).await {
                 Ok(0) => self.eof = true,
                 Ok(_) => {}
                 Err(error) => {
                     self.done = true;
-                    return Some(Err(error.into()));
+                    return Some(Err(error));
                 }
             }
         }
     }
 }
 
+/// A decode outcome as a [`Line`]: `None` when no whole line is buffered
+/// yet. Every decode error is about one line - too long, or not UTF-8 - and
+/// the codec has already moved past it.
+fn classify(decoded: Result<Option<String>, LinesCodecError>) -> Option<Line> {
+    match decoded {
+        Ok(Some(line)) => Some(Line::Text(line)),
+        Ok(None) => None,
+        Err(LinesCodecError::MaxLineLengthExceeded) => Some(Line::TooLong),
+        Err(LinesCodecError::Io(_)) => Some(Line::NotUtf8),
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use tokio_util::codec::LinesCodecError;
+    use super::{BoundedLines, Line};
 
-    use super::BoundedLines;
-
-    async fn read_all(input: &'static [u8], max: usize) -> Vec<Result<String, String>> {
+    async fn read_all(input: &'static [u8], max: usize) -> Vec<Line> {
         let mut lines = BoundedLines::new(input, max);
         let mut out = Vec::new();
         while let Some(next) = lines.next().await {
-            out.push(next.map_err(|error| match error {
-                             LinesCodecError::MaxLineLengthExceeded => "too long".to_owned(),
-                             LinesCodecError::Io(error) => error.to_string(),
-                         }));
+            out.push(next.expect("reading a slice does not fail"));
         }
         out
     }
@@ -84,10 +101,22 @@ mod tests {
         let lines = read_all(b"first\nxxxxxxxxxxxxxxxxxxxxxxxx\nsecond\nlast", 8).await;
 
         assert_eq!(lines,
-                   [Ok("first".to_owned()),
-                    Err("too long".to_owned()),
-                    Ok("second".to_owned()),
-                    Ok("last".to_owned())]);
+                   [Line::Text("first".to_owned()),
+                    Line::TooLong,
+                    Line::Text("second".to_owned()),
+                    Line::Text("last".to_owned())]);
+    }
+
+    /// #574 review: a line that is not UTF-8 is reported once and skipped,
+    /// and the lines after it still read.
+    #[tokio::test]
+    async fn reading_goes_on_after_a_line_that_is_not_utf8() {
+        let lines = read_all(b"first\n\xff\xfe bad\nsecond\n", 64).await;
+
+        assert_eq!(lines,
+                   [Line::Text("first".to_owned()),
+                    Line::NotUtf8,
+                    Line::Text("second".to_owned())]);
     }
 
     #[tokio::test]

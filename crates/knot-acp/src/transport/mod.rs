@@ -15,7 +15,6 @@ use serde_json::Value;
 use tokio::io::{AsyncRead, AsyncWriteExt};
 use tokio::process::{Child, ChildStdin, Command};
 use tokio::sync::{Mutex as AsyncMutex, mpsc, oneshot};
-use tokio_util::codec::LinesCodecError;
 
 use crate::consts::MAX_LINE_BYTES;
 use crate::error::{AcpError, Result, SessionEndCause};
@@ -26,13 +25,13 @@ use crate::protocol::{
 mod bounded_lines;
 mod events;
 mod log_line;
-use bounded_lines::BoundedLines;
+use bounded_lines::{BoundedLines, Line};
 pub use events::TransportEvent;
 pub(crate) use log_line::loggable;
 
 /// A line reader over `pipe` that holds at most `max_line` bytes of one line:
-/// a longer line is reported as [`LinesCodecError::MaxLineLengthExceeded`]
-/// and skipped to its end, and the next line reads normally.
+/// a longer line, or one that is not UTF-8, is reported and skipped, and the
+/// next line reads normally.
 fn bounded_lines<R: AsyncRead + Unpin>(pipe: R, max_line: usize) -> BoundedLines<R> {
     BoundedLines::new(pipe, max_line)
 }
@@ -131,13 +130,17 @@ impl Transport {
         let stderr_tag = tag.clone();
         let stderr_task = tokio::spawn(async move {
             let mut lines = bounded_lines(stderr, max_line);
-            while let Some(next) = lines.next().await {
-                match next {
-                    Ok(line) => eprintln!("[{stderr_tag}] {}", loggable(&line)),
-                    Err(LinesCodecError::MaxLineLengthExceeded) => {
+            // Every line is read, skipped or not: a pump that stopped would
+            // let the pipe fill, and the adapter would block writing to it.
+            while let Some(Ok(line)) = lines.next().await {
+                match line {
+                    Line::Text(line) => eprintln!("[{stderr_tag}] {}", loggable(&line)),
+                    Line::TooLong => {
                         eprintln!("[{stderr_tag}] (a line over {max_line} bytes was dropped)");
                     }
-                    Err(LinesCodecError::Io(_)) => break,
+                    Line::NotUtf8 => {
+                        eprintln!("[{stderr_tag}] (a line that is not UTF-8 was dropped)");
+                    }
                 }
             }
         });
@@ -183,14 +186,20 @@ impl Transport {
                 return;
             };
             match next {
-                Some(Ok(line)) => {
+                Some(Ok(Line::Text(line))) => {
                     if line.trim().is_empty() {
                         continue;
                     }
                     transport.handle_line(&line);
                 }
-                Some(Err(LinesCodecError::MaxLineLengthExceeded)) => {
+                Some(Ok(Line::TooLong)) => {
                     eprintln!("knot-acp: [{}] dropped a line over {max_line} bytes",
+                              transport.tag);
+                }
+                // Not UTF-8 is one bad line, not a broken pipe: dropped like
+                // any other line that is not a message.
+                Some(Ok(Line::NotUtf8)) => {
+                    eprintln!("knot-acp: [{}] dropped a line that is not UTF-8",
                               transport.tag);
                 }
                 None => {
@@ -199,7 +208,7 @@ impl Transport {
                     transport.end_session(cause);
                     break;
                 }
-                Some(Err(LinesCodecError::Io(_))) => {
+                Some(Err(_)) => {
                     let cause = SessionEndCause::BrokenPipe;
                     eprintln!("knot-acp: [{}] ended: {cause}", transport.tag);
                     transport.end_session(cause);
@@ -379,70 +388,4 @@ impl Transport {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// A fake ACP "agent": reads each JSON-RPC request line and echoes back
-    /// a matching response, so tests can exercise request/response pairing
-    /// without a real ACP-speaking subprocess.
-    fn echo_command() -> Command {
-        let mut command = Command::new("sh");
-        command.arg("-c").arg(
-            r#"while IFS= read -r line; do id=$(echo "$line" | sed -E 's/.*"id":([0-9]+).*/\1/'); echo "{\"jsonrpc\":\"2.0\",\"id\":$id,\"result\":{\"echoed\":true}}"; done"#,
-        );
-        command
-    }
-
-    #[tokio::test]
-    async fn request_response_pairing() {
-        let (transport, _events) = Transport::spawn(echo_command()).expect("spawn");
-
-        let result = transport.request("ping", None).await.expect("response");
-
-        assert_eq!(result, serde_json::json!({ "echoed": true }));
-    }
-
-    #[tokio::test]
-    async fn concurrent_requests_pair_by_id() {
-        let (transport, _events) = Transport::spawn(echo_command()).expect("spawn");
-
-        let (first, second) =
-            tokio::join!(transport.request("a", None), transport.request("b", None));
-
-        assert_eq!(first.expect("first response"),
-                   serde_json::json!({ "echoed": true }));
-        assert_eq!(second.expect("second response"),
-                   serde_json::json!({ "echoed": true }));
-    }
-
-    /// An adapter line over the limit is dropped and the connection carries
-    /// on: the request after it is still answered.
-    #[tokio::test]
-    async fn an_oversized_line_is_dropped_and_the_transport_stays_alive() {
-        let mut command = Command::new("sh");
-        command.arg("-c").arg(
-            r#"head -c 5000 /dev/zero | tr '\0' x; echo; while IFS= read -r line; do id=$(echo "$line" | sed -E 's/.*"id":([0-9]+).*/\1/'); echo "{\"jsonrpc\":\"2.0\",\"id\":$id,\"result\":{\"echoed\":true}}"; done"#,
-        );
-        let (transport, _events) = Transport::spawn_bounded(command, 1024).expect("spawn");
-
-        let result = tokio::time::timeout(std::time::Duration::from_secs(10),
-                                          transport.request("ping", None)).await
-                                                                          .expect("answered")
-                                                                          .expect("response");
-
-        assert_eq!(result, serde_json::json!({ "echoed": true }));
-    }
-
-    #[tokio::test]
-    async fn the_adapter_subprocess_reports_its_pid() {
-        let (transport, _events) = Transport::spawn(echo_command()).expect("spawn");
-
-        let pid = transport.process_id()
-                           .expect("a live adapter has a process id");
-
-        assert!(pid > 1, "got {pid}");
-        // The spawned `sh` really is this process's child, which is what
-        // makes it usable as a session root.
-        assert_ne!(pid, std::process::id());
-    }
-}
+mod tests;
