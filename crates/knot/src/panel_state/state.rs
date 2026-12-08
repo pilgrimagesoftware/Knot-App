@@ -109,6 +109,11 @@ pub struct PanelState {
     pub(super) subagent_orphans:    Vec<(String, super::message::SubagentItem)>,
     /// The pinned messages' indices, most recently pinned first. See `pins`.
     pub(super) pins:                Vec<usize>,
+    /// The running turn's prompt and the draft it came from, while it can
+    /// still be recalled. See `recall`.
+    pub(super) recall_draft:        Option<(usize, super::PromptDraft)>,
+    /// The recalled prompts' indices. See `recall`.
+    pub(super) recalled:            Vec<usize>,
 }
 
 impl PanelState {

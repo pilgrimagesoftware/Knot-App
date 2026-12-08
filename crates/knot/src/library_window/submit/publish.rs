@@ -131,7 +131,12 @@ pub(super) fn publish(publication: &Publication, open_url: impl Fn(&str) -> bool
 /// directory, an email address, a credential - by the bug report's scrub,
 /// which removes exactly those before a log is published.
 pub(super) fn has_local_values(text: &str, home: Option<&str>) -> bool {
-    crate::bug_report::scrub(text, home) != text
+    // Postillion knows nothing of Knot's own MCP credentials.
+    static CREDENTIAL: std::sync::LazyLock<Option<regex::Regex>> =
+        std::sync::LazyLock::new(|| regex::Regex::new(&knot_mcp::credential_pattern()).ok());
+    postillion::scrub::scrub(text, home) != text
+    || CREDENTIAL.as_ref()
+                 .is_some_and(|pattern| pattern.is_match(text))
 }
 
 #[cfg(test)]

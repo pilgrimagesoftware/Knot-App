@@ -28,6 +28,12 @@ actions!(knot_app,
 // window while a conversation is shown, like Jump to Bottom.
 actions!(knot_app, [CollapseAllToolCalls]);
 
+// Edit > Recall Prompt (#561): stops the selected agent's running turn and
+// puts its prompt back in the composer, or takes the newest queued prompt
+// back out of the queue. Fixed, like Collapse All Tool Calls; enabled by the
+// workspace window while there is a prompt to recall.
+actions!(knot_app, [RecallPrompt]);
+
 // UNWIRED: the standard-menu items the port has not implemented yet. They
 // exist as named actions rather than `NoAction` only so each can carry its
 // own key equivalent - a menu item's shortcut is looked up by action, so

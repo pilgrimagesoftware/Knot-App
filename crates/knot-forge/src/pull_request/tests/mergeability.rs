@@ -163,3 +163,28 @@ fn a_merged_pull_request_is_never_asked_twice() {
 
     assert_eq!(runner.calls().len(), 1);
 }
+
+/// The captured open pull request as `gh pr view --json` returns it once its
+/// branch conflicts with its base (#547): `mergeable` CONFLICTING and
+/// `mergeStateStatus` DIRTY, everything else as captured.
+const OPEN_CONFLICTING: &str = include_str!("../testdata/open-conflicting.json");
+
+/// The same pull request before GitHub has computed its mergeability.
+const OPEN_UNKNOWN: &str = include_str!("../testdata/open-unknown.json");
+
+#[test]
+fn a_full_conflicting_response_reads_as_conflicting() {
+    let state = parse_pull_request_state(OPEN_CONFLICTING).unwrap();
+
+    assert_eq!(state.mergeable, Mergeability::Conflicting);
+    assert_eq!(state.checks,
+               Some(CheckRollup::Passing),
+               "green checks do not hide the conflict");
+}
+
+#[test]
+fn a_full_uncomputed_response_reads_as_unknown_not_conflicting_or_clean() {
+    let state = parse_pull_request_state(OPEN_UNKNOWN).unwrap();
+
+    assert_eq!(state.mergeable, Mergeability::Unknown);
+}

@@ -132,7 +132,11 @@ shows rows as pending until state is fetched.
 Knot fetches each record's number, title, draft/open/merged/closed state and,
 while draft or open, its checks summary; a merged or closed row shows no checks,
 and an open or draft row is coloured by whether it can land and, if not, why
-(blocked, behind its base, or checks running). A row fetched as merged longer
+(blocked, behind its base, or checks running). A pull request that conflicts
+with its base also carries a red **Conflicts** badge, and one whose base has moved
+on carries a **Behind** badge; point at either for what to do. GitHub works out
+whether a pull request conflicts only when asked, so a newly opened one can show
+no badge for a minute until the next refresh has the answer. A row fetched as merged longer
 than the 24-hour retention window ago is dropped, and only merged pull requests
 expire. When state cannot be fetched the records are still listed and open in a
 browser, with one message stating why; a pull request the forge does not know is

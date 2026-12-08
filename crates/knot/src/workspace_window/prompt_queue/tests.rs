@@ -300,3 +300,30 @@ fn send_now_leaves_a_failed_or_missing_entry_alone() {
             "retry is a failed entry's way out");
     assert!(!send_now(&mut queue, Uuid::new_v4()));
 }
+
+/// #561: recall takes the user's newest queued prompt, with its draft, and
+/// leaves the rest in order.
+#[test]
+fn recall_takes_the_newest_prompt_the_user_wrote() {
+    use crate::panel_state::PromptDraft;
+    let written = |text: &str| {
+        QueuedPanelPrompt::new(text.into(), PromptOrigin::User).with_draft(Some(PromptDraft::text(text)))
+    };
+    let mut steered = written("steered");
+    steered.steering = true;
+    let nudge = QueuedPanelPrompt::new("nudge".into(), PromptOrigin::InboxNudge);
+    let mut queue = vec![written("first"), written("second"), steered, nudge];
+
+    assert_eq!(take_recallable(&mut queue),
+               Some(PromptDraft::text("second")),
+               "past a nudge, which has no draft, and a steered entry, already on its way");
+    let left: Vec<&str> = queue.iter().map(|prompt| prompt.text.as_str()).collect();
+    assert_eq!(left, ["first", "steered", "nudge"]);
+}
+
+#[test]
+fn recall_finds_nothing_in_a_queue_of_knots_own_prompts() {
+    let mut queue = vec![QueuedPanelPrompt::new("nudge".into(), PromptOrigin::InboxNudge)];
+    assert_eq!(take_recallable(&mut queue), None);
+    assert_eq!(queue.len(), 1);
+}

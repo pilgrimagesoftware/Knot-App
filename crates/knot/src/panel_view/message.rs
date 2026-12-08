@@ -33,6 +33,9 @@ use crate::panel_state::PanelMessage;
 use crate::panel_state::PanelState;
 use crate::panel_view::callbacks::PanelCallbacks;
 use crate::panel_view::pins::pin_button;
+use crate::panel_view::recall::RECALLED_OPACITY;
+use crate::panel_view::recall::recall_button;
+use crate::panel_view::recall::recalled_note;
 use crate::panel_view::response_actions::ResponseActions;
 use crate::panel_view::response_actions::render_response_actions;
 use crate::panel_view::response_actions::render_track_toggle;
@@ -118,6 +121,8 @@ pub(super) fn render_message(ctx: Message<'_>, message: &PanelMessage,
         // "visually distinguish user messages, assistant messages, and
         // system/tool content" requirement.
         PanelMessage::User(text) => {
+            let recalled = state.is_recalled(index);
+            let recallable = state.recallable_prompt() == Some(index);
             let copy_text = text.clone();
             let save_text = text.clone();
             v_flex()
@@ -201,6 +206,15 @@ pub(super) fn render_message(ctx: Message<'_>, message: &PanelMessage,
                                             });
                                         })
                                 })
+                                // Only while the prompt's turn runs (#561), revealed
+                                // on hover like the prompt's other controls.
+                                .when(recallable, |cluster| {
+                                    cluster.child(
+                                        recall_button(index, callbacks.on_recall.clone())
+                                            .invisible()
+                                            .group_hover(PROMPT_HOVER_GROUP, gpui_kit::Styled::visible),
+                                    )
+                                })
                                 .child({
                                     // A pinned prompt keeps its control in view:
                                     // it is how the reader sees it is pinned (#526).
@@ -223,12 +237,14 @@ pub(super) fn render_message(ctx: Message<'_>, message: &PanelMessage,
                                         .py_1p5()
                                         .rounded_md()
                                         .bg(style.prompt_color)
+                                        .when(recalled, |bubble| bubble.opacity(RECALLED_OPACITY))
                                         .child(super::find::highlighted_text(
                                             text, index, find,
                                         )),
                                 ),
                         ),
                 )
+                .when(recalled, |row| row.child(recalled_note(index)))
                 .into_any_element()
         }
         PanelMessage::Assistant(text) => {

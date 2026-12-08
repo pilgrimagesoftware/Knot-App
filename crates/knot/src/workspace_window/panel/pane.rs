@@ -425,6 +425,7 @@ impl WorkspaceWindow {
                                 .with_shell(on_cancel_shell, on_discard_shell)
                                 .with_reply(on_reply)
                                 .with_pins(Self::pin_toggle(pin_slot))
+                                .with_recall(Self::recall_control(id, cx))
                                 .with_question(question),
                                 self.key_hints.shown().is_some(),
                             ))
