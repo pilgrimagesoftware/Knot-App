@@ -18,4 +18,6 @@ pub use evaluate::next_run;
 pub use idle::{IdleAction, IdlePolicy, IdleRule, lenient_idle_rule};
 
 #[cfg(test)]
+mod busy_tests;
+#[cfg(test)]
 mod tests;
