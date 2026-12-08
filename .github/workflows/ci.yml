@@ -94,7 +94,16 @@ jobs:
           fi
 
       - name: Clippy
-        run: make lint
+        run: make clippy
+
+      # Warnings that are allowed but may only go down (scripts/clippy-ratchet.sh).
+      # Linux only: one platform keeps the count honest, and it spares the
+      # macOS runners a second clippy pass.
+      - name: Lint ratchet
+        if: matrix.os == 'ubuntu-latest'
+        env:
+          CLIPPY_RATCHET_REQUIRE_BASELINE: "1"
+        run: make lint-ratchet
 
       # Every workspace crate, one at a time, so a hang or failure names its
       # crate - in a log group per crate and an error annotation per failing

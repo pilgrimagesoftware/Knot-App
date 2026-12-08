@@ -124,7 +124,8 @@ make fmt         # reformat with the pinned nightly
 make fmt-check   # verify formatting (what CI runs)
 make size-check  # fail on any .rs file over 500 lines
 make pins-check  # fail on a workflow `uses:` not pinned to a commit SHA
-make lint        # cargo clippy --workspace --all-targets -- -D warnings
+make lint        # clippy with -D warnings, then the lint ratchet (below)
+make lint-ratchet # selected warnings may only go down (scripts/clippy-ratchet.sh)
 make test        # cargo test --workspace
 make build       # cargo build --workspace
 ```
@@ -208,6 +209,13 @@ process: `docs/adr/README.md`. `/adr "<title>"` scaffolds a new record from
   that discards it. Four separate breaks of that chain are named in
   `.claude/rules/rust-structure.md`; none of them failed a test.
 - No statement-hugging brace style; format with nightly `rustfmt`.
+- **The lint ratchet.** `unwrap_used`, `expect_used` (tests exempt),
+  `let_underscore_must_use`, `print_stderr`, `print_stdout` and the total of
+  `clippy::pedantic` are counted against `ci/clippy-baseline.<platform>.json`
+  and may only go down; lints with none left are denied in the workspace's
+  `[workspace.lints.clippy]`. Fix a new warning rather than raising its
+  baseline - raising one needs a reason in the PR. A fix that lowers a count
+  fails until the baseline is lowered with it, so the drop is kept.
 
 `.claude/rules/rust-structure.md` has the reasoning behind each of these, with
 the defect that produced it. Read it before a refactor; every rule names the

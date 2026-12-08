@@ -8,6 +8,17 @@ license = "AGPL-3.0-only"
 repository = "https://github.com/pilgrimagesoftware/Knot-App"
 rust-version = "1.100.1"
 
+# Lints with no occurrences in the workspace, denied so none appear. Lints
+# that still have occurrences are counted instead, and may only go down: see
+# scripts/clippy-ratchet.sh and ci/clippy-baseline.*.json.
+[workspace.lints.clippy]
+await_holding_lock = "deny"
+await_holding_refcell_ref = "deny"
+let_underscore_future = "deny"
+dbg_macro = "deny"
+todo = "deny"
+unimplemented = "deny"
+
 [workspace.dependencies]
 # Time zones for a session limit's reset time (#368): reads the system's
 # zone database, so "5:20pm (America/Los_Angeles)" resolves to an instant.

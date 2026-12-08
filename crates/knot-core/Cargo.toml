@@ -21,3 +21,6 @@ knot-library = { path = "../knot-library" }
 
 [dev-dependencies]
 tempfile.workspace = true
+
+[lints]
+workspace = true

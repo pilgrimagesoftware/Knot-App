@@ -1,0 +1,8 @@
+{
+  "expect_used": 91,
+  "let_underscore_must_use": 143,
+  "pedantic": 1489,
+  "print_stderr": 126,
+  "print_stdout": 16,
+  "unwrap_used": 74
+}
