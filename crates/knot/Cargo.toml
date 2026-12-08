@@ -44,7 +44,7 @@ markdown.workspace = true
 gpui-kit = "=0.12.0"
 unicode-segmentation = "1.13"
 # The Report an Issue dialog. It pins the same `gpui-kit` as above.
-postillion = { git = "https://github.com/pilgrimagesoftware/Postillion", tag = "v0.3.0" }
+postillion = { git = "https://github.com/pilgrimagesoftware/Postillion", tag = "v0.3.1" }
 # `local-offset` so a message's timestamp tooltip reads in the user's own
 # time zone rather than UTC.
 time = { workspace = true, features = ["local-offset"] }

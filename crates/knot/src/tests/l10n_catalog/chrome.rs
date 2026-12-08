@@ -36,6 +36,11 @@ fn report_issue_labels_resolve() {
 
     for key in ["menu.help.report_issue",
                 TITLE,
+                KIND_LABEL,
+                DIAGNOSTICS_LABEL,
+                DIAGNOSTICS_HINT,
+                LOGS_LABEL,
+                SCREENSHOTS_LABEL,
                 SUBJECT_LABEL,
                 SUBJECT_PLACEHOLDER,
                 DESCRIPTION_LABEL,
