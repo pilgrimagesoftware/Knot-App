@@ -5,6 +5,7 @@
 mod agents;
 mod args;
 mod autopilot;
+mod blocking_work;
 mod catalog;
 mod checklist;
 mod confirm;
@@ -178,19 +179,23 @@ impl McpToolCatalog {
         self
     }
 
-    fn persist_agent_state(&self) -> Result<()> {
-        let agents = self.agents.lock();
-        let settings = self.settings.lock();
-        let Some(settings) = settings.as_ref()
-        else {
-            return Ok(());
+    /// The settings with the store's agents and workspaces copied in,
+    /// installed and ready to write, or `None` when no settings are attached.
+    ///
+    /// The roster is copied under the store's lock and the lock released
+    /// before anything else: the settings are installed, and the caller
+    /// writes them, with no lock held.
+    fn updated_settings(&self) -> Option<std::sync::Arc<knot_core::Settings>> {
+        let settings = self.settings.lock().clone()?;
+        let restore_conversation = settings.read().restore_conversation_on_launch;
+        let (agents, workspaces) = {
+            let store = self.agents.lock();
+            (store.saved_agents(restore_conversation), store.saved_workspaces())
         };
-        let installed = settings.write(|settings| {
-                                    settings.saved_agents =
-                                agents.saved_agents(settings.restore_conversation_on_launch);
-                                    settings.saved_workspaces = agents.saved_workspaces();
-                                });
-        Ok(installed.persist_roster()?)
+        Some(settings.write(|settings| {
+                         settings.saved_agents.clone_from(&agents);
+                         settings.saved_workspaces.clone_from(&workspaces);
+                     }))
     }
 
     fn tracker_for(&self, id: Uuid, agent_type: &str) -> bool {
