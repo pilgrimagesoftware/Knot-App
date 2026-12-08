@@ -2,6 +2,7 @@
 
 mod compact;
 mod fixture;
+mod permission_labels;
 mod permission_prompt;
 mod rows;
 mod shell;

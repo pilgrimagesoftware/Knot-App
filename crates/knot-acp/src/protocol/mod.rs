@@ -18,7 +18,8 @@ pub use json_rpc::{
     IncomingMessage, JsonRpcErrorPayload, JsonRpcNotification, JsonRpcRequest, JsonRpcResponse,
 };
 pub use permission::{
-    PermissionDecision, PermissionOption, PermissionOptionKind, PermissionRequest,
+    PermissionDecision, PermissionOption, PermissionOptionKind, PermissionOutcome,
+    PermissionRequest,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};

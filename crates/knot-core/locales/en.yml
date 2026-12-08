@@ -158,6 +158,18 @@ panel:
   turn_stopped_other: "Turn stopped: %{reason}"
   allow: "Allow"
   deny: "Deny"
+  # The inline permission prompt. The title and detail carry the agent's own
+  # text, escaped; each button says what its option's kind means.
+  permission_requested_for: "Permission requested for %{title}"
+  permission_detail: "%{kind}: %{input}"
+  # Above options the agent sent without saying what each does: their
+  # buttons carry the agent's own words.
+  permission_agent_options: "The agent didn't say what these options do. Each button shows the agent's own words."
+  permission_kind:
+    allow_once: "Allow once"
+    allow_always: "Always allow"
+    reject_once: "Deny"
+    reject_always: "Always deny"
   question_submit: "Submit"
   question_skip: "Skip"
   question_other: "Other"

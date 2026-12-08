@@ -335,7 +335,10 @@ impl ToolCatalog for McpToolCatalog {
         if let Some(refused) = refused {
             return refused;
         }
-        let result = self.call(name, arguments).await;
+        // The confirmation dialog names the agent asking: the one this
+        // connection is bound to, else the one the arguments name.
+        let result = self.call_for(name, arguments, caller.agent.or(claimed))
+                         .await;
         if name == consts::REGISTER_AGENT
            && result.is_error.is_none()
            && caller.agent.is_none()
@@ -361,9 +364,18 @@ impl ToolCatalog for McpToolCatalog {
     }
 
     async fn call(&self, name: &str, arguments: serde_json::Value) -> ToolCallResult {
+        self.call_for(name, arguments, None).await
+    }
+}
+
+impl McpToolCatalog {
+    /// Runs tool `name` for `requester`, the agent the call comes from when
+    /// the connection says so; without one, the agent the arguments name.
+    async fn call_for(&self, name: &str, arguments: serde_json::Value, requester: Option<Uuid>)
+                      -> ToolCallResult {
         // Before any lock is taken for the tool itself: the wait can last
         // until the user answers.
-        if let Some(refused) = self.unconfirmed(name, &arguments).await {
+        if let Some(refused) = self.unconfirmed(name, &arguments, requester).await {
             return refused;
         }
         let result = match name {

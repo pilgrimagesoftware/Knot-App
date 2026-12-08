@@ -131,3 +131,17 @@ fn the_url_goes_when_its_link_is_no_longer_drawn(cx: &mut TestAppContext) {
 
     assert!(!tooltip_shown(&mut cx));
 }
+
+/// The tooltip shows where the link goes: a right-to-left override or a
+/// zero-width space is written out, not obeyed or hidden.
+#[test]
+fn the_tooltip_writes_out_invisible_and_reordering_characters() {
+    let shown = super::tooltip_text("https://exa\u{200b}mple.com/\u{202e}fdp.exe");
+
+    assert!(!shown.contains('\u{202e}') && !shown.contains('\u{200b}'),
+            "{shown}");
+    assert!(shown.contains("\\u{202e}") && shown.contains("\\u{200b}"),
+            "{shown}");
+    assert_eq!(super::tooltip_text("https://example.com/a"),
+               "https://example.com/a");
+}

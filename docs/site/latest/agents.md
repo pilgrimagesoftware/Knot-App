@@ -276,7 +276,15 @@ input and output. An agent that doesn't report its context usage gets only the e
 reads low for a turn that mostly thinks.
 
 A permission request appears inline with its options as buttons, names the tool it is for, and
-blocks further prompts until you answer. A message sent while a response is in progress is queued
+blocks further prompts until you answer. Under the name it shows what kind of tool it is and what it
+would run, such as `execute: cargo test`. Each button says what answering with it does - Allow once,
+Always allow, Deny - whatever the agent called the option; point at a button to see the agent's own
+wording. Text from the agent is shown on one line and shortened if long, and characters that could
+hide or reorder it, such as right-to-left overrides or zero-width spaces, are written out (`\u{202e}`).
+If an agent's options don't say what they do, each is offered by its name and none is preselected;
+the prompt notes that these are the agent's own words, and the Allow key leaves the request for you
+to choose. Unless one of them is plainly a refusal (named "Deny", "Reject" or "No"), Knot adds its own
+Deny, which refuses without picking any of the agent's options. A message sent while a response is in progress is queued
 and delivered when the turn ends; a stop control interrupts the active turn.
 
 For an agent that can take a message mid-turn - Claude, Codex and opencode advertise it - a queued
@@ -302,7 +310,8 @@ beside them.
 
 Resting the pointer on a link in a response, or in a Markdown pane, shows the address it goes to
 beside the pointer, so you can see where a link leads before you click it.
-Clicking opens web links (`http` and `https`) in your browser. Knot does not open any other kind of
+Clicking opens web links (`http` and `https`) in your browser, unless the address holds a hidden or
+reordering character, which the tooltip then shows written out. Knot does not open any other kind of
 link from a reply or a Markdown pane - a `file:` link, another application's link, a bare path - and
 shows a notice with the address instead, so you can open it yourself if you meant to.
 
