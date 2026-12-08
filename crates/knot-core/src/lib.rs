@@ -10,6 +10,7 @@ rust_i18n::i18n!("locales", fallback = "en");
 pub mod agent_type;
 pub mod cache_dir;
 pub mod consts;
+pub mod credential;
 pub mod error;
 pub mod exec_path;
 pub mod folder_name;

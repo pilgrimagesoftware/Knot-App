@@ -198,3 +198,64 @@ fn nothing_counts_between_turns() {
     state.push_user_message("go".to_string());
     assert_eq!(tokens_now(&state), 0);
 }
+
+/// The running total, kept by recounting only what each update carried,
+/// equals measuring every card whole after each step (the security review's
+/// LOW 5: counting each update's whole card was quadratic for streamed
+/// output). Covers a start with input, streamed output replacing itself,
+/// input arriving late, an appended result and an appended diff - with and
+/// without input, where a diff counts only without.
+#[test]
+fn the_running_count_matches_measuring_every_card_whole() {
+    fn whole(state: &PanelState) -> usize {
+        state.messages
+             .iter()
+             .filter_map(|message| match message {
+                 crate::panel_state::PanelMessage::ToolCall(card) => Some(tool_call_chars(card)),
+                 _ => None,
+             })
+             .sum()
+    }
+    fn check(state: &PanelState, step: &str) {
+        assert_eq!(state.turn_tally.tool_total, whole(state), "after {step}");
+    }
+
+    let mut state = PanelState::new();
+    state.push_user_message("go".to_string());
+
+    tool_call_starts(&mut state,
+                     "a",
+                     serde_json::json!({ "command": "make test", "note": "é" }));
+    check(&state, "a start with input");
+    for output in ["line 1", "line 1\nline 2", "line 1\nline 2\nline 3 ✓"] {
+        tool_output_so_far(&mut state, "a", output);
+        check(&state, "output replacing itself");
+    }
+
+    state.apply(SessionEvent::Update(SessionUpdate::ToolCallStart { tool_call_id: "b".to_owned(),
+                                                                    kind:         "edit".to_owned(),
+                                                                    title:        "Edit".to_owned(),
+                                                                    status:
+                                                                        "pending".to_owned(),
+                                                                    content:      Vec::new(),
+                                                                    raw_input:    None,
+                                                                    meta:         None, }));
+    state.apply(SessionEvent::Update(SessionUpdate::Diff { path: "src/lib.rs".to_owned(),
+                                                           diff: "fn new() {}".to_owned(), }));
+    check(&state, "a diff on a call with no input");
+    state.apply(SessionEvent::Update(SessionUpdate::ToolCallUpdate {
+                    tool_call_id: "b".to_owned(),
+                    status:       None,
+                    title:        None,
+                    content:      Vec::new(),
+                    raw_input:    Some(serde_json::json!({ "path": "src/lib.rs" })),
+                    meta:         None,
+                }));
+    check(&state, "input arriving after a diff");
+    state.apply(SessionEvent::Update(SessionUpdate::ToolCallResult {
+                    tool_call_id: "a".to_owned(),
+                    output:       serde_json::json!({ "exit": 0 }),
+                }));
+    check(&state, "an appended result");
+    assert!(state.turn_tally.tool_total > 0);
+}

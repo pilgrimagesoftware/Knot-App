@@ -335,7 +335,10 @@ impl ToolCatalog for McpToolCatalog {
         if let Some(refused) = refused {
             return refused;
         }
-        let result = self.call(name, arguments).await;
+        // The confirmation dialog names the agent asking: the one this
+        // connection is bound to, else the one the arguments name.
+        let result = self.call_for(name, arguments, caller.agent.or(claimed))
+                         .await;
         if name == consts::REGISTER_AGENT
            && result.is_error.is_none()
            && caller.agent.is_none()
@@ -361,9 +364,18 @@ impl ToolCatalog for McpToolCatalog {
     }
 
     async fn call(&self, name: &str, arguments: serde_json::Value) -> ToolCallResult {
+        self.call_for(name, arguments, None).await
+    }
+}
+
+impl McpToolCatalog {
+    /// Runs tool `name` for `requester`, the agent the call comes from when
+    /// the connection says so; without one, the agent the arguments name.
+    async fn call_for(&self, name: &str, arguments: serde_json::Value, requester: Option<Uuid>)
+                      -> ToolCallResult {
         // Before any lock is taken for the tool itself: the wait can last
         // until the user answers.
-        if let Some(refused) = self.unconfirmed(name, &arguments).await {
+        if let Some(refused) = self.unconfirmed(name, &arguments, requester).await {
             return refused;
         }
         let result = match name {
@@ -387,13 +399,9 @@ impl ToolCatalog for McpToolCatalog {
                                                                       &arguments),
             consts::LIST_REPOS => repos::list_repos(&self.repos.borrow()),
             consts::LIST_WORKTREES => repos::list_worktrees(&self.repos.borrow(), &arguments),
-            consts::CREATE_AGENT => {
-                let mut bench_agents = self.bench_agents.lock();
-                bench_agents.retain(|bench| std::path::Path::new(&bench.folder).is_dir());
-                agents::create_agent(&mut self.agents.lock(), &arguments, &bench_agents)
-            }
+            consts::CREATE_AGENT => self.create_agent_unlocked(&arguments).await,
             consts::CLOSE_AGENT => agents::close_agent(&mut self.agents.lock(), &arguments),
-            consts::CREATE_WORKTREE => repos::create_worktree(&arguments),
+            consts::CREATE_WORKTREE => self.create_worktree_unlocked(&arguments).await,
             consts::SET_STATUS => agents::set_status(&mut self.agents.lock(), &arguments),
             consts::SET_WORKING_DIRECTORY => {
                 agents::set_working_directory(&mut self.agents.lock(), &arguments)
@@ -429,11 +437,8 @@ impl ToolCatalog for McpToolCatalog {
             }
             other => ToolCallResult::error(format!("unknown tool: {other}")),
         };
-        if result.is_error.is_none()
-           && mutates_agent_state(name)
-           && let Err(error) = self.persist_agent_state()
-        {
-            return ToolCallResult::error(format!("Failed to persist agent state: {error}"));
+        if result.is_error.is_none() && mutates_agent_state(name) {
+            return self.persist_after(result).await;
         }
         result
     }

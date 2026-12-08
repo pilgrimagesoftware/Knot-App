@@ -61,6 +61,8 @@ fn permission(rpc_id: i64) -> PermissionRequest {
     PermissionRequest { rpc_id:          json!(rpc_id),
                         tool_call_id:    "tc1".to_owned(),
                         tool_call_title: None,
+                        tool_kind:       None,
+                        raw_input:       None,
                         options:         Vec::new(), }
 }
 

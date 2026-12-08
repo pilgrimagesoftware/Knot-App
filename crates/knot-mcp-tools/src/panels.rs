@@ -44,6 +44,14 @@ pub fn view_mermaid(store: &mut AgentStore, arguments: &serde_json::Value) -> To
         Ok(v) => v,
         Err(err) => return err,
     };
+    // Refused here rather than stored and then not drawn: the agent learns
+    // at once, and nothing that large reaches the pane.
+    let limit = knot_core::consts::MERMAID_MAX_SOURCE_BYTES;
+    if source.len() > limit {
+        return ToolCallResult::error(format!("The diagram source is {} bytes; the limit is {limit}. \
+                                              Send a smaller diagram.",
+                                             source.len()));
+    }
 
     let Some(agent) = find_by_name_or_id(store, agent_id_str)
     else {
@@ -118,6 +126,25 @@ mod tests {
         let agent = store.agent(id).unwrap();
         assert_eq!(agent.mermaid_source.as_deref(), Some("graph TD; A-->B;"));
         assert_eq!(agent.mermaid_title.as_deref(), Some("Flow"));
+    }
+
+    /// A source over the limit is refused and nothing is stored, so the pane
+    /// never holds it.
+    #[test]
+    fn view_mermaid_refuses_a_source_over_the_limit() {
+        let mut store = AgentStore::new();
+        let id = store.create("/tmp/a", CreateOptions::default());
+        let at_limit = "x".repeat(knot_core::consts::MERMAID_MAX_SOURCE_BYTES);
+        let over = format!("{at_limit}x");
+
+        let refused = view_mermaid(&mut store,
+                                   &json!({"agentId": id.to_string(), "source": over}));
+        assert_eq!(refused.is_error, Some(true));
+        assert_eq!(store.agent(id).unwrap().mermaid_source, None);
+
+        let accepted = view_mermaid(&mut store,
+                                    &json!({"agentId": id.to_string(), "source": at_limit}));
+        assert_eq!(accepted.is_error, None, "the limit itself is accepted");
     }
 
     /// The two tools are independent: showing a diagram does not close the

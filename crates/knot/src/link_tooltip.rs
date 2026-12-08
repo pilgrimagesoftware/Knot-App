@@ -51,8 +51,15 @@ impl Render for LinkLabel {
 
 /// The label for a link to `url`.
 pub(crate) fn link_label(url: &SharedString, _window: &mut Window, cx: &mut App) -> AnyView {
-    let url = url.clone();
-    cx.new(|_| LinkLabel(url)).into()
+    let text = tooltip_text(url);
+    cx.new(|_| LinkLabel(text)).into()
+}
+
+/// What the tooltip shows for `url`: the address with every character that
+/// could hide or reorder part of it written out, so it reads as where the
+/// link goes - the same escaping as the notice a refused link raises.
+pub(crate) fn tooltip_text(url: &str) -> SharedString {
+    knot_git::visible(url).into()
 }
 
 #[cfg(test)]

@@ -8,6 +8,8 @@ pub(super) fn permission_request() -> PermissionRequest {
     PermissionRequest { rpc_id:          serde_json::json!(1),
                         tool_call_id:    "tc1".to_string(),
                         tool_call_title: None,
+                        tool_kind:       None,
+                        raw_input:       None,
                         options:         Vec::new(), }
 }
 

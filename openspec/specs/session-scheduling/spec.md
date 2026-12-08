@@ -62,13 +62,44 @@ and a time that occurs twice SHALL run once.
 A run SHALL be skipped, and recorded as skipped with the reason, when the
 agent is busy: it has a turn in progress, a pending permission request, a
 pending question card, a queued prompt, or an unanswered message it holds.
-The next occurrence is unaffected.
+A turn in progress is not waited for (#553): a start when it ended would
+replace the conversation the user was in all the same.
+
+A run SHALL also be skipped when the agent's live session started, or
+finished a turn, within 30 minutes before the run was due
+(`SCHEDULE_RECENT_ACTIVITY`): the session is in use, and a new conversation
+would replace one the user is working in. Only a live session counts: one
+whose adapter has ended, crashed or exited is not running, and the run
+starts it. A session idle for longer SHALL be started as configured.
+
+Each skip SHALL be logged, and a skip for a turn in progress or for recent
+activity SHALL be noted in the agent's conversation. The next occurrence is
+unaffected.
 
 #### Scenario: Busy at run time
 
 - **WHEN** a run comes due while the agent is working
-- **THEN** the turn continues, no new conversation is started, and the run
-  is recorded as skipped
+- **THEN** the turn continues, no new conversation is started, the run is
+  recorded as skipped, and the conversation notes "Scheduled start at 08:00
+  skipped: a turn was in progress"
+
+#### Scenario: Started by hand shortly before the run
+
+- **WHEN** the agent was started by hand at 07:53, its startup prompt's turn
+  ended at 07:57, and its 08:00 run comes due with nothing in progress
+- **THEN** the run is skipped because the session was in use, the
+  conversation notes "Scheduled start at 08:00 skipped: session active since
+  07:57", and the session continues
+
+#### Scenario: Idle for longer than the window
+
+- **WHEN** the agent's session last finished a turn 31 minutes before its run
+- **THEN** the run starts the agent in a new conversation, as configured
+
+#### Scenario: A session whose adapter ended
+
+- **WHEN** the agent's adapter exited 5 minutes before its run
+- **THEN** the session is not live, so the run starts the agent
 
 #### Scenario: An unanswered brief
 

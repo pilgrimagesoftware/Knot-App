@@ -21,6 +21,7 @@ mod find_text;
 mod markdown_rows;
 mod message;
 mod panel_list;
+mod permission_prompt;
 mod pin_strip;
 mod pins;
 mod question_card;

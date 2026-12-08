@@ -8,6 +8,7 @@
 //! (see `knot-agent-launch`'s adapter registry for that).
 
 mod client;
+mod consts;
 mod error;
 mod protocol;
 mod transport;
@@ -18,6 +19,6 @@ pub use protocol::steering::SteerOutcome;
 pub use protocol::{
     AgentCapabilities, AgentInfo, AnswerValue, Choice, ConfigOption, ConfigOptionValue, FieldKind,
     FormAnswer, FormField, MCP_SERVER_NAME, PermissionDecision, PermissionOption,
-    PermissionOptionKind, PermissionRequest, QuestionRequest, SessionUpdate, StopReason,
-    ToolCallContent,
+    PermissionOptionKind, PermissionOutcome, PermissionRequest, QuestionRequest, SessionUpdate,
+    StopReason, ToolCallContent,
 };

@@ -44,6 +44,7 @@ pub(in crate::workspace_window) const PERMISSION_SELECTOR_ID: &str =
     "panel-permission-mode-selector";
 
 // Widened for `find_bar`'s tests, which build their conversation on the same
-// connected fake session.
+// connected fake session, and the scheduled-run tests, which read a live
+// session's activity from one (#553).
 #[cfg(test)]
-pub(in crate::workspace_window::panel) mod tests;
+pub(in crate::workspace_window) mod tests;

@@ -35,6 +35,10 @@ format (bidirectional and zero-width) and otherwise invisible characters
 appear written out rather than obeyed. The repository trust banner SHALL show
 git configuration values through the same escaping.
 
+The requesting agent SHALL be the agent the connection is bound to, else the
+agent the call names, by name or by id. A call that needs confirmation and
+names no agent SHALL be refused without a dialog.
+
 A request whose call has stopped waiting SHALL NOT be offered for approval: it
 SHALL leave the queue when it times out, SHALL NOT be opened afterwards, and a
 dialog already open for it SHALL say that the request expired and SHALL NOT
@@ -57,6 +61,16 @@ accept Allow.
 - **WHEN** the confirmation's timeout passes with its dialog still open
 - **THEN** the call fails with a tool error, the dialog says the request
   expired, and clicking Allow neither answers nor closes it
+
+#### Scenario: The requester named by name
+
+- **WHEN** a call that needs confirmation names its agent by name
+- **THEN** the dialog names that agent
+
+#### Scenario: No requester
+
+- **WHEN** a call that needs confirmation names no agent
+- **THEN** it is refused without a dialog and nothing is created
 
 #### Scenario: A plain shell needs no confirmation
 

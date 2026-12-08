@@ -107,6 +107,20 @@ the setting changes.
 - **WHEN** the indicator is shown animating and then shown held still
 - **THEN** it occupies the same space in both cases
 
+### Requirement: A link shows and opens only the address it is
+
+A link in rendered Markdown SHALL open only when it is an `http` or `https`
+address with a host and holds no whitespace, control, format (bidirectional
+and zero-width) or otherwise invisible character; any other link SHALL be
+refused with a notice showing its address escaped. The address shown beside
+the pointer SHALL be escaped the same way.
+
+#### Scenario: A reordered address
+
+- **WHEN** a link's address holds a right-to-left override
+- **THEN** clicking it opens nothing, and the address beside the pointer shows
+  the override written out
+
 ### Requirement: A reply's code-span-only lines stay on their own line
 
 In an agent's reply, a line that holds nothing but one inline code span SHALL

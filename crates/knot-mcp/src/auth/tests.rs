@@ -286,3 +286,15 @@ fn the_redaction_pattern_names_every_prefix() {
     assert!(!pattern.starts_with("\\b"),
             "no word boundary: a credential glued to a word is still caught");
 }
+
+/// The shared redaction pattern is built from `knot-core`'s prefix list;
+/// every kind issued here must be on it, or its credentials would not be
+/// redacted.
+#[test]
+fn every_kind_is_on_the_shared_prefix_list() {
+    let shared = knot_core::consts::CREDENTIAL_PREFIXES;
+    for kind in CredentialKind::ALL {
+        assert!(shared.contains(&kind.prefix()), "{kind:?} is not redacted");
+    }
+    assert_eq!(shared.len(), CredentialKind::ALL.len());
+}

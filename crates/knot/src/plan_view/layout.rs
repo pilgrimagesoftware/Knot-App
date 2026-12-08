@@ -112,12 +112,17 @@ pub struct Layout {
 /// count, so a cyclic document - which the plan emitter cannot produce but
 /// a hand-written `view-mermaid` call can - settles instead of recursing
 /// forever.
+///
+/// Each depth is also capped at the node count less one, the deepest an
+/// acyclic graph can go. Without it a cycle raised its depths on every pass,
+/// to about the node count squared, and the layout made that many columns.
 fn depths(graph: &PlanGraph) -> Vec<usize> {
+    let deepest = graph.nodes.len().saturating_sub(1);
     let mut depths = vec![0usize; graph.nodes.len()];
     for _ in 0..graph.nodes.len() {
         let mut changed = false;
         for (from, to) in &graph.edges {
-            let candidate = depths[*from] + 1;
+            let candidate = (depths[*from] + 1).min(deepest);
             if candidate > depths[*to] {
                 depths[*to] = candidate;
                 changed = true;

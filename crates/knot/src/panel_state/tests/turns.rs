@@ -87,6 +87,8 @@ fn permission_request_is_pending_until_resolved() {
     let request = PermissionRequest { rpc_id:          json!(1),
                                       tool_call_id:    "tc1".to_string(),
                                       tool_call_title: None,
+                                      tool_kind:       None,
+                                      raw_input:       None,
                                       options:         Vec::new(), };
 
     state.apply(SessionEvent::PermissionRequest(request.clone()));
