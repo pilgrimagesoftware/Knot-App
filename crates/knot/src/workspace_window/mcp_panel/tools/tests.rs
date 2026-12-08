@@ -51,7 +51,7 @@ fn knot_row() -> SectionRow {
 fn knot_row_in(state: knot_mcp::ServerState) -> SectionRow {
     SectionRow::Knot(KnotRow { state,
                                url: "http://127.0.0.1:8767/mcp".to_owned(),
-                               also_configured: false })
+                               cli_copies: Vec::new() })
 }
 
 #[test]

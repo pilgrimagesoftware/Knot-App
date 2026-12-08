@@ -37,6 +37,8 @@ uuid.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 regex.workspace = true
+# Quoting the removal commands the MCP section's confirmation shows (#549).
+shell-words.workspace = true
 markdown.workspace = true
 # Exact pin: Fernrohr pins the same release, and a terminal view shared with it
 # only works if both apps resolve the same `gpui`. Bump the two together, and
