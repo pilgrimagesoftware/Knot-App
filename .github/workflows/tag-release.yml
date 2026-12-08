@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   tag-release:
-    uses: pilgrimagesoftware/github-actions/.github/workflows/rust-tag-release.yaml@master
+    uses: pilgrimagesoftware/github-actions/.github/workflows/rust-tag-release.yaml@7d27c46ad9f99909c29c47d6054c763d8382a82e # master
     with:
       release-branch: main
     secrets:
