@@ -153,15 +153,11 @@ pub(super) fn copy_stamped(input: impl Read, mut output: impl Write, drained: &D
 }
 
 #[cfg(unix)]
-/// How far past the cap a line is read before it is cut: the longest
-/// credential prefix and the 16 characters the pattern needs after it, so a
-/// credential starting before the cut is redacted rather than cut short.
+/// How far past the cap a line is read before it is cut, so a credential
+/// starting before the cut is redacted rather than cut short - the shared
+/// margin from `knot_core::credential`.
 fn redaction_margin() -> usize {
-    knot_mcp::CredentialKind::ALL.iter()
-                                 .map(|kind| kind.prefix().len())
-                                 .max()
-                                 .unwrap_or(0)
-    + 16
+    knot_core::credential::redaction_margin()
 }
 
 #[cfg(unix)]

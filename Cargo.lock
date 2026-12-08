@@ -4282,7 +4282,9 @@ dependencies = [
 name = "knot-acp"
 version = "1.45.0"
 dependencies = [
+ "knot-core",
  "parking_lot 0.13.0",
+ "regex",
  "serde",
  "serde_json",
  "tempfile",
