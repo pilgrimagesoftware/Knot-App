@@ -144,3 +144,56 @@ fn a_scheduled_run_activates_a_stopped_agent_and_restarts_it_once(cx: &mut TestA
     assert_ne!(agent.restart_token, token, "it was restarted");
     assert_eq!(agent.acp_session_id, None, "in a new conversation");
 }
+
+/// #553 review: where a scheduled run reads the session's last activity, in
+/// a window over a connected fake session - its start before any turn, its
+/// last turn's end once one has ended, and nothing once the adapter has
+/// ended or with no session at all.
+#[gpui_kit::test]
+fn the_last_activity_is_the_live_sessions_start_then_its_last_turn_end(cx: &mut TestAppContext) {
+    use crate::panel_session::PanelSessionSlot;
+
+    let mut fixture = fixture(cx);
+    let id = fixture.agent;
+    let last_active = |fixture: &mut Fixture| {
+        fixture.view.read_with(&fixture.window, |view, _| {
+                        view.scheduled_run_last_active(id)
+                    })
+    };
+    assert_eq!(last_active(&mut fixture), None, "no session");
+
+    let runtime = tokio::runtime::Runtime::new().expect("a tokio runtime");
+    let slot = crate::workspace_window::panel::input::tests::ready_slot(&runtime);
+    let (state, started) = match &*slot.lock() {
+        PanelSessionSlot::Ready(handle) => (handle.state(), handle.started_at()),
+        _ => unreachable!("ready_slot is ready"),
+    };
+    fixture.view.update(&mut fixture.window, |view, _| {
+                    view.panel_sessions.insert(id, Arc::clone(&slot));
+                });
+    assert_eq!(last_active(&mut fixture),
+               jiff::Timestamp::try_from(started).ok(),
+               "before any turn: when the session started");
+
+    state.lock().push_user_message("go".to_owned());
+    assert_eq!(fixture.blocker(),
+               Some(knot_core::schedule::SkipReason::TurnInProgress),
+               "a turn in progress is what a run finds busy");
+    std::thread::sleep(std::time::Duration::from_millis(5));
+    state.lock()
+         .apply(knot_acp::SessionEvent::Update(knot_acp::SessionUpdate::TurnEnd {
+             stop_reason: knot_acp::StopReason::EndTurn,
+         }));
+    let ended = state.lock()
+                     .turn_ended_at
+                     .expect("the turn's end is recorded");
+    assert!(ended > started);
+    assert_eq!(last_active(&mut fixture),
+               jiff::Timestamp::try_from(ended).ok(),
+               "after a turn: when it ended");
+
+    state.lock().ended = Some(knot_acp::SessionEndCause::ProcessExited { code: Some(1) });
+    assert_eq!(last_active(&mut fixture),
+               None,
+               "an ended session is not live");
+}

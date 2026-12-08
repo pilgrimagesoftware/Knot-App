@@ -10,7 +10,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use knot_mcp_probe::{Inventory, ProbeError};
+use knot_mcp_probe::{ConfigScope, Inventory, ProbeError, RemovalOutcome, ScopedRemoval};
 use parking_lot::Mutex;
 use uuid::Uuid;
 
@@ -20,7 +20,16 @@ use super::tools::{ToolsKey, ToolsState};
 pub(crate) type InFlight = Arc<Mutex<BTreeSet<Uuid>>>;
 
 /// Where a finished probe reports, and the main thread drains.
-pub(crate) type ProbeResults = Arc<Mutex<Vec<(Uuid, Result<Inventory, ProbeError>)>>>;
+pub(crate) type ProbeResults = Arc<Mutex<Vec<ProbeReport>>>;
+
+/// One finished probe, and the removals that ran before it and failed.
+#[derive(Debug)]
+pub(crate) struct ProbeReport {
+    pub(crate) agent:           Uuid,
+    pub(crate) outcome:         Result<Inventory, ProbeError>,
+    /// Each scope whose removal failed (#549). Empty for a plain probe.
+    pub(crate) removals_failed: Vec<(ConfigScope, ProbeError)>,
+}
 
 /// A claim on one agent's probe, released when it drops.
 ///
@@ -47,9 +56,13 @@ impl ProbeClaim {
                                                       reported: false })
     }
 
-    /// Reports this probe's outcome, consuming the claim.
-    pub(crate) fn report(mut self, outcome: Result<Inventory, ProbeError>) {
-        self.results.lock().push((self.agent, outcome));
+    /// Reports a removal and the probe that followed it, consuming the claim.
+    pub(crate) fn report_removal(mut self, outcome: RemovalOutcome) {
+        self.results
+            .lock()
+            .push(ProbeReport { agent:           self.agent,
+                                outcome:         outcome.inventory,
+                                removals_failed: outcome.failed, });
         self.reported = true;
     }
 }
@@ -59,11 +72,35 @@ impl Drop for ProbeClaim {
         if !self.reported {
             let unfinished = ProbeError::Io { program: String::new(),
                                               message: "the probe did not finish".to_owned(), };
-            self.results.lock().push((self.agent, Err(unfinished)));
+            self.results
+                .lock()
+                .push(ProbeReport { agent:           self.agent,
+                                    outcome:         Err(unfinished),
+                                    removals_failed: Vec::new(), });
         }
 
         self.in_flight.lock().remove(&self.agent);
     }
+}
+
+/// Claims `agent`'s probe for `section`, handing back the claim and the
+/// removal to run before it - or `None` when a probe is already running, in
+/// which case the section yields to it
+/// ([`McpSection::yield_to_running_probe`]): a plain request is answered by the
+/// running probe, a removal waits.
+///
+/// The one way the window starts a probe, so the rule about a removal and a
+/// running probe is the claim's, and its test drives the claim itself.
+pub(crate) fn claim_probe(section: &mut McpSection, in_flight: &InFlight,
+                          results: &ProbeResults, agent: Uuid)
+                          -> Option<(ProbeClaim, Vec<ScopedRemoval>)> {
+    let Some(claim) = ProbeClaim::claim(in_flight, results, agent)
+    else {
+        section.yield_to_running_probe();
+        return None;
+    };
+    section.take_request();
+    Some((claim, section.take_removal()))
 }
 
 /// One agent's MCP section.
@@ -74,6 +111,13 @@ pub(crate) struct McpSection {
     pub(crate) expanded: bool,
     /// A probe is wanted and has not been started.
     requested:           bool,
+    /// Commands to run before that probe: a confirmed removal of a server
+    /// from the agent's configuration (#549). Run in the probe's own task so
+    /// its outcome lands the way a probe's does.
+    removal:             Vec<ScopedRemoval>,
+    /// The scopes the last removal failed in, and why - shown on Knot's row
+    /// until the next removal is asked for.
+    removals_failed:     Vec<(ConfigScope, String)>,
     /// A probe has been asked for at least once since this section appeared,
     /// so becoming visible again does not re-ask.
     ever_requested:      bool,
@@ -109,6 +153,64 @@ impl McpSection {
     /// delegated terminal exits.
     pub(crate) fn request(&mut self) {
         self.requested = true;
+    }
+
+    /// Asks for `removal` to run, followed by a probe that shows its result.
+    pub(crate) fn request_removal(&mut self, removal: Vec<ScopedRemoval>) {
+        self.removal = removal;
+        self.removals_failed.clear();
+        self.requested = true;
+    }
+
+    /// Answers a request that found a probe already running.
+    ///
+    /// A plain request is dropped: the running probe's result answers it
+    /// too. A removal is kept for the next tick, since the running probe does
+    /// not perform it (#549) - dropping it would lose a change the user
+    /// confirmed.
+    pub(crate) fn yield_to_running_probe(&mut self) {
+        if !self.has_removal() {
+            self.take_request();
+        }
+    }
+
+    /// Records which scopes the last removal failed in.
+    pub(crate) fn set_removals_failed(&mut self, failed: Vec<(ConfigScope, ProbeError)>) {
+        self.removals_failed = failed.into_iter()
+                                     .map(|(scope, error)| (scope, error.to_string()))
+                                     .collect();
+    }
+
+    /// The scopes the last removal failed in, and why.
+    pub(crate) fn removals_failed(&self) -> &[(ConfigScope, String)] {
+        &self.removals_failed
+    }
+
+    /// Forgets the failed scopes once the latest listing no longer holds a
+    /// copy of the server at `knot_url`: the copy is gone - removed by hand,
+    /// say - and "could not remove" would stay on Knot's row all session.
+    pub(crate) fn forget_failures_without_copy(&mut self, knot_url: &str) {
+        let copy_listed = self.inventory.as_ref().is_some_and(|inventory| {
+                                                     inventory.rows().iter().any(|row| {
+                                                         knot_mcp_probe::same_endpoint(row.target.full(),
+                                                                                       knot_url)
+                                                     })
+                                                 });
+        if !copy_listed {
+            self.removals_failed.clear();
+        }
+    }
+
+    /// Whether a removal is waiting. A probe already running does not answer
+    /// one, so the request is kept for the next tick rather than dropped.
+    pub(crate) fn has_removal(&self) -> bool {
+        !self.removal.is_empty()
+    }
+
+    /// Takes the waiting removal, once the probe that runs it is certain to
+    /// start.
+    pub(crate) fn take_removal(&mut self) -> Vec<ScopedRemoval> {
+        std::mem::take(&mut self.removal)
     }
 
     /// Whether this section has never asked for anything, and so should on

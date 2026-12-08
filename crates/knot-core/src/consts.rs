@@ -269,3 +269,9 @@ pub const MCP_AGENT_QUERY: &str = "agent";
 /// default branch, so this doesn't rely on `HEAD`.
 pub const KNOT_LIBRARY_REPO: &str = "pilgrimagesoftware/Knot-Library";
 pub const KNOT_LIBRARY_BRANCH: &str = "master";
+
+/// How long before a scheduled run the agent's session counts as in use
+/// (#553): a session that started, or finished a turn, this close to the run
+/// is already doing what the run would start, so the run is skipped rather
+/// than restarting it. Longer idle, and the run reactivates it as configured.
+pub const SCHEDULE_RECENT_ACTIVITY: jiff::SignedDuration = jiff::SignedDuration::from_mins(30);

@@ -4271,6 +4271,7 @@ dependencies = [
  "security-framework",
  "serde",
  "serde_json",
+ "shell-words",
  "tempfile",
  "time",
  "tokio",

@@ -62,5 +62,6 @@ impl WorkspaceWindow {
     }
 }
 
+// Its window fixture is shared with the reply rendering tests.
 #[cfg(test)]
-mod tests;
+pub(in crate::workspace_window::panel) mod tests;
