@@ -96,3 +96,59 @@ fn a_shape_outside_the_dialect_is_not_mistaken_for_a_node() {
     assert!(parse("flowchart LR\n    a(rounded)\n").is_empty());
     assert!(parse("flowchart LR\n    a b[\"spaced id\"]\n").is_empty());
 }
+
+fn nodes(count: usize) -> String {
+    (0..count).map(|index| format!("    n{index}[\"task {index}\"]\n"))
+              .collect()
+}
+
+/// At each limit the diagram parses; one past it, it is marked too large and
+/// nothing of it is kept.
+#[test]
+fn a_diagram_past_a_limit_is_too_large() {
+    use knot_core::consts::{MERMAID_MAX_EDGES, MERMAID_MAX_NODES, MERMAID_MAX_SOURCE_BYTES};
+
+    let at_nodes = parse(&format!("flowchart LR\n{}", nodes(MERMAID_MAX_NODES)));
+    assert!(!at_nodes.too_large);
+    assert_eq!(at_nodes.nodes.len(), MERMAID_MAX_NODES);
+
+    let past_nodes = parse(&format!("flowchart LR\n{}", nodes(MERMAID_MAX_NODES + 1)));
+    assert!(past_nodes.too_large);
+    assert_eq!(past_nodes.nodes.len(), 0);
+
+    let edges: String = (0..=MERMAID_MAX_EDGES).map(|_| "    n0 --> n1\n").collect();
+    let past_edges = parse(&format!("flowchart LR\n{}{edges}", nodes(2)));
+    assert!(past_edges.too_large);
+
+    let past_bytes = parse(&format!("flowchart LR\n%%{}\n", "x".repeat(MERMAID_MAX_SOURCE_BYTES)));
+    assert!(past_bytes.too_large);
+}
+
+/// An edge names the first node declared under its id, as the list scan the
+/// map replaced did.
+#[test]
+fn an_edge_resolves_to_the_first_node_with_its_id() {
+    let graph =
+        parse("flowchart LR\n    a[\"first\"]\n    b[\"b\"]\n    a[\"again\"]\n    a --> b\n");
+
+    assert_eq!(graph.edges, [(0, 1)]);
+}
+
+/// A cyclic diagram at the node limit still lays out: depths settle within
+/// the node count, so the pass count is bounded.
+#[test]
+fn a_cycle_at_the_limit_lays_out() {
+    use knot_core::consts::MERMAID_MAX_NODES;
+
+    let count = MERMAID_MAX_NODES;
+    let ring: String =
+        (0..count).map(|index| format!("    n{index} --> n{}\n", (index + 1) % count))
+                  .collect();
+    let graph = parse(&format!("flowchart LR\n{}{ring}", nodes(count)));
+    assert!(!graph.too_large);
+
+    let laid = crate::plan_view::layout::layout(&graph);
+
+    assert_eq!(laid.cards.len(), count);
+    assert!(laid.cards.iter().all(|card| card.depth <= count));
+}

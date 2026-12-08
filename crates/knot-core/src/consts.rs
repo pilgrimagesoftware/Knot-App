@@ -269,3 +269,15 @@ pub const MCP_AGENT_QUERY: &str = "agent";
 /// default branch, so this doesn't rely on `HEAD`.
 pub const KNOT_LIBRARY_REPO: &str = "pilgrimagesoftware/Knot-Library";
 pub const KNOT_LIBRARY_BRANCH: &str = "master";
+
+/// The largest Mermaid source the `view-mermaid` tool accepts, in bytes, and
+/// the plan pane draws. Shared by both so a diagram the tool stored is one
+/// the pane will try to draw.
+pub const MERMAID_MAX_SOURCE_BYTES: usize = 64 * 1024;
+
+/// The most nodes the plan pane draws. Each is a card on screen, laid out
+/// on the UI thread; a larger diagram is shown as too large instead.
+pub const MERMAID_MAX_NODES: usize = 500;
+
+/// The most edges the plan pane draws.
+pub const MERMAID_MAX_EDGES: usize = 2_000;
