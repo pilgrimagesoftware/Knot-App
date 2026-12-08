@@ -150,3 +150,23 @@ fn a_landed_probe_clears_dismissals_of_connected_servers() {
     assert!(body.contains("self.clear_connected_dismissals("),
             "the drain must clear dismissals of servers a probe reports connected");
 }
+
+/// #570 review: a probe already in flight must not drop a removal the user
+/// confirmed. The claim's in-flight branch defers to
+/// `McpSection::yield_to_running_probe` (whose rule `state`'s tests pin)
+/// rather than dropping the request itself.
+#[test]
+fn a_claim_that_finds_a_probe_running_keeps_a_waiting_removal() {
+    let probe = read("mcp_panel/probe.rs");
+    let claim = probe.split("fn claim_mcp_probe")
+                     .nth(1)
+                     .expect("claim_mcp_probe exists");
+    let in_flight = claim.split("ProbeClaim::claim")
+                         .nth(1)
+                         .and_then(|rest| rest.split("Nothing between here").next())
+                         .expect("the in-flight branch");
+    assert!(in_flight.contains("yield_to_running_probe"),
+            "the in-flight branch must yield, not drop: {in_flight}");
+    assert!(!in_flight.contains("take_mcp_request"),
+            "the in-flight branch must not drop the request itself: {in_flight}");
+}

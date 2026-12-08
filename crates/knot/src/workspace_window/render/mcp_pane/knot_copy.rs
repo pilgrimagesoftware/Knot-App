@@ -16,7 +16,8 @@ use gpui_kit::{
     ClickEvent, Context, InteractiveElement, IntoElement, ParentElement,
     StatefulInteractiveElement, Styled, div,
 };
-use knot_mcp_probe::{ProbeCommand, ServerRow};
+use knot_git::visible;
+use knot_mcp_probe::{ConfigScope, ScopedRemoval, ServerRow};
 
 use crate::workspace_window::WorkspaceWindow;
 use crate::workspace_window::mcp_panel::rows::KnotRow;
@@ -28,10 +29,25 @@ impl WorkspaceWindow {
     /// configuration registers the endpoint too.
     pub(super) fn mcp_knot_detail(&self, knot: &KnotRow, cx: &Context<Self>)
                                   -> Option<(String, gpui_kit::Hsla)> {
+        // A removal that failed in some scope says so first, in the danger
+        // colour: the copy may still be there, and the user asked for it gone.
+        let failed = self.selected_agent
+                         .and_then(|id| self.mcp_section(id))
+                         .map_or_else(Vec::new, |section| section.removals_failed().to_vec());
+        if !failed.is_empty() {
+            let detail = failed.iter()
+                               .map(|(scope, error)| format!("{scope}: {}", visible(error)))
+                               .collect::<Vec<_>>()
+                               .join("; ");
+            let text = knot_core::l10n::t_with("mcp.remove_cli_copy_failed",
+                                               &[("agent", &self.mcp_agent_label()),
+                                                 ("failures", &detail)]);
+            return Some((text, cx.theme().danger));
+        }
         if let Some(copy) = knot.copies_needing_attention().next() {
             let text = knot_core::l10n::t_with("mcp.cli_copy_needs_attention",
                                                &[("agent", &self.mcp_agent_label()),
-                                                 ("name", &copy.name),
+                                                 ("name", &visible(&copy.name)),
                                                  ("state", &state_label(copy.state))]);
             return Some((text, cx.theme().warning));
         }
@@ -56,7 +72,7 @@ impl WorkspaceWindow {
                                             })?;
         let agent = self.mcp_agent_label();
         let tooltip = knot_core::l10n::t_with("mcp.action_remove_cli_copy",
-                                              &[("name", &copy.name), ("agent", &agent)]);
+                                              &[("name", &visible(&copy.name)), ("agent", &agent)]);
 
         Some(div().id(("mcp-remove-copy", index as u64))
                   .p_1()
@@ -88,26 +104,12 @@ impl WorkspaceWindow {
 /// Asks before removing: the command edits the user's own CLI configuration,
 /// outside anything Knot manages. Confirmed, it runs ahead of the next probe,
 /// which shows the result.
-fn confirm_removal(agent_id: uuid::Uuid, copy: &ServerRow, removal: &[ProbeCommand],
+fn confirm_removal(agent_id: uuid::Uuid, copy: &ServerRow, removal: &[ScopedRemoval],
                    agent: &str, window: &mut gpui_kit::Window, cx: &mut Context<WorkspaceWindow>) {
     let view = cx.entity();
     let copy = copy.clone();
-    // Shown through `visible`, like the MCP confirmation dialog: the name
-    // comes from another program's output, and the person confirming must
-    // see every character of what will run.
-    let command = knot_git::visible(&removal.iter()
-                                            .map(ProbeCommand::label)
-                                            .collect::<Vec<_>>()
-                                            .join(" && "));
-    let scopes = copy.scopes
-                     .iter()
-                     .map(|scope| scope.as_str())
-                     .collect::<Vec<_>>()
-                     .join(", ");
     let title = knot_core::l10n::t_with("mcp.remove_cli_copy_title", &[("agent", agent)]);
-    let body =
-        knot_core::l10n::t_with("mcp.remove_cli_copy_body",
-                                &[("command", &command), ("agent", agent), ("scopes", &scopes)]);
+    let body = removal_body(removal, agent);
     window.open_alert_dialog(cx, move |alert, _, _| {
               let view = view.clone();
               let copy = copy.clone();
@@ -123,4 +125,41 @@ fn confirm_removal(agent_id: uuid::Uuid, copy: &ServerRow, removal: &[ProbeComma
                        true
                    })
           });
+}
+
+/// The confirmation's text: every command that will run, one per line, each
+/// quoted the way a shell would read it back to the same arguments, and a
+/// warning when one edits the project's shared `.mcp.json`.
+pub(super) fn removal_body(removal: &[ScopedRemoval], agent: &str) -> String {
+    let scopes = removal.iter()
+                        .map(|removal| removal.scope.as_str())
+                        .collect::<Vec<_>>()
+                        .join(", ");
+    let mut body = knot_core::l10n::t_with("mcp.remove_cli_copy_body",
+                                           &[("commands", &removal_commands_text(removal)),
+                                             ("agent", agent),
+                                             ("scopes", &scopes)]);
+    if removal.iter()
+              .any(|removal| removal.scope == ConfigScope::Project)
+    {
+        body.push_str("\n\n");
+        body.push_str(&knot_core::l10n::t("mcp.remove_cli_copy_project_note"));
+    }
+    body
+}
+
+/// The commands, one per line. Each is quoted with `shell_words::join` so the
+/// word boundaries shown are the arguments that run - a name holding spaces
+/// or `&&` reads as one argument - and then shown through `visible`, like the
+/// MCP confirmation dialog, so no character of it can hide. Nothing is run
+/// through a shell; this is only what the user reads before confirming.
+pub(super) fn removal_commands_text(removal: &[ScopedRemoval]) -> String {
+    removal.iter()
+           .map(|removal| {
+               let words = std::iter::once(removal.command.program.as_str())
+                   .chain(removal.command.args.iter().map(String::as_str));
+               visible(&shell_words::join(words))
+           })
+           .collect::<Vec<_>>()
+           .join("\n")
 }

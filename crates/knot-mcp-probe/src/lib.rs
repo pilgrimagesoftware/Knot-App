@@ -55,7 +55,7 @@ pub use inventory::Inventory;
 pub use launch::{ConfigRoots, recover_from_config, recover_launches};
 pub use parse::ListFormat;
 pub use probe::{ProbePlan, plan_for, probe};
-pub use remove::{removal_for, remove_then_probe};
+pub use remove::{RemovalOutcome, ScopedRemoval, removal_for, remove_then_probe};
 pub use runner::{CommandRunner, McpRunner, ProbeCommand};
 pub use scope::ConfigScope;
 pub use server::{ServerRow, Target};

@@ -143,11 +143,10 @@ fn scopes_for(format: ListFormat, roots: &ConfigRoots) -> Option<Vec<TaggedScope
         ListFormat::Gemini => Some(gemini_scopes(roots).into_iter()
                                                        .map(|scope| (None, scope))
                                                        .collect()),
-        // Codex lists its launches in separate words already.
-        ListFormat::Codex => None,
-        // `agy` lists a stdio command as one string, and recovering its words
-        // from `~/.gemini/config/mcp_config.json` is not done yet.
-        ListFormat::Antigravity => None,
+        // Codex lists its launches in separate words already; `agy` lists a
+        // stdio command as one string, and recovering its words from
+        // `~/.gemini/config/mcp_config.json` is not done yet.
+        ListFormat::Codex | ListFormat::Antigravity => None,
     }
 }
 
@@ -220,9 +219,18 @@ fn claude_scopes(roots: &ConfigRoots) -> Vec<TaggedScope> {
                           .filter_map(|key| projects.get(key.to_string_lossy().as_ref()))
                           .map(|project| (Some(ConfigScope::Local), servers_in(project))));
     }
-    scopes.extend(ancestors_with(&roots.folder, Path::new(CLAUDE_PROJECT_CONFIG))
-                      .into_iter()
-                      .map(|scope| (Some(ConfigScope::Project), scope)));
+    // Only the folder's own `.mcp.json` is the project scope `claude mcp
+    // remove --scope project` edits: run from the folder, it reports an
+    // ancestor's entry as absent (checked against the real CLI, #549). An
+    // ancestor's still counts for launches, untagged, so no removal is
+    // offered for an entry found only there.
+    scopes.extend(read_json(&roots.folder.join(CLAUDE_PROJECT_CONFIG))
+                      .map(|file| (Some(ConfigScope::Project), servers_in(&file))));
+    scopes.extend(roots.folder
+                       .ancestors()
+                       .skip(1)
+                       .filter_map(|dir| read_json(&dir.join(CLAUDE_PROJECT_CONFIG)))
+                       .map(|file| (None, servers_in(&file))));
     scopes.extend(user_file.as_ref()
                            .map(|file| (Some(ConfigScope::User), servers_in(file))));
     scopes

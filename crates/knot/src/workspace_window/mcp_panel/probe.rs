@@ -20,7 +20,7 @@
 //! process sampler uses would be a different change with a different cost.
 
 use knot_core::ViewMode;
-use knot_mcp_probe::{CommandRunner, Inventory, ProbeCommand, ProbePlan, ServerRow};
+use knot_mcp_probe::{CommandRunner, Inventory, ProbePlan, ScopedRemoval, ServerRow};
 use uuid::Uuid;
 
 use super::state::{McpSection, ProbeClaim};
@@ -179,11 +179,8 @@ impl WorkspaceWindow {
             // dropping it here is deliberate, not an early return. A removal
             // is the exception: the running probe does not perform it, so
             // its request waits for the next tick (#549).
-            if !self.mcp_sections
-                    .get(&agent_id)
-                    .is_some_and(McpSection::has_removal)
-            {
-                self.take_mcp_request(agent_id);
+            if let Some(section) = self.mcp_sections.get_mut(&agent_id) {
+                section.yield_to_running_probe();
             }
             return;
         };
@@ -192,14 +189,14 @@ impl WorkspaceWindow {
         self.take_mcp_request(agent_id);
         let removal = self.mcp_sections
                           .get_mut(&agent_id)
-                          .map(McpSection::take_removal)
-                          .unwrap_or_default();
+                          .map_or_else(Vec::new, McpSection::take_removal);
 
         // `spawn_blocking`, not `spawn`: the probe runs a subprocess and
         // blocks until it has drained its output.
         self.runtime.spawn_blocking(move || {
                         let runner = CommandRunner::new();
-                        claim.report(knot_mcp_probe::remove_then_probe(&runner, &removal, &plan));
+                        claim.report_removal(knot_mcp_probe::remove_then_probe(&runner, &removal,
+                                                                               &plan));
                     });
     }
 
@@ -212,10 +209,9 @@ impl WorkspaceWindow {
     /// were recorded by the probe that produced `copy`.
     pub(in crate::workspace_window) fn mcp_removal(&self, agent_id: Uuid, copy: &ServerRow,
                                                    cx: &gpui_kit::App)
-                                                   -> Vec<ProbeCommand> {
+                                                   -> Vec<ScopedRemoval> {
         self.mcp_probe_plan(agent_id, cx)
-            .map(|plan| knot_mcp_probe::removal_for(&plan, copy))
-            .unwrap_or_default()
+            .map_or_else(Vec::new, |plan| knot_mcp_probe::removal_for(&plan, copy))
     }
 
     /// Asks for `copy` to be removed from the agent's configuration, then a
@@ -280,13 +276,14 @@ impl WorkspaceWindow {
 
         let landed: Vec<Inventory> =
             finished.iter()
-                    .filter_map(|(_, outcome)| outcome.as_ref().ok().cloned())
+                    .filter_map(|report| report.outcome.as_ref().ok().cloned())
                     .collect();
-        for (agent_id, outcome) in finished {
-            self.mcp_sections
-                .entry(agent_id)
-                .or_default()
-                .publish(outcome);
+        for report in finished {
+            let section = self.mcp_sections.entry(report.agent).or_default();
+            section.publish(report.outcome);
+            if !report.removals_failed.is_empty() {
+                section.set_removals_failed(report.removals_failed);
+            }
         }
         self.clear_connected_dismissals(&landed, cx);
 

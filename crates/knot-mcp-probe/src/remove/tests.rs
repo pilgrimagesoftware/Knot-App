@@ -34,13 +34,18 @@ fn a_removal_names_each_scope_with_the_probes_program_folder_and_environment() {
     let removals = removal_for(&plan(ListFormat::ClaudeCode),
                                &knot_copy(vec![ConfigScope::Local, ConfigScope::User]));
 
-    let labels: Vec<String> = removals.iter().map(ProbeCommand::label).collect();
+    let labels: Vec<String> = removals.iter()
+                                      .map(|removal| removal.command.label())
+                                      .collect();
     assert_eq!(labels,
                ["/opt/bin/claude mcp remove --scope local -- knot",
                 "/opt/bin/claude mcp remove --scope user -- knot"]);
+    let scopes: Vec<ConfigScope> = removals.iter().map(|removal| removal.scope).collect();
+    assert_eq!(scopes, [ConfigScope::Local, ConfigScope::User]);
     for removal in &removals {
-        assert_eq!(removal.cwd, Path::new("/projects/api"));
-        assert_eq!(removal.env, [("PATH".to_owned(), "/opt/bin".to_owned())]);
+        assert_eq!(removal.command.cwd, Path::new("/projects/api"));
+        assert_eq!(removal.command.env,
+                   [("PATH".to_owned(), "/opt/bin".to_owned())]);
     }
 }
 
@@ -53,20 +58,24 @@ fn a_hostile_name_stays_one_argument_after_the_separator() {
 
     let removals = removal_for(&plan(ListFormat::ClaudeCode), &row);
 
-    assert_eq!(removals[0].args.last().map(String::as_str),
+    let args = &removals[0].command.args;
+    assert_eq!(args.last().map(String::as_str),
                Some("--scope project; rm -rf ~"));
-    let separator = removals[0].args.iter().position(|arg| arg == "--");
-    assert_eq!(separator, Some(removals[0].args.len() - 2));
+    let separator = args.iter().position(|arg| arg == "--");
+    assert_eq!(separator, Some(args.len() - 2));
 }
 
 /// No known scope, or a CLI with no scoped remove wired: nothing to run,
 /// rather than letting the CLI pick a scope.
 #[test]
 fn nothing_is_removed_without_a_scope_or_a_wired_cli() {
-    assert!(removal_for(&plan(ListFormat::ClaudeCode), &knot_copy(Vec::new())).is_empty());
-    assert!(removal_for(&plan(ListFormat::Gemini),
-                        &knot_copy(vec![ConfigScope::User])).is_empty());
-    assert!(removal_for(&ProbePlan::Unsupported, &knot_copy(vec![ConfigScope::User])).is_empty());
+    assert_eq!(removal_for(&plan(ListFormat::ClaudeCode), &knot_copy(Vec::new())),
+               Vec::new());
+    assert_eq!(removal_for(&plan(ListFormat::Gemini),
+                           &knot_copy(vec![ConfigScope::User])),
+               Vec::new());
+    assert_eq!(removal_for(&ProbePlan::Unsupported, &knot_copy(vec![ConfigScope::User])),
+               Vec::new());
 }
 
 #[test]
@@ -76,7 +85,8 @@ fn removals_run_in_order_and_then_the_probe() {
     let removals = removal_for(&plan,
                                &knot_copy(vec![ConfigScope::Local, ConfigScope::User]));
 
-    let inventory = remove_then_probe(&runner, &removals, &plan).expect("a listing");
+    let outcome = remove_then_probe(&runner, &removals, &plan);
+    let inventory = outcome.inventory.expect("a listing");
 
     let calls: Vec<String> = runner.calls().iter().map(ProbeCommand::label).collect();
     assert_eq!(calls,
@@ -84,20 +94,34 @@ fn removals_run_in_order_and_then_the_probe() {
                 "/opt/bin/claude mcp remove --scope user -- knot",
                 "/opt/bin/claude mcp list"]);
     assert_eq!(inventory.rows().len(), 1);
+    assert_eq!(outcome.failed.len(), 0);
 }
 
-/// A failed removal is the answer: nothing after it runs, so the section
-/// shows why rather than a fresh listing that still has the entry.
+/// One scope's failure does not stop the others (#570 review): a project
+/// file the CLI cannot edit must not leave the user-scope copy behind. Every
+/// removal runs, then the probe, and the failed scope is reported.
 #[test]
-fn a_failed_removal_stops_and_is_reported() {
-    let runner = StubRunner::failing("No MCP server named \"knot\" in user scope", 1);
+fn a_failed_scope_does_not_stop_the_others() {
+    let runner = StubRunner::new(|command: &ProbeCommand| {
+        if command.args.contains(&"project".to_owned()) {
+            return Err(ProbeError::Command { program: command.label(),
+                                             output:  "cannot edit .mcp.json".to_owned(),
+                                             code:    1, });
+        }
+        Ok("github: https://a.example/mcp (HTTP) - ✔ Connected\n".to_owned())
+    });
     let plan = plan(ListFormat::ClaudeCode);
     let removals = removal_for(&plan,
-                               &knot_copy(vec![ConfigScope::User, ConfigScope::Local]));
+                               &knot_copy(vec![ConfigScope::Project, ConfigScope::User]));
 
     let outcome = remove_then_probe(&runner, &removals, &plan);
 
-    assert!(matches!(outcome, Err(ProbeError::Command { code: 1, .. })),
-            "{outcome:?}");
-    assert_eq!(runner.calls().len(), 1, "nothing ran after the failure");
+    let calls: Vec<String> = runner.calls().iter().map(ProbeCommand::label).collect();
+    assert_eq!(calls,
+               ["/opt/bin/claude mcp remove --scope project -- knot",
+                "/opt/bin/claude mcp remove --scope user -- knot",
+                "/opt/bin/claude mcp list"]);
+    assert!(outcome.inventory.is_ok(), "the probe still runs");
+    let failed: Vec<ConfigScope> = outcome.failed.iter().map(|(scope, _)| *scope).collect();
+    assert_eq!(failed, [ConfigScope::Project]);
 }

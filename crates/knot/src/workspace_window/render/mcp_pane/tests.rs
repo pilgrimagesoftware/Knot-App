@@ -84,19 +84,72 @@ fn the_cli_copy_strings_resolve_with_their_values() {
     let tooltip = knot_core::l10n::t_with("mcp.action_remove_cli_copy",
                                           &[("name", "knot"), ("agent", "Claude")]);
     let title = knot_core::l10n::t_with("mcp.remove_cli_copy_title", &[("agent", "Claude")]);
-    let body = knot_core::l10n::t_with("mcp.remove_cli_copy_body",
-                                       &[("command", "claude mcp remove --scope user -- knot"),
-                                         ("agent", "Claude"),
-                                         ("scopes", "user")]);
+    let failed = knot_core::l10n::t_with("mcp.remove_cli_copy_failed",
+                                         &[("agent", "Claude"), ("failures", "project: boom")]);
+    let note = knot_core::l10n::t("mcp.remove_cli_copy_project_note");
 
     for (text, values) in [(&detail, &["Claude", "knot", "Needs authentication"][..]),
                            (&tooltip, &["knot", "Claude"][..]),
                            (&title, &["Claude"][..]),
-                           (&body, &["claude mcp remove --scope user -- knot", "user"][..])]
+                           (&failed, &["Claude", "project: boom"][..]),
+                           (&note, &[][..])]
     {
-        assert!(!text.contains("mcp.") && !text.contains("%{"), "{text}");
+        assert!(!text.starts_with("mcp.") && !text.contains("%{"), "{text}");
         for value in values {
             assert!(text.contains(value), "{value} lost from {text}");
         }
     }
+}
+
+fn scoped(scope: knot_mcp_probe::ConfigScope, name: &str) -> knot_mcp_probe::ScopedRemoval {
+    let args = ["mcp", "remove", "--scope", scope.as_str(), "--", name];
+    knot_mcp_probe::ScopedRemoval { scope,
+                                    command:
+                                        knot_mcp_probe::ProbeCommand::new("claude",
+                                                                          args.iter()
+                                                                              .map(|arg| {
+                                                                                  (*arg).to_owned()
+                                                                              })
+                                                                              .collect(),
+                                                                          "/projects/api") }
+}
+
+/// #570 review: the confirmation shows each command on its own line, quoted
+/// so its word boundaries are the arguments that run - a name holding spaces
+/// or `&&` reads as one argument, not as shell.
+#[test]
+fn the_confirmation_shows_each_command_with_its_real_word_boundaries() {
+    use knot_mcp_probe::ConfigScope;
+    let removal = [scoped(ConfigScope::Local, "my knot && rm -rf ~"),
+                   scoped(ConfigScope::User, "knot")];
+
+    let text = super::knot_copy::removal_commands_text(&removal);
+
+    let lines: Vec<&str> = text.lines().collect();
+    assert_eq!(lines,
+               ["claude mcp remove --scope local -- 'my knot && rm -rf ~'",
+                "claude mcp remove --scope user -- knot"]);
+    for (line, removal) in lines.iter().zip(&removal) {
+        let words = shell_words::split(line).expect("splits");
+        let mut argv = vec![removal.command.program.clone()];
+        argv.extend(removal.command.args.iter().cloned());
+        assert_eq!(words, argv, "what is shown reads back to what runs");
+    }
+}
+
+/// The project scope is a file usually committed to the repository, and the
+/// confirmation says so - only when that scope is one being removed from.
+#[test]
+fn the_confirmation_warns_about_the_projects_shared_file() {
+    use knot_mcp_probe::ConfigScope;
+    let note = knot_core::l10n::t("mcp.remove_cli_copy_project_note");
+
+    let with_project =
+        super::knot_copy::removal_body(&[scoped(ConfigScope::Project, "knot")], "Claude");
+    let user_only = super::knot_copy::removal_body(&[scoped(ConfigScope::User, "knot")], "Claude");
+
+    assert!(with_project.contains(&note), "{with_project}");
+    assert!(!user_only.contains(&note), "{user_only}");
+    assert!(user_only.contains("claude mcp remove --scope user -- knot"),
+            "{user_only}");
 }

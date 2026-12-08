@@ -92,7 +92,7 @@ fn a_healthy_cli_copy_needs_no_attention_anywhere() {
 
     let header = collapsed(&inventory, &rows);
 
-    assert!(shown_needing_attention(&rows).is_empty());
+    assert_eq!(shown_needing_attention(&rows), Vec::<&str>::new());
     assert!(knot(&rows).also_configured());
     assert!(!header.contains("knot"),
             "nothing needs attention: {header}");

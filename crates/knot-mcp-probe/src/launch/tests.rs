@@ -397,7 +397,7 @@ fn a_name_no_file_defines_has_no_scope() {
     home.write(".claude.json",
                &format!(r#"{{ "mcpServers": {{ "other": {KNOT_HTTP} }} }}"#));
 
-    assert!(scopes_of(ListFormat::ClaudeCode, &home, knot_http()).is_empty());
+    assert_eq!(scopes_of(ListFormat::ClaudeCode, &home, knot_http()), []);
 }
 
 /// Gemini's files are read for launches, but nothing removes from them, so
@@ -408,5 +408,24 @@ fn gemini_files_name_no_scope() {
     home.write(".gemini/settings.json",
                &format!(r#"{{ "mcpServers": {{ "knot": {KNOT_HTTP} }} }}"#));
 
-    assert!(scopes_of(ListFormat::Gemini, &home, knot_http()).is_empty());
+    assert_eq!(scopes_of(ListFormat::Gemini, &home, knot_http()), []);
+}
+
+/// An ancestor's `.mcp.json` is listed by the CLI, but `claude mcp remove
+/// --scope project` run from the folder does not reach it (checked against
+/// the real CLI, #570 review), so it names no scope and offers no removal.
+#[test]
+fn an_ancestors_mcp_json_names_no_scope() {
+    let home = Home::new();
+    let child = home.folder.join("sub");
+    fs::create_dir_all(&child).expect("a child folder");
+    home.write_in_project(".mcp.json",
+                          &format!(r#"{{ "mcpServers": {{ "knot": {KNOT_HTTP} }} }}"#));
+    let roots = ConfigRoots { home:   home.home.path().to_path_buf(),
+                              folder: child, };
+    let mut rows = [knot_http()];
+
+    recover_from_config(ListFormat::ClaudeCode, &mut rows, &roots);
+
+    assert_eq!(rows[0].scopes, []);
 }
