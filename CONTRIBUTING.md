@@ -64,7 +64,9 @@ counts are kept per platform in `ci/clippy-baseline.macos.json` and
 
 `scripts/clippy-ratchet.sh --measure` prints the current counts. Lints with no
 warnings left are denied outright in the workspace's `[workspace.lints.clippy]`
-table instead.
+table instead. Every crate must inherit that table with `[lints]` /
+`workspace = true` in its `Cargo.toml`; `scripts/check-crate-lints.sh`, part of
+`make lint`, fails for a crate that doesn't, so a new crate can't opt out.
 
 CI also builds from `Cargo.lock` as committed (`--locked`) and runs
 `cargo audit` against it, so a published RustSec vulnerability in a locked

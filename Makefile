@@ -54,9 +54,13 @@ clippy:
 	cargo clippy --workspace --all-targets -- -D warnings
 
 # Counts the ratcheted lints and the pedantic total against this platform's
-# baseline in ci/; see scripts/clippy-ratchet.sh. The script's own tests run
-# first, since a broken ratchet would pass everything.
+# baseline in ci/; see scripts/clippy-ratchet.sh. First, every crate must
+# inherit the workspace lints (scripts/check-crate-lints.sh), or one could opt
+# out unseen; and both scripts' own tests run, since a broken check would
+# pass everything.
 lint-ratchet:
+	@./scripts/check-crate-lints-test.sh
+	@./scripts/check-crate-lints.sh
 	@./scripts/clippy-ratchet-test.sh
 	@./scripts/clippy-ratchet.sh
 
