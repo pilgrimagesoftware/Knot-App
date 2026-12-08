@@ -45,11 +45,10 @@ SHALL be reported to the policy.
 
 Before each check, the system SHALL know which repository the folder resolves
 to now, and SHALL check it as that repository. It MAY reuse an earlier
-resolution only while every file it was resolved through is unchanged: the
+resolution only while the folder resolves to the same canonical path and
+every file it was resolved through is unchanged: the
 `.git` of the folder and of each folder above it up to the first that exists,
-and the git dir's `commondir` and `gitdir` pointer files. A file SHALL count as
-changed when its inode or status-change time changes, even if its contents'
-length and modification time are put back.
+and the git dir's `commondir` and `gitdir` pointer files.
 
 #### Scenario: A worktree pointed at another repository
 
@@ -57,11 +56,29 @@ length and modification time are put back.
   repository, at the same length and with its modification time put back
 - **THEN** the next check reads the other repository's configuration
 
+#### Scenario: A folder reached through a repointed link
+
+- **WHEN** a folder is reached through a link into one repository, and the
+  link is pointed into another
+- **THEN** the next check reads the other repository's configuration
+
 #### Scenario: A worktree redirected through its commondir
 
 - **WHEN** a linked worktree's `commondir` is rewritten to name another
   repository
 - **THEN** a program later added to that repository's configuration is seen
+
+### Requirement: A rewritten file reads as changed
+
+A file a resolution was read through SHALL count as changed when its inode or
+status-change time changes, even if its length and modification time are put
+back. Where a file carries neither, no resolution SHALL be reused.
+
+#### Scenario: A rewrite with its time put back
+
+- **WHEN** a worktree's `.git` file is rewritten at the same length with its
+  modification time restored
+- **THEN** the folder is resolved again
 
 ### Requirement: An unresolvable repository fails closed
 

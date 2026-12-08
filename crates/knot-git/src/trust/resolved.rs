@@ -19,48 +19,86 @@
 //! Only "this is a repository" is remembered: a folder found to be in none is
 //! asked again every time, so a cached "none" can never let git run unchecked.
 //!
+//! The folder is canonicalised on every check, and an answer stands only for
+//! the canonical path it was resolved from; the walk is over that path's
+//! ancestors. A folder reached through a link is therefore resolved again
+//! once the link points somewhere else, even when nothing the old answer was
+//! read from changed.
+//!
+//! Unix only: elsewhere a file carries no inode or status-change time, so a
+//! rewrite with its time put back would go unseen, and every check resolves
+//! the folder afresh instead.
+//!
 //! Contract: `openspec/specs/git-operations/spec.md`, "Repository trust".
 
-use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
+#[cfg(unix)]
+use std::path::PathBuf;
+#[cfg(unix)]
 use std::sync::{Mutex, PoisonError};
 
-use super::detect::{GitDirs, Stamp, resolve_dirs, stamp_of};
+use super::detect::{GitDirs, resolve_dirs};
+#[cfg(unix)]
+use super::detect::{Stamp, stamp_of};
 use crate::error::Result;
 
-/// One folder's resolution and what it was resolved from.
+/// One folder's resolution: the canonical path it was resolved from, and
+/// what it was resolved through.
+#[cfg(unix)]
 struct Resolved {
-    dirs:   GitDirs,
-    stamps: Vec<(PathBuf, Stamp)>,
+    canonical: PathBuf,
+    dirs:      GitDirs,
+    stamps:    Vec<(PathBuf, Stamp)>,
 }
 
+#[cfg(unix)]
 impl Resolved {
-    fn is_current(&self) -> bool {
-        self.stamps
-            .iter()
-            .all(|(path, stamp)| stamp_of(path) == *stamp)
+    /// Whether this answer stands for a folder that now canonicalises to
+    /// `canonical`.
+    fn is_current(&self, canonical: &Path) -> bool {
+        self.canonical == canonical
+        && self.stamps
+               .iter()
+               .all(|(path, stamp)| stamp_of(path) == *stamp)
     }
 }
 
 /// A std lock, as this crate depends on nothing else; its guard never spans
 /// a git call, and a poisoned map is only stale answers that are checked
 /// before use.
-static RESOLVED: Mutex<BTreeMap<PathBuf, Resolved>> = Mutex::new(BTreeMap::new());
+#[cfg(unix)]
+static RESOLVED: Mutex<std::collections::BTreeMap<PathBuf, Resolved>> =
+    Mutex::new(std::collections::BTreeMap::new());
 
-/// [`resolve_dirs`], answered from the last resolution of `folder` while
-/// nothing it was resolved from has changed.
+/// [`resolve_dirs`], resolved afresh on every check: without an inode and a
+/// status-change time a rewritten file cannot be told from an unchanged one.
+#[cfg(not(unix))]
 pub(super) fn current_dirs(folder: &Path) -> Result<Option<GitDirs>> {
+    resolve_dirs(folder)
+}
+
+/// [`resolve_dirs`], answered from the last resolution of `folder` while it
+/// still canonicalises to the same path and nothing it was resolved from has
+/// changed.
+#[cfg(unix)]
+pub(super) fn current_dirs(folder: &Path) -> Result<Option<GitDirs>> {
+    // A folder that will not canonicalise - gone, or unreadable - is left to
+    // git, uncached.
+    let Ok(canonical) = std::fs::canonicalize(folder)
+    else {
+        return resolve_dirs(folder);
+    };
     let cached = RESOLVED.lock()
                          .unwrap_or_else(PoisonError::into_inner)
                          .get(folder)
-                         .filter(|resolved| resolved.is_current())
+                         .filter(|resolved| resolved.is_current(&canonical))
                          .map(|resolved| resolved.dirs.clone());
     if cached.is_some() {
         return Ok(cached);
     }
     // The walk is stamped before git runs: a change in between makes the
     // next call resolve again, never trust an answer read from older files.
-    let walk = stamped(walked_paths(folder));
+    let walk = stamped(walked_paths(&canonical));
     let Some(dirs) = resolve_dirs(folder)?
     else {
         RESOLVED.lock()
@@ -73,13 +111,15 @@ pub(super) fn current_dirs(folder: &Path) -> Result<Option<GitDirs>> {
     RESOLVED.lock()
             .unwrap_or_else(PoisonError::into_inner)
             .insert(folder.to_path_buf(),
-                    Resolved { dirs: dirs.clone(),
+                    Resolved { canonical,
+                               dirs: dirs.clone(),
                                stamps });
     Ok(Some(dirs))
 }
 
 /// The `.git` git looks for from `folder` upward: in `folder` and each folder
 /// above it, ending at the first that exists (or at the root).
+#[cfg(unix)]
 fn walked_paths(folder: &Path) -> Vec<PathBuf> {
     let mut paths = Vec::new();
     for ancestor in folder.ancestors() {
@@ -93,6 +133,7 @@ fn walked_paths(folder: &Path) -> Vec<PathBuf> {
     paths
 }
 
+#[cfg(unix)]
 fn stamped(paths: Vec<PathBuf>) -> Vec<(PathBuf, Stamp)> {
     paths.into_iter()
          .map(|path| {
@@ -102,5 +143,5 @@ fn stamped(paths: Vec<PathBuf>) -> Vec<(PathBuf, Stamp)> {
          .collect()
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod tests;

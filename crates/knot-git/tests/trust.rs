@@ -463,3 +463,27 @@ fn a_worktree_redirected_through_its_commondir_is_watched_there() {
     assert!(!after.settings.is_empty(),
             "a program added to the repository the commondir names was missed");
 }
+
+/// A folder reached through a link with no `.git` of its own: when the link
+/// is pointed into another repository, the folder is resolved again as that
+/// repository, though no `.git` on the link's own path changed.
+#[test]
+fn a_folder_reached_through_a_repointed_link_is_read_again() {
+    let (repo_a, tools) = repository();
+    let (repo_b, _b_tools) = repository();
+    configure_clean_filter(repo_b.path(), &marker(&tools));
+    for repo in [repo_a.path(), repo_b.path()] {
+        fs::create_dir(repo.join("x")).unwrap();
+    }
+    let link = tools.path().join("link");
+    std::os::unix::fs::symlink(repo_a.path().join("x"), &link).unwrap();
+    let before = repository_programs(&link).unwrap().expect("a repository");
+    assert!(before.settings.is_empty(), "{:?}", before.settings);
+
+    fs::remove_file(&link).unwrap();
+    std::os::unix::fs::symlink(repo_b.path().join("x"), &link).unwrap();
+
+    let after = repository_programs(&link).unwrap().expect("a repository");
+    assert!(!after.settings.is_empty(),
+            "the repository the link now leads into was missed");
+}

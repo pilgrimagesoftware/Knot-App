@@ -64,6 +64,7 @@ impl GitDirs {
     /// `commondir` and `gitdir`. Rewriting either changes where the
     /// worktree's configuration is, so both are watched wherever an answer
     /// read through them is kept.
+    #[cfg(unix)]
     pub(super) fn pointer_files(&self) -> Vec<PathBuf> {
         vec![self.git_dir.join("commondir"), self.git_dir.join("gitdir")]
     }
