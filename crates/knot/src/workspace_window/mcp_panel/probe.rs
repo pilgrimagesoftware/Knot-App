@@ -23,7 +23,7 @@ use knot_core::ViewMode;
 use knot_mcp_probe::{CommandRunner, Inventory, ProbePlan, ScopedRemoval, ServerRow};
 use uuid::Uuid;
 
-use super::state::{McpSection, ProbeClaim};
+use super::state::{McpSection, claim_probe};
 use crate::workspace_window::WorkspaceWindow;
 
 /// Whether a shown agent may be probed, given its view mode and whether it
@@ -171,25 +171,20 @@ impl WorkspaceWindow {
 
         // Claimed before the spawn, the way `claim_process_sample` does:
         // work this slow must not be asked for twice while the first is
-        // still running.
-        let Some(claim) = ProbeClaim::claim(&self.mcp_in_flight, &self.mcp_results, agent_id)
+        // still running. In flight, a plain request is dropped - the running
+        // probe's result answers it, per the spec - and a removal waits for
+        // the next tick, since the running probe does not perform it (#549).
+        let Some(section) = self.mcp_sections.get_mut(&agent_id)
         else {
-            // In flight. The request is dropped rather than queued, per the
-            // spec - the running probe's result answers this one too - and
-            // dropping it here is deliberate, not an early return. A removal
-            // is the exception: the running probe does not perform it, so
-            // its request waits for the next tick (#549).
-            if let Some(section) = self.mcp_sections.get_mut(&agent_id) {
-                section.yield_to_running_probe();
-            }
+            return;
+        };
+        let Some((claim, removal)) =
+            claim_probe(section, &self.mcp_in_flight, &self.mcp_results, agent_id)
+        else {
             return;
         };
 
         // Nothing between here and the spawn may fail.
-        self.take_mcp_request(agent_id);
-        let removal = self.mcp_sections
-                          .get_mut(&agent_id)
-                          .map_or_else(Vec::new, McpSection::take_removal);
 
         // `spawn_blocking`, not `spawn`: the probe runs a subprocess and
         // blocks until it has drained its output.
@@ -228,13 +223,6 @@ impl WorkspaceWindow {
             .or_default()
             .request_removal(removal);
         true
-    }
-
-    /// Consumes this agent's pending probe request.
-    fn take_mcp_request(&mut self, agent_id: Uuid) {
-        if let Some(section) = self.mcp_sections.get_mut(&agent_id) {
-            section.take_request();
-        }
     }
 
     /// What to run for this agent, in its own directory and environment.
@@ -278,10 +266,15 @@ impl WorkspaceWindow {
             finished.iter()
                     .filter_map(|report| report.outcome.as_ref().ok().cloned())
                     .collect();
+        let knot_url = crate::settings_window::SettingsWindow::mcp_server_url(
+            crate::settings_global::read(cx).mcp_server_port);
         for report in finished {
             let section = self.mcp_sections.entry(report.agent).or_default();
             section.publish(report.outcome);
-            if !report.removals_failed.is_empty() {
+            if report.removals_failed.is_empty() {
+                section.forget_failures_without_copy(&knot_url);
+            }
+            else {
                 section.set_removals_failed(report.removals_failed);
             }
         }

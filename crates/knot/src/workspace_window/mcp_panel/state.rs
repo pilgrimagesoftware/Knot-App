@@ -83,6 +83,26 @@ impl Drop for ProbeClaim {
     }
 }
 
+/// Claims `agent`'s probe for `section`, handing back the claim and the
+/// removal to run before it - or `None` when a probe is already running, in
+/// which case the section yields to it
+/// ([`McpSection::yield_to_running_probe`]): a plain request is answered by the
+/// running probe, a removal waits.
+///
+/// The one way the window starts a probe, so the rule about a removal and a
+/// running probe is the claim's, and its test drives the claim itself.
+pub(crate) fn claim_probe(section: &mut McpSection, in_flight: &InFlight,
+                          results: &ProbeResults, agent: Uuid)
+                          -> Option<(ProbeClaim, Vec<ScopedRemoval>)> {
+    let Some(claim) = ProbeClaim::claim(in_flight, results, agent)
+    else {
+        section.yield_to_running_probe();
+        return None;
+    };
+    section.take_request();
+    Some((claim, section.take_removal()))
+}
+
 /// One agent's MCP section.
 #[derive(Debug, Default)]
 pub(crate) struct McpSection {
@@ -164,6 +184,21 @@ impl McpSection {
     /// The scopes the last removal failed in, and why.
     pub(crate) fn removals_failed(&self) -> &[(ConfigScope, String)] {
         &self.removals_failed
+    }
+
+    /// Forgets the failed scopes once the latest listing no longer holds a
+    /// copy of the server at `knot_url`: the copy is gone - removed by hand,
+    /// say - and "could not remove" would stay on Knot's row all session.
+    pub(crate) fn forget_failures_without_copy(&mut self, knot_url: &str) {
+        let copy_listed = self.inventory.as_ref().is_some_and(|inventory| {
+                                                     inventory.rows().iter().any(|row| {
+                                                         knot_mcp_probe::same_endpoint(row.target.full(),
+                                                                                       knot_url)
+                                                     })
+                                                 });
+        if !copy_listed {
+            self.removals_failed.clear();
+        }
     }
 
     /// Whether a removal is waiting. A probe already running does not answer

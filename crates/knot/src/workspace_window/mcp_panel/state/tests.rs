@@ -5,7 +5,7 @@ use knot_mcp_probe::{Inventory, ProbeError, ServerRow, ServerState, Target};
 use parking_lot::Mutex;
 use uuid::Uuid;
 
-use super::{InFlight, McpSection, ProbeClaim, ProbeResults};
+use super::{InFlight, McpSection, ProbeClaim, ProbeResults, claim_probe};
 
 fn slots() -> (InFlight, ProbeResults) {
     (Arc::new(Mutex::new(BTreeSet::new())), Arc::new(Mutex::new(Vec::new())))
@@ -194,28 +194,36 @@ fn a_removal_asks_for_a_probe_and_waits_to_be_taken() {
             "the probe request is taken separately");
 }
 
-/// #570 review: a probe already running does not perform a removal, so a
-/// removal asked for meanwhile survives it and runs once with the next probe -
-/// where a plain refresh is answered by the running probe and dropped.
+/// #570 review: a removal asked for while a probe runs survives that probe
+/// and runs once with the next, through the claim the window uses - where a
+/// plain refresh is answered by the running probe and dropped.
 #[test]
-fn a_removal_survives_a_probe_already_running_and_runs_once() {
+fn a_removal_waits_out_a_running_probe_and_is_claimed_once() {
+    let (in_flight, results) = slots();
+    let agent = Uuid::new_v4();
+    let running = ProbeClaim::claim(&in_flight, &results, agent).expect("a probe is running");
+
     let mut refresh = McpSection::default();
     refresh.request();
-    refresh.yield_to_running_probe();
+    assert!(claim_probe(&mut refresh, &in_flight, &results, agent).is_none());
     assert!(!refresh.wants_probe(),
             "a plain refresh is answered by the running probe");
 
     let mut section = McpSection::default();
     section.request_removal(removal());
-    section.yield_to_running_probe();
-    assert!(section.wants_probe(), "the removal's probe is still wanted");
-    assert!(section.has_removal(), "and the removal still waits");
+    assert!(claim_probe(&mut section, &in_flight, &results, agent).is_none());
+    assert!(section.wants_probe() && section.has_removal(),
+            "the removal still waits");
 
-    // The next tick claims the probe and takes the removal with it.
-    assert!(section.take_request());
-    assert_eq!(section.take_removal(), removal());
-    assert!(!section.wants_probe() && !section.has_removal(),
-            "it runs once");
+    // The running probe lands; the next claim takes the removal.
+    running.report_removal(knot_mcp_probe::RemovalOutcome { inventory: Ok(inventory(&[])),
+                                                            failed:    Vec::new(), });
+    let (claim, taken) = claim_probe(&mut section, &in_flight, &results, agent).expect("claimed");
+    assert_eq!(taken, removal(), "taken with the probe that runs it");
+    drop(claim);
+    section.request();
+    let (_, again) = claim_probe(&mut section, &in_flight, &results, agent).expect("claimed");
+    assert_eq!(again, Vec::new(), "and only once");
 }
 
 /// A failed scope is shown until the next removal is asked for.
@@ -229,4 +237,27 @@ fn failed_scopes_are_kept_until_the_next_removal() {
     section.request_removal(removal());
 
     assert_eq!(section.removals_failed().len(), 0);
+}
+
+/// #570 review: once a listing no longer holds the copy, a stale "could not
+/// remove" is forgotten; while it does, the failure stays.
+#[test]
+fn failed_scopes_are_forgotten_once_the_copy_is_gone() {
+    let knot_url = "http://127.0.0.1:8767/mcp";
+    let mut section = McpSection::default();
+    let copy = ServerRow::new("knot",
+                              Target::Http { url: knot_url.to_owned(), },
+                              ServerState::NeedsAuthentication);
+    section.set_removals_failed(vec![(knot_mcp_probe::ConfigScope::Project,
+                                      ProbeError::Missing { program: "claude".to_owned(), })]);
+
+    section.publish(Ok(Inventory::probed(vec![copy])));
+    section.forget_failures_without_copy(knot_url);
+    assert_eq!(section.removals_failed().len(),
+               1,
+               "the copy is still there");
+
+    section.publish(Ok(inventory(&["github"])));
+    section.forget_failures_without_copy(knot_url);
+    assert_eq!(section.removals_failed().len(), 0, "the copy is gone");
 }

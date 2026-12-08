@@ -97,8 +97,10 @@ known, Knot's row SHALL offer to remove a copy that needs attention. The
 system SHALL ask for confirmation first, naming the command, then run that
 command once per scope defining the copy, with the probe's own program,
 folder and environment, and then probe again so the section shows the result.
-A removal that fails SHALL be reported like a failed probe, and nothing after
-it SHALL run.
+Each scope's removal SHALL run whatever happened in the others, so a failure
+in one scope never leaves the copy in another behind. Knot's row SHALL name
+each scope whose removal failed, and why, beside the fresh listing, until the
+next removal is asked for or a listing no longer holds the copy.
 
 Identity SHALL be decided by what the server points at, not by its name
 alone: a differently-named entry addressing Knot's own MCP endpoint is the
@@ -124,6 +126,13 @@ same server, and a same-named entry addressing something else is not.
 - **WHEN** the user confirms removing the copy
 - **THEN** the agent's CLI removes it from each scope defining it, the section
   probes again, and the copy no longer appears
+
+#### Scenario: One scope's removal fails
+
+- **WHEN** the user confirms removing a copy defined in the project and the
+  user scopes, and the project scope's removal fails
+- **THEN** the user scope's removal still runs, the section probes again, and
+  Knot's row names the project scope as not removed, with the reason
 
 #### Scenario: The agent's copy connects
 
