@@ -59,6 +59,16 @@ pub(crate) const COLLAPSE_ALL_CHORD: &str = if cfg!(target_os = "macos") {
 else {
     "ctrl-alt-c"
 };
+/// Recalls the selected agent's latest prompt (#561): ⌥⌘Z, "undo send",
+/// beside the Edit menu's Undo and Redo. Not ⌥⌘R, one key from Restart
+/// Agent's ⌘R. Spelled per platform for the reason given on
+/// [`COLLAPSE_ALL_CHORD`].
+pub(crate) const RECALL_PROMPT_CHORD: &str = if cfg!(target_os = "macos") {
+    "cmd-alt-z"
+}
+else {
+    "ctrl-alt-z"
+};
 /// Submits a question card.
 pub(crate) const QUESTION_SUBMIT_CHORD: &str = if cfg!(target_os = "macos") {
     "cmd-enter"

@@ -56,7 +56,7 @@ fn knots_row_is_present_before_any_probe() {
 
     assert_eq!(rows.len(), 1);
     assert_eq!(knot_row(&rows).state, running());
-    assert!(!knot_row(&rows).also_configured);
+    assert!(!knot_row(&rows).also_configured());
 }
 
 /// Present even when off. Omitting it would make "the MCP server is disabled"
@@ -97,7 +97,7 @@ fn knots_server_registered_by_hand_merges_into_one_row() {
     assert_eq!(rows.len(),
                2,
                "the hand-registered copy became a second row");
-    assert!(knot_row(&rows).also_configured,
+    assert!(knot_row(&rows).also_configured(),
             "the user should be told their agent configures it independently");
     assert_eq!(agent_names(&rows), ["github"]);
 }
@@ -127,7 +127,7 @@ fn a_server_named_like_knots_but_pointing_elsewhere_is_not_merged() {
     let rows = compose(running(), KNOT_URL, Some(&inventory), &NONE_DISMISSED);
 
     assert_eq!(rows.len(), 2);
-    assert!(!knot_row(&rows).also_configured);
+    assert!(!knot_row(&rows).also_configured());
     assert_eq!(agent_names(&rows), ["knot"]);
 }
 

@@ -11,6 +11,7 @@
 use knot_mcp_client::StdioServer;
 
 use crate::consts::MAX_LABEL_CHARS;
+use crate::scope::ConfigScope;
 use crate::state::ServerState;
 
 /// How a server is reached.
@@ -71,6 +72,10 @@ pub struct ServerRow {
     /// confirms it - a command line given only as text is never split - so
     /// its tools cannot be listed.
     pub launch: Option<StdioServer>,
+    /// Which of the CLI's configuration files define this name (#549), for a
+    /// CLI whose scopes Knot reads (Claude Code) - what a removal must name.
+    /// Empty when none is known, which offers no removal.
+    pub scopes: Vec<ConfigScope>,
 }
 
 impl ServerRow {
@@ -81,13 +86,21 @@ impl ServerRow {
                target,
                state,
                detail: None,
-               launch: None }
+               launch: None,
+               scopes: Vec::new() }
     }
 
     /// The same row, carrying how its stdio server is started.
     #[must_use]
     pub fn with_launch(mut self, launch: StdioServer) -> Self {
         self.launch = Some(launch);
+        self
+    }
+
+    /// The same row, defined in `scopes`.
+    #[must_use]
+    pub fn with_scopes(mut self, scopes: Vec<ConfigScope>) -> Self {
+        self.scopes = scopes;
         self
     }
 

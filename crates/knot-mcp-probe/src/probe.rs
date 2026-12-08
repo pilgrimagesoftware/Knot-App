@@ -6,7 +6,7 @@ use std::path::PathBuf;
 
 use crate::error::Result;
 use crate::inventory::Inventory;
-use crate::launch::{ConfigRoots, recover_launches};
+use crate::launch::{ConfigRoots, recover_from_config};
 use crate::parse::ListFormat;
 use crate::runner::{McpRunner, ProbeCommand};
 
@@ -85,7 +85,7 @@ pub fn probe(runner: &dyn McpRunner, plan: &ProbePlan) -> Result<Inventory> {
     let output = runner.run(command)?;
     let mut rows = format.read(&command.program, &output)?;
     if let Some(roots) = roots {
-        recover_launches(*format, &mut rows, roots);
+        recover_from_config(*format, &mut rows, roots);
     }
 
     Ok(Inventory::probed(rows))

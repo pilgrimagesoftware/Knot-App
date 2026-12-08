@@ -21,14 +21,39 @@ use knot_mcp_probe::{Inventory, ServerRow, ServerState, same_endpoint};
 /// Knot's own MCP server as the section shows it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct KnotRow {
-    pub(crate) state:           knot_mcp::ServerState,
-    pub(crate) url:             String,
-    /// The agent's own configuration registers this endpoint too.
+    pub(crate) state:      knot_mcp::ServerState,
+    pub(crate) url:        String,
+    /// The entries in the agent's own configuration that register this
+    /// endpoint too, folded into this row rather than listed beside it.
     ///
-    /// Worth saying out loud rather than merging silently: that copy was
+    /// Worth saying out loud rather than merging silently: such a copy was
     /// added by hand, it outlives the session Knot controls, and removing it
-    /// is the user's to do.
-    pub(crate) also_configured: bool,
+    /// is the user's to do. Its state is shown, not dropped (#549): the
+    /// summary counts a copy asking for attention, so the row must say so.
+    pub(crate) cli_copies: Vec<CliCopy>,
+}
+
+impl KnotRow {
+    /// Whether the agent's configuration registers this endpoint too.
+    pub(crate) fn also_configured(&self) -> bool {
+        !self.cli_copies.is_empty()
+    }
+
+    /// The copies asking for attention - what the summary names.
+    pub(crate) fn copies_needing_attention(&self) -> impl Iterator<Item = &ServerRow> {
+        self.cli_copies
+            .iter()
+            .filter(|copy| copy.needs_attention)
+            .map(|copy| &copy.server)
+    }
+}
+
+/// One entry of the agent's configuration that points at Knot's endpoint.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct CliCopy {
+    pub(crate) server:          ServerRow,
+    /// [`asks_for_attention`], decided where the summary decides it.
+    pub(crate) needs_attention: bool,
 }
 
 /// One row of the section.
@@ -51,6 +76,17 @@ impl SectionRow {
             Self::Agent(row) => row.state.offers_action(),
         }
     }
+}
+
+/// Whether `row` asks the user for something: its state needs attention and
+/// the user has not dismissed it.
+///
+/// The one predicate both the collapsed summary and the rows use, so the
+/// header never names a server no row shows asking for anything (#549).
+/// [`compose`] keeps every inventory row - listed, or folded into Knot's own
+/// as a [`CliCopy`] - so the two cannot count different sets.
+pub(crate) fn asks_for_attention(row: &ServerRow, dismissed: &BTreeSet<String>) -> bool {
+    row.state.needs_attention() && !is_dismissed(row, dismissed)
 }
 
 /// Whether `row` is one the user has dismissed (#402): named in `dismissed`
@@ -90,9 +126,9 @@ pub(crate) fn clear_connected(dismissed: &mut BTreeSet<String>, inventory: &Inve
 pub(crate) fn compose(knot_state: knot_mcp::ServerState, knot_url: &str,
                       inventory: Option<&Inventory>, dismissed: &BTreeSet<String>)
                       -> Vec<SectionRow> {
-    let mut knot = KnotRow { state:           knot_state,
-                             url:             knot_url.to_owned(),
-                             also_configured: false, };
+    let mut knot = KnotRow { state:      knot_state,
+                             url:        knot_url.to_owned(),
+                             cli_copies: Vec::new(), };
 
     let mut rows = Vec::new();
     let mut dismissed_rows = Vec::new();
@@ -103,7 +139,8 @@ pub(crate) fn compose(knot_state: knot_mcp::ServerState, knot_url: &str,
         // install command by hand chose their own, and a server named like
         // Knot's but pointing elsewhere is somebody else's entirely.
         if same_endpoint(row.target.full(), knot_url) {
-            knot.also_configured = true;
+            knot.cli_copies.push(CliCopy { server:          row.clone(),
+                                           needs_attention: asks_for_attention(row, dismissed), });
             continue;
         }
 

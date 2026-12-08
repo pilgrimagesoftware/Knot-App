@@ -12,6 +12,10 @@ use uuid::Uuid;
 /// it has to focus the composer.
 pub(crate) type ReplyCallback = Rc<dyn Fn(String, &mut Window, &mut App)>;
 
+/// Recalls one prompt, by its index (#561). Takes the window because it
+/// fills and focuses the composer.
+pub(crate) type RecallCallback = Rc<dyn Fn(usize, &mut Window, &mut App)>;
+
 /// The panel's interaction callbacks, grouped rather than threaded through
 /// the row renderer and message renderer as four separate parameters. Wrapped
 /// in `Rc` so the list's row closure can hand cheap clones to each row it
@@ -34,6 +38,8 @@ pub(crate) struct PanelCallbacks {
     pub(crate) on_reply:               ReplyCallback,
     /// Pins or unpins one message, by its index (#526).
     pub(crate) on_toggle_pin:          Rc<dyn Fn(usize)>,
+    /// Recalls the prompt whose turn is running, by its index (#561).
+    pub(crate) on_recall:              RecallCallback,
     /// The question card's controls, when the window lends them.
     pub(crate) question:               Option<super::question_card::QuestionHooks>,
 }
@@ -54,6 +60,7 @@ impl PanelCallbacks {
                on_discard_shell:       Rc::new(|_| {}),
                on_reply:               Rc::new(|_, _, _| {}),
                on_toggle_pin:          Rc::new(|_| {}),
+               on_recall:              Rc::new(|_, _, _| {}),
                question:               None, }
     }
 
@@ -94,6 +101,15 @@ impl PanelCallbacks {
     /// default, for the reason given on [`Self::with_shell`].
     pub(crate) fn with_pins(mut self, on_toggle_pin: impl Fn(usize) + 'static) -> Self {
         self.on_toggle_pin = Rc::new(on_toggle_pin);
+        self
+    }
+
+    /// Adds the recall control on the running turn's prompt (#561). A no-op
+    /// by default, for the reason given on [`Self::with_reply`].
+    pub(crate) fn with_recall(mut self,
+                              on_recall: impl Fn(usize, &mut Window, &mut App) + 'static)
+                              -> Self {
+        self.on_recall = Rc::new(on_recall);
         self
     }
 }
