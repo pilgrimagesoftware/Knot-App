@@ -15,7 +15,6 @@
 mod detect;
 mod keys;
 mod policy;
-mod resolved;
 
 pub use detect::RepositoryPrograms;
 pub use keys::ProgramSetting;
