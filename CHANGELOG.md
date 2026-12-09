@@ -1,4 +1,48 @@
 
+## 1.46.0 - 2026-12-09
+
+### Added
+- Recall the latest prompt back into the composer
+
+
+### Changed
+- Move Report an Issue onto Postillion v0.2.0
+- Update Report an Issue to Postillion v0.3.0
+- Name the plan cache entry type
+- Run worktree creation and roster saves off the store lock
+
+
+### Documentation
+- Specify how a folder's repository is resolved for the trust check
+
+
+### Fixed
+- Show the CLI copy of Knot's server on Knot's MCP row
+- Address review of the MCP CLI-copy removal
+- Address second review of the MCP CLI-copy removal
+- Keep a reply's code-span-only lines on their own line
+- Mark a pull request that conflicts with its base
+- Bound adapter line length, logged lines and pending requests
+- Bound Mermaid diagrams the plan pane draws
+- Build the app-log line cap only where it is read
+- Skip adapter lines that are not UTF-8 instead of ending the session
+- Redact before cutting a logged adapter line
+- Escape and label permission prompts by option kind
+- Refuse permission requests without guessing at the agent's options
+- Never take an option that reads as allowing for a refusal
+- Never restart a session the user is working in on a schedule
+- Skip, not defer, a scheduled run that finds a turn in progress
+- Build hook JSON with escaping, and time out waiting for Knot
+- Key the git dirs cache on the folder's real path, Unix only
+- Save roster snapshots in the order they were taken
+
+
+### Performance
+- Count the turn's tool sizes incrementally
+- Resolve a folder's git dirs once while nothing they came from changes
+
+
+
 ## 1.45.0 - 2026-12-01
 
 ### Added
