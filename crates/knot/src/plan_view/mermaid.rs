@@ -10,6 +10,16 @@
 //! ignores every line it does not, rather than failing. A diagram from some
 //! other agent's `view-mermaid` call is then drawn as far as it is
 //! understood instead of showing nothing.
+//!
+//! Bounded: a source over `MERMAID_MAX_SOURCE_BYTES`, or one declaring more
+//! than `MERMAID_MAX_NODES` nodes or `MERMAID_MAX_EDGES` edges, parses to an
+//! empty graph marked [`PlanGraph::too_large`], which the pane says in words.
+//! Every card is laid out and drawn on the UI thread, so an unbounded
+//! diagram would hold the window for as long as the pane is open.
+
+use std::collections::{HashMap, HashSet};
+
+use knot_core::consts::{MERMAID_MAX_EDGES, MERMAID_MAX_NODES, MERMAID_MAX_SOURCE_BYTES};
 
 /// A node's state class, if it carried one. Unknown classes are kept as
 /// written: the renderer colours the ones it knows and leaves the rest
@@ -25,8 +35,10 @@ pub struct PlanNode {
 /// them.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct PlanGraph {
-    pub nodes: Vec<PlanNode>,
-    pub edges: Vec<(usize, usize)>,
+    pub nodes:     Vec<PlanNode>,
+    pub edges:     Vec<(usize, usize)>,
+    /// The source was over one of the limits; nothing of it is kept.
+    pub too_large: bool,
 }
 
 impl PlanGraph {
@@ -34,8 +46,9 @@ impl PlanGraph {
         self.nodes.is_empty()
     }
 
-    fn index_of(&self, id: &str) -> Option<usize> {
-        self.nodes.iter().position(|node| node.id == id)
+    fn too_large() -> Self {
+        Self { too_large: true,
+               ..Self::default() }
     }
 }
 
@@ -71,6 +84,9 @@ fn parse_edge(line: &str) -> Option<(String, String)> {
 /// document yields an empty graph, which the caller shows as "nothing to
 /// draw" rather than as an error.
 pub fn parse(source: &str) -> PlanGraph {
+    if source.len() > MERMAID_MAX_SOURCE_BYTES {
+        return PlanGraph::too_large();
+    }
     let mut graph = PlanGraph::default();
     let mut edges: Vec<(String, String)> = Vec::new();
 
@@ -87,17 +103,30 @@ pub fn parse(source: &str) -> PlanGraph {
         else if let Some(node) = parse_node(line) {
             graph.nodes.push(node);
         }
-    }
-    // Resolved after every node is known, so an edge declared before its
-    // target still connects.
-    for (from, to) in edges {
-        if let (Some(from), Some(to)) = (graph.index_of(&from), graph.index_of(&to))
-           && from != to
-           && !graph.edges.contains(&(from, to))
-        {
-            graph.edges.push((from, to));
+        if graph.nodes.len() > MERMAID_MAX_NODES || edges.len() > MERMAID_MAX_EDGES {
+            return PlanGraph::too_large();
         }
     }
+    // Resolved after every node is known, so an edge declared before its
+    // target still connects. Looked up by id and de-duplicated through sets,
+    // not by scanning the lists per edge.
+    // The first node declared under an id is the one an edge names, as the
+    // list scan this replaced found it.
+    let mut index: HashMap<&str, usize> = HashMap::with_capacity(graph.nodes.len());
+    for (position, node) in graph.nodes.iter().enumerate() {
+        index.entry(node.id.as_str()).or_insert(position);
+    }
+    let mut seen = HashSet::new();
+    let mut resolved = Vec::new();
+    for (from, to) in &edges {
+        if let (Some(&from), Some(&to)) = (index.get(from.as_str()), index.get(to.as_str()))
+           && from != to
+           && seen.insert((from, to))
+        {
+            resolved.push((from, to));
+        }
+    }
+    graph.edges = resolved;
     graph
 }
 

@@ -47,9 +47,8 @@ fn declaring_adapter() -> AdapterConfig {
 /// A slot driven to `Ready` against [`declaring_adapter`], on `runtime` so
 /// the session's event drain outlives the connect. Shared with the Insert
 /// Prompt picker's tests, whose composer is drawn only for a `Ready` slot.
-pub(in crate::workspace_window::panel) fn ready_slot(
-    runtime: &tokio::runtime::Runtime)
-    -> Arc<Mutex<panel_session::PanelSessionSlot>> {
+pub(in crate::workspace_window) fn ready_slot(runtime: &tokio::runtime::Runtime)
+                                              -> Arc<Mutex<panel_session::PanelSessionSlot>> {
     let (connecting, progress) = panel_session::PanelSessionSlot::connecting();
     let slot = Arc::new(Mutex::new(connecting));
     let request = panel_session::ConnectRequest { agent_id:                   uuid::Uuid::nil(),

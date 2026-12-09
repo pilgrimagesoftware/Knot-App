@@ -32,7 +32,9 @@ pub(crate) fn persona_editor_window_options(title: impl Into<gpui_kit::SharedStr
                                             -> WindowOptions {
     WindowOptions { titlebar: Some(gpui_kit::TitlebarOptions { title: Some(title.into()),
                                                                ..Default::default() }),
-                    window_bounds: Some(WindowBounds::centered(size(px(460.), px(380.)), cx)),
+                    window_bounds: Some(WindowBounds::centered(None,
+                                                               size(px(460.), px(380.)),
+                                                               cx)),
                     window_min_size: Some(size(px(400.), px(320.))),
                     ..WindowOptions::default() }
 }

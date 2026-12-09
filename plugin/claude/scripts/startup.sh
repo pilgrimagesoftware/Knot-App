@@ -20,13 +20,13 @@ if [ -z "$KNOT_AGENT_ID" ] || [ -z "$KNOT_MCP_URL" ]; then
 fi
 
 # Check if Knot's MCP server is running (`/health` needs no credential)
-health=$(curl -s -o /dev/null -w "%{http_code}" "$KNOT_MCP_URL/health" 2>/dev/null)
+health=$(curl -s --max-time "$KNOT_CURL_MAX_TIME" -o /dev/null -w "%{http_code}" "$KNOT_MCP_URL/health" 2>/dev/null)
 
 if [ "$health" = "200" ]; then
 
   # Register agent — forward raw hook payload + source for server-side handling
   register_response=$(knot_post /api/v1/agent/register \
-    "{\"agent_id\":\"${KNOT_AGENT_ID}\",\"agent\":\"claude\",\"source\":\"${source_type}\",\"session_id\":\"${session_id}\",\"payload\":${input:-\{\}}}")
+    "{\"agent_id\":$(knot_json_string "$KNOT_AGENT_ID"),\"agent\":\"claude\",\"source\":$(knot_json_string "$source_type"),\"session_id\":$(knot_json_string "$session_id"),\"payload\":${input:-\{\}}}")
 
   knot_hook_log "SessionStart" "registered=$([ -n "$register_response" ] && echo yes || echo no)"
 
@@ -40,10 +40,8 @@ if [ "$health" = "200" ]; then
       context="$context Your skwad members: $members."
     fi
 
-    # Escape for JSON
-    context=$(echo "$context" | sed 's/"/\\"/g')
-
-    echo "{ \"hookSpecificOutput\": { \"hookEventName\": \"SessionStart\", \"additionalContext\": \"$context\" } }"
+    printf '{ "hookSpecificOutput": { "hookEventName": "SessionStart", "additionalContext": %s } }\n' \
+      "$(knot_json_string "$context")"
   fi
 else
   if [ "$source_type" = "startup" ]; then

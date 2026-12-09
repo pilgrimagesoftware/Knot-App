@@ -70,6 +70,8 @@ pub(crate) mod mcp_panel;
 #[cfg(test)]
 mod menu_alternates_tests;
 mod menus;
+#[cfg(test)]
+mod merge_badge_tests;
 mod notifications;
 mod open;
 mod open_route;

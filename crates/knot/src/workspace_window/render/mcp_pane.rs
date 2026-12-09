@@ -34,6 +34,7 @@ use crate::workspace_window::WorkspaceWindow;
 use crate::workspace_window::mcp_panel::rows::{SectionRow, compose, is_dismissed};
 use crate::workspace_window::mcp_panel::summary::{SectionStatus, state_label, summary_text};
 
+mod knot_copy;
 #[cfg(test)]
 mod tests;
 mod tools;
@@ -328,8 +329,7 @@ impl WorkspaceWindow {
                  "http",
                  crate::settings_window::SettingsWindow::mcp_state_text(&knot.state),
                  cx.theme().muted_foreground,
-                 knot.also_configured
-                     .then(|| knot_core::l10n::t("mcp.also_configured")),
+                 self.mcp_knot_detail(knot, cx),
                  knot.url.clone())
             }
             SectionRow::Agent(server) => (server.name.clone(),
@@ -341,7 +341,9 @@ impl WorkspaceWindow {
                                           else {
                                               state_color(server.state, cx)
                                           },
-                                          server.detail.clone(),
+                                          server.detail
+                                                .clone()
+                                                .map(|text| (text, cx.theme().muted_foreground)),
                                           server.target.full().to_owned()),
         };
 
@@ -354,6 +356,10 @@ impl WorkspaceWindow {
             self.mcp_row_action(row, cx)
         };
         let dismiss = self.mcp_dismiss_toggle(index, row, dismissed, cx);
+        let remove_copy = match row {
+            SectionRow::Knot(knot) => self.mcp_remove_copy_control(index, knot, cx),
+            SectionRow::Agent(_) => None,
+        };
         let tools_toggle = self.mcp_tools_toggle(index, row, cx);
         let tools = self.mcp_tools_block(index, row, cx);
 
@@ -420,13 +426,14 @@ impl WorkspaceWindow {
                              .size_3()
                              .text_color(cx.theme().warning))
                 }))
+                .children(remove_copy)
                 .children(dismiss))
-            .children(detail.map(|text| {
+            .children(detail.map(|(text, color)| {
                           div().text_xs()
                                .whitespace_nowrap()
                                .text_ellipsis()
                                .min_w_0()
-                               .text_color(cx.theme().muted_foreground)
+                               .text_color(color)
                                .child(single_line(&text))
                       }))
             .children(tools)

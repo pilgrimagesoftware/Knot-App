@@ -7,8 +7,9 @@ use std::path::Path;
 
 use tempfile::TempDir;
 
-use super::{ConfigRoots, recover_launches};
+use super::{ConfigRoots, recover_from_config, recover_launches};
 use crate::parse::ListFormat;
+use crate::scope::ConfigScope;
 use crate::server::{ServerRow, Target};
 use crate::state::ServerState;
 
@@ -342,4 +343,89 @@ fn entries_that_join_to_the_same_line_but_split_differently_recover_nothing() {
 
     assert_eq!(recovered(ListFormat::ClaudeCode, &home, stdio("files", "node a b")),
                None);
+}
+
+/// Knot's own endpoint, the way a hand-run `claude mcp add` writes it (#549).
+const KNOT_HTTP: &str = r#"{ "type": "http", "url": "http://127.0.0.1:8767/mcp" }"#;
+
+fn knot_http() -> ServerRow {
+    ServerRow::new("knot",
+                   Target::Http { url: "http://127.0.0.1:8767/mcp".to_owned(), },
+                   ServerState::NeedsAuthentication)
+}
+
+fn scopes_of(format: ListFormat, home: &Home, row: ServerRow) -> Vec<ConfigScope> {
+    let mut rows = [row];
+    recover_from_config(format, &mut rows, &home.roots());
+    rows[0].scopes.clone()
+}
+
+/// #549's case: a user-scope HTTP entry is found where `claude mcp remove`
+/// must be told to look.
+#[test]
+fn a_claude_user_entry_is_recorded_in_the_user_scope() {
+    let home = Home::new();
+    home.write(".claude.json",
+               &format!(r#"{{ "mcpServers": {{ "knot": {KNOT_HTTP} }} }}"#));
+
+    assert_eq!(scopes_of(ListFormat::ClaudeCode, &home, knot_http()),
+               [ConfigScope::User]);
+}
+
+/// Every scope that defines the name, each once - the local scope is looked
+/// up under more than one key for the same folder, and must not repeat.
+#[test]
+fn every_defining_claude_scope_is_recorded_once() {
+    let home = Home::new();
+    let folder = fs::canonicalize(&home.folder).expect("real path");
+    home.write(".claude.json",
+               &format!(r#"{{ "mcpServers": {{ "knot": {KNOT_HTTP} }},
+                             "projects": {{ "{}": {{ "mcpServers": {{ "knot": {KNOT_HTTP} }} }} }} }}"#,
+                        folder.display()));
+    home.write_in_project(".mcp.json",
+                          &format!(r#"{{ "mcpServers": {{ "knot": {KNOT_HTTP} }} }}"#));
+
+    assert_eq!(scopes_of(ListFormat::ClaudeCode, &home, knot_http()),
+               [ConfigScope::Local, ConfigScope::Project, ConfigScope::User]);
+}
+
+/// A name no file defines - a plugin's server, say - has no scope, and so
+/// offers no removal.
+#[test]
+fn a_name_no_file_defines_has_no_scope() {
+    let home = Home::new();
+    home.write(".claude.json",
+               &format!(r#"{{ "mcpServers": {{ "other": {KNOT_HTTP} }} }}"#));
+
+    assert_eq!(scopes_of(ListFormat::ClaudeCode, &home, knot_http()), []);
+}
+
+/// Gemini's files are read for launches, but nothing removes from them, so
+/// they name no scope.
+#[test]
+fn gemini_files_name_no_scope() {
+    let home = Home::new();
+    home.write(".gemini/settings.json",
+               &format!(r#"{{ "mcpServers": {{ "knot": {KNOT_HTTP} }} }}"#));
+
+    assert_eq!(scopes_of(ListFormat::Gemini, &home, knot_http()), []);
+}
+
+/// An ancestor's `.mcp.json` is listed by the CLI, but `claude mcp remove
+/// --scope project` run from the folder does not reach it (checked against
+/// the real CLI, #570 review), so it names no scope and offers no removal.
+#[test]
+fn an_ancestors_mcp_json_names_no_scope() {
+    let home = Home::new();
+    let child = home.folder.join("sub");
+    fs::create_dir_all(&child).expect("a child folder");
+    home.write_in_project(".mcp.json",
+                          &format!(r#"{{ "mcpServers": {{ "knot": {KNOT_HTTP} }} }}"#));
+    let roots = ConfigRoots { home:   home.home.path().to_path_buf(),
+                              folder: child, };
+    let mut rows = [knot_http()];
+
+    recover_from_config(ListFormat::ClaudeCode, &mut rows, &roots);
+
+    assert_eq!(rows[0].scopes, []);
 }

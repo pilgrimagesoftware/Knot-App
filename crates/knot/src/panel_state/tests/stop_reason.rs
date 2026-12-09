@@ -71,3 +71,21 @@ fn every_notice_resolves_in_the_catalogue() {
         assert_ne!(knot_core::l10n::t(key), key, "{key}");
     }
 }
+
+/// #553: a turn's end is the session's latest activity, which a scheduled
+/// run reads - recorded however the turn ends.
+#[test]
+fn a_turn_ending_records_when() {
+    let before = std::time::SystemTime::now();
+
+    let ended = end_turn(StopReason::EndTurn);
+    let mut failed = PanelState::new();
+    failed.push_user_message("go".into());
+    failed.push_error("adapter error".into());
+
+    for state in [&ended, &failed] {
+        let at = state.turn_ended_at.expect("the end is recorded");
+        assert!(at >= before);
+    }
+    assert_eq!(PanelState::new().turn_ended_at, None, "no turn, no end");
+}

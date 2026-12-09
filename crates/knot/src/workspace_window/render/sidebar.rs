@@ -264,7 +264,7 @@ impl WorkspaceWindow {
                                             // on a Mac and Ctrl-click on
                                             // Linux skip the companion layout.
                                             view.select_agent(id,
-                                                              event.modifiers().secondary(),
+                                                              event.modifiers().secondary(cx),
                                                               cx);
                                             // Leave the dashboard, the same way
                                             // tapping an

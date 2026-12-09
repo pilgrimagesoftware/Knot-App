@@ -12,6 +12,7 @@ use gpui_kit::Window;
 use uuid::Uuid;
 
 use crate::panel_session;
+use crate::panel_state::PromptDraft;
 use crate::workspace_window::WorkspaceWindow;
 use crate::workspace_window::prompt_queue;
 use crate::workspace_window::prompt_queue::PromptOrigin;
@@ -92,6 +93,10 @@ impl WorkspaceWindow {
         // so each path rides along as its own line rather than inventing
         // an unverified resource-attachment wire shape.
         let context = self.panel_pending_context.remove(&id).unwrap_or_default();
+        // What Recall gives back (#561): what the user wrote, before the
+        // attachments and the `!` output are folded into the text.
+        let draft = PromptDraft { text:        text.clone(),
+                                  attachments: context.clone(), };
         for path in &context {
             text.push_str("\n\nAttached: ");
             text.push_str(&path.to_string_lossy());
@@ -100,7 +105,7 @@ impl WorkspaceWindow {
         // the order they were submitted - the only path by which a shell
         // result reaches the agent.
         text.push_str(&self.take_panel_shell_context(id));
-        if !self.deliver_panel_prompt(id, text, PromptOrigin::User) {
+        if !self.deliver_panel_prompt_with(id, text, PromptOrigin::User, Some(draft)) {
             return;
         }
         cx.update_entity(&input, |state, cx| {
@@ -131,6 +136,20 @@ impl WorkspaceWindow {
     pub(in crate::workspace_window) fn deliver_panel_prompt(&mut self, id: Uuid, text: String,
                                                             origin: PromptOrigin)
                                                             -> bool {
+        // A prompt sent on the user's behalf can be recalled as the text it
+        // was; one Knot sent of its own accord cannot (#561).
+        let draft = (origin == PromptOrigin::User).then(|| PromptDraft::text(text.clone()));
+        self.deliver_panel_prompt_with(id, text, origin, draft)
+    }
+
+    /// [`Self::deliver_panel_prompt`], with the `draft` Recall gives back
+    /// while the prompt waits or its turn runs; `None` makes it one that
+    /// cannot be recalled.
+    pub(in crate::workspace_window) fn deliver_panel_prompt_with(&mut self, id: Uuid,
+                                                                 text: String,
+                                                                 origin: PromptOrigin,
+                                                                 draft: Option<PromptDraft>)
+                                                                 -> bool {
         let follow = origin.follows(self.reader_at_tail(id));
         let Some(slot) = self.panel_sessions.get(&id)
         else {
@@ -149,7 +168,7 @@ impl WorkspaceWindow {
                                 && !state.held_by_session_limit(std::time::SystemTime::now());
                     drop(state);
                     ready.then(|| {
-                             handle.record_prompt(text.clone(), follow);
+                             record(handle, text.clone(), follow, draft.clone());
                              (handle.session(), handle.recorder())
                          })
                 }
@@ -161,7 +180,7 @@ impl WorkspaceWindow {
             self.panel_prompt_queues
                 .entry(id)
                 .or_default()
-                .push(QueuedPanelPrompt::new(text, origin));
+                .push(QueuedPanelPrompt::new(text, origin).with_draft(draft));
             return true;
         };
         let _runtime_guard = self.runtime.enter();
@@ -245,7 +264,10 @@ impl WorkspaceWindow {
             }
             let queue = self.panel_prompt_queues.get_mut(&id)?;
             let prompt = prompt_queue::take_next(queue, held)?;
-            handle.record_prompt(prompt.text.clone(), prompt.origin.follows(reader_at_tail));
+            record(handle,
+                   prompt.text.clone(),
+                   prompt.origin.follows(reader_at_tail),
+                   prompt.draft.clone());
             let sent = (handle.session(), handle.recorder(), prompt.text.clone(), prompt.id);
             self.panel_prompts_in_flight.insert(id, prompt);
             Some(sent)
@@ -270,5 +292,15 @@ impl WorkspaceWindow {
                         }
                     });
         true
+    }
+}
+
+/// Records `text` as the prompt starting `handle`'s turn, recallable when it
+/// has a `draft`.
+fn record(handle: &panel_session::PanelSessionHandle, text: String, follow: bool,
+          draft: Option<PromptDraft>) {
+    match draft {
+        Some(draft) => handle.record_recallable_prompt(text, follow, draft),
+        None => handle.record_prompt(text, follow),
     }
 }

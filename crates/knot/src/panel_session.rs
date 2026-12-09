@@ -37,6 +37,9 @@ pub struct PanelSessionHandle {
     /// is published and taken once by the window into the agent's prompt
     /// queue. See `openspec/specs/agent-launch-command/spec.md`.
     startup_prompt: Option<String>,
+    /// When this session was started - what a scheduled run reads as the
+    /// session's first activity (#553).
+    started_at:     std::time::SystemTime,
 }
 
 impl PanelSessionHandle {
@@ -85,12 +88,18 @@ impl PanelSessionHandle {
         Ok(Self { session,
                   state,
                   dirty,
-                  startup_prompt: None })
+                  startup_prompt: None,
+                  started_at: std::time::SystemTime::now() })
     }
 
     /// The agent's name and version as it reported them on `initialize`.
     pub fn agent_info(&self) -> Option<&knot_acp::AgentInfo> {
         self.session.agent_info()
+    }
+
+    /// When this session was started.
+    pub fn started_at(&self) -> std::time::SystemTime {
+        self.started_at
     }
 
     pub fn state(&self) -> Arc<Mutex<PanelState>> {
@@ -141,6 +150,16 @@ impl PanelSessionHandle {
             let mut state = self.state.lock();
             state.push_prompt(text, follow);
         }
+        self.dirty.store(true, Ordering::SeqCst);
+    }
+
+    /// Records a prompt the user can recall while its turn runs (#561) -
+    /// see `PanelState::push_recallable_prompt`.
+    pub fn record_recallable_prompt(&self, text: String, follow: bool,
+                                    draft: crate::panel_state::PromptDraft) {
+        self.state
+            .lock()
+            .push_recallable_prompt(text, follow, draft);
         self.dirty.store(true, Ordering::SeqCst);
     }
 

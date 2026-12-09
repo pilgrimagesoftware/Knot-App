@@ -42,6 +42,13 @@ pub const GITLINK_MODE: &str = "160000";
 /// Config every git call runs with: no filesystem monitor, which git would
 /// otherwise start as a configured program on a plain `status`.
 pub const CALL_CONFIG: &[&str] = &["-c", "core.fsmonitor=false"];
+
+/// The environment every git call runs with: no optional locks (#533). A
+/// read such as `status` otherwise refreshes and rewrites the index, which
+/// both takes `index.lock` from under an agent's own git and, by changing
+/// the index, makes the next trust check read the repository again. Only
+/// optional work is skipped; a command that has to write still locks.
+pub const CALL_ENV: &[(&str, &str)] = &[("GIT_OPTIONAL_LOCKS", "0")];
 /// Config for every call the user did not start
 /// ([`CallOrigin::Automated`](crate::runner::CallOrigin)): no hooks.
 pub const NO_HOOKS_CONFIG: &[&str] = &["-c", "core.hooksPath=/dev/null"];

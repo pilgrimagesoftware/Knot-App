@@ -59,6 +59,10 @@ with `Modifiers::shift()` on macOS, and is left out elsewhere. The fork's unit
 test for the builder cannot run in the snapshot, because the published crate's
 test build needs font assets from Zed's repository.
 
+Since #548 (ADR-0011) the same commit, ported to `objc2`, sits on the
+published 0.3.15 sources in `knot/menu-alternates-0.3.15`, which Knot pins by
+revision. The 0.3.7 branch stays for older commits.
+
 ## Options considered
 
 - **Fork and add a field to `MenuItem::Action`** (chosen). It is the smallest

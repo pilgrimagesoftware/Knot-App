@@ -33,5 +33,5 @@ pub use runner::{CallOrigin, Runner};
 pub use stats::{DiffStats, parse_numstat};
 pub use status::{ChangeType, FileEntry, RepoStatus};
 pub use trust::{ProgramSetting, RepositoryPrograms, TrustPolicy, configure_trust};
-pub use visible::visible;
+pub use visible::{has_hidden_text, visible};
 pub use worktree::{is_working_tree, suggest_worktree_path};

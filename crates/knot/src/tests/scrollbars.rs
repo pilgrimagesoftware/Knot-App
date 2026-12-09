@@ -20,8 +20,8 @@ use gpui_kit::ListState;
 use gpui_kit::ParentElement;
 use gpui_kit::Render;
 use gpui_kit::ScrollDelta;
+use gpui_kit::ScrollEvent;
 use gpui_kit::ScrollHandle;
-use gpui_kit::ScrollWheelEvent;
 use gpui_kit::Styled;
 use gpui_kit::TestAppContext;
 use gpui_kit::VisualTestContext;
@@ -176,9 +176,9 @@ fn draw(cx: &mut VisualTestContext) {
 
 /// Scrolls the wheel over a point inside the list.
 fn scroll_down(cx: &mut VisualTestContext, at_y: f32) {
-    cx.simulate_event(ScrollWheelEvent { position: point(px(20.), px(at_y)),
-                                         delta: ScrollDelta::Pixels(point(px(0.), px(-60.))),
-                                         ..Default::default() });
+    cx.simulate_event(ScrollEvent { position: point(px(20.), px(at_y)),
+                                    delta: ScrollDelta::Pixels(point(px(0.), px(-60.))),
+                                    ..Default::default() });
     draw(cx);
 }
 

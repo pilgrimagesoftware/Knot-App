@@ -103,6 +103,14 @@ agent:
   schedule_skipped_question: "Skipped %{when}: a question was waiting for an answer"
   schedule_skipped_queued: "Skipped %{when}: a prompt was queued"
   schedule_skipped_reply: "Skipped %{when}: it owed a reply"
+  # #553: the session was started, or finished a turn, shortly before the
+  # run, so the run did not restart it.
+  schedule_skipped_recent: "Skipped %{when}: the session was in use"
+  # Notes added to the agent's conversation about a skipped scheduled run
+  # (#553). `%{time}` and `%{since}` are times as `schedule.when_*` writes
+  # them.
+  schedule_note_busy: "Scheduled start at %{time} skipped: a turn was in progress."
+  schedule_note_recent: "Scheduled start at %{time} skipped: session active since %{since}."
   # Minutes, abbreviated as elsewhere (`mcp.age_minutes`), so no plural.
   idle_deactivating: "Idle %{idle}m · deactivating in %{left}m"
   idle_resetting: "Idle %{idle}m · resetting in %{left}m"
@@ -150,6 +158,18 @@ panel:
   turn_stopped_other: "Turn stopped: %{reason}"
   allow: "Allow"
   deny: "Deny"
+  # The inline permission prompt. The title and detail carry the agent's own
+  # text, escaped; each button says what its option's kind means.
+  permission_requested_for: "Permission requested for %{title}"
+  permission_detail: "%{kind}: %{input}"
+  # Above options the agent sent without saying what each does: their
+  # buttons carry the agent's own words.
+  permission_agent_options: "The agent didn't say what these options do. Each button shows the agent's own words."
+  permission_kind:
+    allow_once: "Allow once"
+    allow_always: "Always allow"
+    reject_once: "Deny"
+    reject_always: "Always deny"
   question_submit: "Submit"
   question_skip: "Skip"
   question_other: "Other"
@@ -166,6 +186,11 @@ panel:
   copy_response: "Copy response"
   copied_prompt: "Copied prompt to clipboard"
   save_prompt: "Save to prompt library"
+  # A prompt's hover control while its turn runs (#561): stops the turn and
+  # puts the prompt back in the input box to fix.
+  recall_prompt: "Recall: stop and edit this prompt"
+  # Under a prompt the user recalled. The agent still saw it.
+  prompt_recalled: "Recalled"
   copied_response: "Copied response to clipboard"
   reply_to_response: "Reply"
   # Pinning messages (#526). The strip above the conversation lists them; each
@@ -526,6 +551,7 @@ menu:
   # The Edit menu's own items, beside the text actions gpui supplies.
   edit:
     find_file: "Find File…"
+    recall_prompt: "Recall Prompt"
   # The File menu's own items.
   file:
     new_agent: "New Agent…"
@@ -648,62 +674,69 @@ about:
     fonts: "Adamina, Manrope and JetBrains Mono — SIL Open Font License 1.1"
 
 # The issue-report dialog opened from Help > Report an Issue….
-bug_report:
+# Postillion's dialog looks these up by name; `{...}` markers are filled in
+# by Postillion.
+report_issue:
   title: "Report an Issue"
-  subject_label: "Subject"
   kind_label: "Type"
+  subject_label: "Subject"
+  subject_placeholder: "A short summary of the problem"
+  description_label: "Description"
+  description_placeholder: "What happened, what you expected, and how to reproduce it"
+  cancel: "Cancel"
+  report: "Report"
+  reporting: "Filing the issue…"
+  discard:
+    title: "Discard this report?"
+    detail: "What you entered will be lost."
+    keep: "Keep Editing"
+    confirm: "Discard"
+  public_note: "The issue and its diagnostics are public."
+  open_failed: "The browser could not be opened. Your report is still here."
+  failed_and_open_failed: "The GitHub CLI could not file the issue ({reason}) and the browser could not be opened. Check the repository for the issue before trying again."
+  copied: "The report was too long for the link. The full text is on your clipboard: paste it into the issue."
+  route:
+    checking: "Checking the GitHub CLI…"
+    gh: "Report files the issue on GitHub through the GitHub CLI."
+    browser: "The GitHub CLI is missing or not signed in (run gh auth login), so Report opens the issue in your browser to post."
+    unavailable: "Report needs the GitHub CLI, which is missing or not signed in."
+    browser_logs: "Attach the log copies Finder shows to the issue yourself."
+  filed: "Issue filed: {issue}"
+  filed_title: "Issue reported"
+  fallback: "The GitHub CLI could not file the issue ({reason}), so it opened in your browser instead."
+  failed: "The issue could not be filed: {reason}"
+  filed_screenshots: "Issue filed: {issue}. Drag your screenshots from Finder onto the issue page to add them."
+  filed_screenshots_by_hand: "Issue filed: {issue}. Attach your screenshots to it on the issue page."
+  screenshots:
+    heading: "Screenshots"
+    label: "Screenshots"
+    hint: "PNG, JPEG or GIF, up to {max}. Drag them onto the issue on GitHub; they are not uploaded for you."
+    body_note: "The reporter is adding these screenshots to the issue:"
+    add: "Add Screenshots…"
+    remove: "Remove"
+    skipped: "{count} file(s) skipped: only PNG, JPEG and GIF images are kept, up to 5."
+  logs:
+    heading: "Attached logs"
+    label: "Logs"
+    hint: "Attaches the end of each chosen log. Logs can include file paths and agent names."
+    by_hand: "{log}: please attach {path} to this issue."
+    unreadable: "{log} could not be read."
+    app: "Application log"
+    mcp: "MCP server log"
+  browser_files_by_hand: "Attach your screenshots and logs to the issue in your browser."
+  truncated: "[Truncated: too long for an issue.]"
+  # Knot's own, beside Postillion's keys above.
   kind:
     bug: "Bug"
     feature: "Feature request"
-  subject_placeholder: "A short summary of the problem"
   feature_subject_placeholder: "A short summary of the idea"
   feature_description_placeholder: "What you would like Knot to do, and why it would help"
-  description_label: "Description"
-  description_placeholder: "What happened, what you expected, and how to reproduce it"
-  diagnostics_label: "Diagnostics"
-  diagnostics_hint: "Attached to the report. Select the text to copy it."
-  diagnostics_collecting: "Collecting diagnostics…"
   diagnostics:
+    label: "Diagnostics"
+    hint: "Attached to the report. Select the text to copy it."
     app: "App"
     os: "OS"
     arch: "Architecture"
-  # #270: how Report will send the issue, shown beside the buttons rather
-  # than filed with the diagnostics.
-  delivery:
-    checking: "Checking the GitHub CLI…"
-    gh: "Report files the issue on GitHub through the GitHub CLI."
-    missing: "The GitHub CLI is not installed, so Report opens the issue in your browser to post. Attached logs are shown in Finder as scrubbed copies to drag in."
-    unauthenticated: "The GitHub CLI is not signed in (run gh auth login), so Report opens the issue in your browser to post. Attached logs are shown in Finder as scrubbed copies to drag in."
-    failed: "The GitHub CLI could not be checked (%{reason}), so Report opens the issue in your browser to post. Attached logs are shown in Finder as scrubbed copies to drag in."
-  submitting: "Filing the issue…"
-  filed: "Issue filed: %{url}"
-  failed: "The issue could not be filed: %{error}"
-  browser_ready: "The report was not filed automatically. It is ready to post in your browser."
-  browser_failed: "The browser could not be opened. Your report is still here."
-  # #566: what a filed or handed-off report says when it names screenshots.
-  # GitHub takes no upload with an issue, so the user drags them in.
-  filed_screenshots: "Issue filed: %{url}. Drag your screenshots from Finder onto the issue page to add them."
-  filed_screenshots_by_hand: "Issue filed: %{url}. Attach your screenshots to it on the issue page."
-  browser_ready_screenshots: "The report was not filed automatically. It is ready to post in your browser: drag your screenshots from Finder onto the page."
-  browser_ready_screenshots_by_hand: "The report was not filed automatically. It is ready to post in your browser: attach your screenshots on the page."
-  cancel: "Cancel"
-  report: "Report"
-  logs:
-    label: "Logs"
-    hint: "Attaches the end of each chosen log. Logs can include file paths and agent names."
-    app: "Application log"
-    mcp: "MCP server log"
-    unreadable: "%{log}: nothing to attach at %{path}."
-    attach_by_hand: "%{log}: please attach %{path} to this issue."
-    no_directory: "(no log directory)"
-  # The screenshots a report names (#566).
-  screenshots:
-    label: "Screenshots"
-    hint: "PNG, JPEG or GIF, up to %{max}. GitHub cannot upload them with the issue, so Knot names them in the report and shows them in Finder for you to drag in."
-    add: "Add Screenshots…"
-    remove: "Remove %{name}"
-    skipped: "Skipped %{files}: only PNG, JPEG and GIF images are kept, up to %{max}."
-    body_note: "The reporter is adding these screenshots to the issue:"
 
 agent_editor:
   title_new: "New Agent"
@@ -918,6 +951,9 @@ library:
 plan:
   title: "Plan"
   empty: "No plan committed yet."
+  # A diagram over the limits the pane draws (more than `%{nodes}` nodes,
+  # or too long a source), shown in place of it.
+  too_large: "This diagram is too large to draw here (the limit is %{nodes} nodes)."
 
 # The Changes view (#504): pull requests, issues and OpenSpec changes, one
 # tab each.
@@ -1016,6 +1052,11 @@ pull_requests:
   checks_passing: "Checks passing"
   checks_failing: "Checks failing"
   checks_pending: "Checks running"
+  # An open pull request's branch needs work before it can merge (#547).
+  conflicts: "Conflicts"
+  conflicts_tooltip: "This branch conflicts with its base branch. Resolve the conflicts before it can merge."
+  behind: "Behind"
+  behind_tooltip: "The base branch has commits this branch does not. Update the branch before it can merge."
   remove: "Remove from this list"
   remove_title: "Remove this pull request?"
   remove_body: "Knot stops listing %{url}. Nothing on GitHub changes, and it is listed again if an agent prints it again."
@@ -1123,6 +1164,22 @@ mcp:
   # as injected into its session. One row, and this says why it will outlive
   # the session Knot controls.
   also_configured: "Also registered in this agent's own configuration"
+  # That copy is asking for something (#549): it is what the collapsed header
+  # named, so the row says so. The copy has no credential for Knot's local
+  # server, so it cannot sign in, and every other session of the same CLI on
+  # this machine keeps retrying it.
+  cli_copy_needs_attention: "Also configured in %{agent}'s own settings as %{name}: %{state}. That copy can't sign in to Knot's local server, so other %{agent} sessions on this computer keep retrying it."
+  # Removing that copy: the tooltip, then the confirmation.
+  action_remove_cli_copy: "Remove %{name} from %{agent}'s settings"
+  remove_cli_copy_title: "Remove the %{agent} entry?"
+  # `%{commands}` is one command per line, quoted as a shell would read it.
+  remove_cli_copy_body: "This runs:\n\n%{commands}\n\nKnot's own server stays available to this agent; only the copy in %{agent}'s settings (%{scopes}) is removed."
+  # Added when one of the scopes is the project's: that file is usually
+  # committed and shared with everyone working in the repository.
+  remove_cli_copy_project_note: "The project scope is the .mcp.json in this agent's folder, which is usually committed to the repository: removing it there changes it for everyone who uses the repository."
+  # A removal that failed in some scope, shown on Knot's row until the next
+  # removal. `%{failures}` lists each scope and why.
+  remove_cli_copy_failed: "Could not remove the copy from %{agent}'s settings in every scope - %{failures}"
   # The rows are a separate process's view of the same configuration, not the
   # running session's live connections, so they are stamped rather than
   # presented as current.

@@ -9,10 +9,11 @@ use tokio::sync::mpsc;
 
 use super::SessionEvent;
 use super::pending::{PendingInputs, PermissionAnswer, QuestionAnswer};
+use crate::consts::MAX_PENDING_INPUTS;
 use crate::protocol::FormAnswer;
 use crate::protocol::elicitation::parse_form;
 use crate::protocol::{
-    JsonRpcErrorPayload, PermissionDecision, PermissionOption, PermissionRequest,
+    JsonRpcErrorPayload, PermissionDecision, PermissionOption, PermissionOutcome, PermissionRequest,
 };
 use crate::transport::Transport;
 
@@ -24,6 +25,9 @@ const INVALID_PARAMS: i64 = -32602;
 /// (<https://agentclientprotocol.com/protocol/v1/cancellation>; the SDK's
 /// `RequestError.requestCancelled`).
 const REQUEST_CANCELLED: i64 = -32800;
+/// Refusing a request because [`MAX_PENDING_INPUTS`] are already waiting:
+/// JSON-RPC 2.0's implementation-defined server error range (section 5.1).
+const TOO_MANY_PENDING: i64 = -32000;
 
 /// What the transport pump needs to answer the agent and tell the caller.
 pub(super) struct Inbound {
@@ -36,6 +40,20 @@ impl Inbound {
     pub(super) async fn request(self, id: Value, method: &str, params: Option<Value>) {
         let params = params.unwrap_or(Value::Null);
         match method {
+            // Each of these waits for the user, so the count of them is
+            // bounded: one past the cap is refused now rather than queued.
+            "session/request_permission" | "elicitation/create"
+                if self.pending.len() >= MAX_PENDING_INPUTS =>
+            {
+                eprintln!("knot-acp: [{}] {method} {id} refused: {MAX_PENDING_INPUTS} already \
+                           waiting",
+                          self.transport.tag());
+                let message = format!("{MAX_PENDING_INPUTS} requests are already waiting for \
+                                       the user");
+                let _ = self.transport
+                            .respond(id, Err(error(TOO_MANY_PENDING, &message)))
+                            .await;
+            }
             "session/request_permission" => self.permission(id, &params),
             "elicitation/create" => self.question(id, &params).await,
             _ => {
@@ -58,32 +76,10 @@ impl Inbound {
     }
 
     fn permission(self, id: Value, params: &Value) {
-        // The spec nests the tool call: `params.toolCall.toolCallId`
-        // (<https://agentclientprotocol.com/protocol/tool-calls>,
-        // "Requesting Permission"). The flat spelling is kept as a fallback
-        // for adapters that send it.
-        let tool_call_id = params.get("toolCall")
-                                 .and_then(|call| call.get("toolCallId"))
-                                 .or_else(|| params.get("toolCallId"))
-                                 .and_then(Value::as_str)
-                                 .unwrap_or_default()
-                                 .to_owned();
-        let tool_call_title = params.get("toolCall")
-                                    .and_then(|call| call.get("title"))
-                                    .and_then(Value::as_str)
-                                    .map(str::to_owned);
-        let options: Vec<PermissionOption> =
-            serde_json::from_value(params.get("options")
-                                         .cloned()
-                                         .unwrap_or(Value::Array(vec![]))).unwrap_or_default();
+        let request = PermissionRequest::from_params(id.clone(), params);
+        let options = request.options.clone();
         let answer = self.pending.add_permission(id.to_string());
-        let _ =
-            self.events
-                .send(SessionEvent::PermissionRequest(PermissionRequest { rpc_id: id.clone(),
-                                                                          tool_call_id,
-                                                                          tool_call_title,
-                                                                          options:
-                                                                              options.clone() }));
+        let _ = self.events.send(SessionEvent::PermissionRequest(request));
         tokio::spawn(async move {
             let answer = answer.await
                                .unwrap_or(PermissionAnswer::Decided(PermissionDecision::Deny));
@@ -179,8 +175,14 @@ fn permission_result(answer: PermissionAnswer, options: &[PermissionOption])
         PermissionAnswer::Cancelled => return Ok(json!({ "outcome": { "outcome": "cancelled" } })),
         PermissionAnswer::Withdrawn => return Err(error(REQUEST_CANCELLED, "request cancelled")),
     };
-    let outcome = decision.option_id(options)
-                          .or_else(|| PermissionDecision::Deny.option_id(options))
-                          .unwrap_or_else(|| "deny".to_owned());
-    Ok(json!({ "outcome": { "outcome": "selected", "optionId": outcome } }))
+    // A decision not on offer refuses: the safe direction, and never an
+    // option the user did not choose.
+    let outcome = decision.answer(options)
+                          .unwrap_or(PermissionOutcome::Cancelled);
+    Ok(match outcome {
+        PermissionOutcome::Selected(id) => {
+            json!({ "outcome": { "outcome": "selected", "optionId": id } })
+        }
+        PermissionOutcome::Cancelled => json!({ "outcome": { "outcome": "cancelled" } }),
+    })
 }

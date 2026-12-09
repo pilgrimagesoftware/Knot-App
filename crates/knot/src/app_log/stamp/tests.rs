@@ -117,3 +117,46 @@ fn a_credential_in_a_logged_line_is_replaced() {
     assert!(matches!(plain, std::borrow::Cow::Borrowed(_)),
             "an ordinary line is not copied");
 }
+
+/// One line far past the cap is cut, says so, and the line after it is
+/// logged whole: the stamping thread never holds more than the cap of it.
+#[test]
+fn a_line_past_the_cap_is_cut_and_the_next_one_still_logged() {
+    let mut first = vec![b'x'; crate::consts::APP_LOG_MAX_LINE_BYTES * 4];
+    first.push(b'\n');
+
+    let (log, _) = through_pipe(&[&first, b"after\n"]);
+
+    let lines: Vec<&str> = log.lines().collect();
+    assert_eq!(lines.len(), 2, "{} lines", lines.len());
+    let (_, cut) = parts(lines[0]);
+    assert!(cut.ends_with("... [line cut]"));
+    assert!(cut.len() < crate::consts::APP_LOG_MAX_LINE_BYTES + 32,
+            "{} bytes",
+            cut.len());
+    assert_eq!(parts(lines[1]).1, "after");
+}
+
+/// #574 review: a credential the cut runs through is redacted, not left as
+/// its prefix and the first few characters of the token.
+#[test]
+fn a_credential_across_the_cut_is_redacted_not_cut_short() {
+    let prefix = knot_mcp::CredentialKind::AgentTool.prefix();
+    let token = "A1b2C3d4E5f6G7h8I9j0K1l2";
+    let cap = crate::consts::APP_LOG_MAX_LINE_BYTES;
+    // The prefix and five token characters before the cut, the rest after.
+    let mut line = vec![b'x'; cap - prefix.len() - 5];
+    line.extend_from_slice(prefix.as_bytes());
+    line.extend_from_slice(token.as_bytes());
+    line.extend_from_slice(&vec![b'y'; cap]);
+    line.push(b'\n');
+
+    let (log, _) = through_pipe(&[&line]);
+
+    assert!(!log.contains(prefix),
+            "the prefix survived the cut: ...{}",
+            &log[log.len().saturating_sub(80)..]);
+    assert!(!log.contains(&token[..5]),
+            "token characters survived the cut");
+    assert!(log.contains("... [line cut]"));
+}

@@ -124,7 +124,8 @@ impl Runner {
 
         let mut command = Command::new(&self.program);
         if self.is_git {
-            command.args(call_config(origin));
+            command.args(call_config(origin))
+                   .envs(crate::consts::CALL_ENV.iter().copied());
         }
         command.args(args).current_dir(&self.cwd);
         if let Some(search_path) = &self.search_path {

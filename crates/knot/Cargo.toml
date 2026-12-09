@@ -1,6 +1,6 @@
 [package]
 name = "knot"
-version = "1.45.0"
+version = "1.46.0"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
@@ -37,12 +37,16 @@ uuid.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 regex.workspace = true
+# Quoting the removal commands the MCP section's confirmation shows (#549).
+shell-words.workspace = true
 markdown.workspace = true
 # Exact pin: Fernrohr pins the same release, and a terminal view shared with it
 # only works if both apps resolve the same `gpui`. Bump the two together, and
 # rebase the `gpui-base` fork in the root `[patch.crates-io]` with them.
-gpui-kit = "=0.7.0"
+gpui-kit = "=0.12.0"
 unicode-segmentation = "1.13"
+# The Report an Issue dialog. It pins the same `gpui-kit` as above.
+postillion = { git = "https://github.com/pilgrimagesoftware/Postillion", tag = "v0.3.1" }
 # `local-offset` so a message's timestamp tooltip reads in the user's own
 # time zone rather than UTC.
 time = { workspace = true, features = ["local-offset"] }
@@ -82,7 +86,7 @@ objc2-core-foundation = { version = "0.3", features = ["CFArray", "CFData"] }
 # `#[gpui_kit::test]` macro, so window-level behaviour (menu dispatch,
 # dialogs) can be covered without a display. Dev-only: the shipped binary
 # still builds against the default features.
-gpui-kit = { version = "=0.7.0", features = ["test-support"] }
+gpui-kit = { version = "=0.12.0", features = ["test-support"] }
 tempfile.workspace = true
 # `process` for the window runtime's test that runs a child through
 # `tokio::process` (issue #252); the binary itself gets it through
@@ -103,7 +107,7 @@ publisher = "Pilgrimage Software"
 license_file = "../../LICENSE.md"
 copyright = "Copyright (c) 2026 Pilgrimage Software"
 category = "DeveloperTool"
-before-packaging-command = "cargo build --release --package knot"
+before-packaging-command = "cargo build --locked --release --package knot"
 icons = ["assets/icon/icon.png", "assets/icon/icon.icns"]
 
 [package.metadata.packager.macos]
@@ -118,3 +122,6 @@ signing-identity = "-"
 
 [package.metadata.packager.dmg]
 window-size = { width = 660, height = 400 }
+
+[lints]
+workspace = true

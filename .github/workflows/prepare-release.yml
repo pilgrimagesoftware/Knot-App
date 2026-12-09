@@ -9,7 +9,7 @@ on:
 
 jobs:
   prepare:
-    uses: pilgrimagesoftware/github-actions/.github/workflows/rust-prepare-release.yaml@master
+    uses: pilgrimagesoftware/github-actions/.github/workflows/rust-prepare-release.yaml@7d27c46ad9f99909c29c47d6054c763d8382a82e # master
     with:
       project-number: 5
       base-branch: main

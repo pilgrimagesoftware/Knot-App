@@ -88,8 +88,14 @@ pub(crate) fn fixed_bindings() -> Vec<FixedBinding> {
                        // ⌥⌘C / Ctrl+Alt+C: free in Knot, in the text
                        // input and in the terminal, unlike ⇧⌘C, whose
                        // Ctrl+Shift+C off macOS is the terminal's copy.
-                       fixed(KeyBinding::new("secondary-alt-c", CollapseAllToolCalls, None),
+                       fixed(KeyBinding::new(crate::consts::COLLAPSE_ALL_CHORD,
+                                             CollapseAllToolCalls,
+                                             None),
                              "menu.view.collapse_all_tool_calls"),
+                       fixed(KeyBinding::new(crate::consts::RECALL_PROMPT_CHORD,
+                                             crate::app_bootstrap::RecallPrompt,
+                                             None),
+                             "menu.edit.recall_prompt"),
                        // The reference's Find File… key (#5).
                        fixed(KeyBinding::new("cmd-shift-f", crate::app_bootstrap::FindFile, None),
                              "menu.edit.find_file"),];

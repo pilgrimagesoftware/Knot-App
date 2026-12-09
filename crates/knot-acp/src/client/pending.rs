@@ -43,6 +43,11 @@ pub(super) struct PendingInputs {
 }
 
 impl PendingInputs {
+    /// How many requests are waiting for the user.
+    pub(super) fn len(&self) -> usize {
+        self.by_id.lock().len()
+    }
+
     pub(super) fn add_permission(&self, key: String) -> oneshot::Receiver<PermissionAnswer> {
         let (sender, receiver) = oneshot::channel();
         self.by_id

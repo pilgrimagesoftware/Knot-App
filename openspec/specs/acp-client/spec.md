@@ -207,9 +207,18 @@ options' order or wording:
 A decision whose kind the request does not offer SHALL NOT be answered with
 some other option.
 
-When no option carries a kind, Allow SHALL answer with the first option and
-Deny with the first option whose id or name reads as a refusal, as before
-kinds were read.
+When no option carries a kind, Allow SHALL answer with no option, since
+nothing says which allows once; the user chooses an option by name. Deny SHALL
+choose an option only when its whole id or name, in any letter case, is a
+refusal (`deny`, `reject`, `reject_once`, `no`) and neither reads as allowing
+(`allow`, `allow_once`, `allow_always`, `always`, `yes`, and the like). When no
+option is a refusal,
+Deny SHALL answer `cancelled`. No decision SHALL answer with an option id the
+agent did not offer. An option that does not parse SHALL be dropped without
+discarding the others.
+
+A request SHALL also surface its tool call's `kind` and `rawInput` when
+`params.toolCall` carries them.
 
 #### Scenario: Always Allow listed first
 
@@ -227,6 +236,18 @@ kinds were read.
 - **WHEN** the agent's refusal option is named "Reject" with kind
   `reject_once`, and the user denies
 - **THEN** the agent receives that option's id
+
+#### Scenario: An option that only mentions a refusal
+
+- **WHEN** an agent offers kind-less options "Never deny again (allow always)"
+  and "Fine", and the user denies
+- **THEN** the request is answered `cancelled`, not with either option
+
+#### Scenario: Allow without kinds
+
+- **WHEN** an agent offers options with no kinds, the first allowing always,
+  and the user allows by key
+- **THEN** no option is answered and the request stays pending
 
 #### Scenario: An unknown kind
 

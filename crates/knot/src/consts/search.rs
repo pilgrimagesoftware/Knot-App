@@ -16,3 +16,11 @@ pub(crate) const FILE_FINDER_DEBOUNCE_MS: u64 = 150;
 /// How many characters of a pinned message's first line the pin strip copies
 /// (#526). Only bounds the per-frame copy: the strip truncates to its width.
 pub(crate) const PIN_PREVIEW_MAX_CHARS: usize = 160;
+
+/// How many characters of the agent's text a permission prompt shows, each
+/// then written through `knot_git::visible` on one line: the call's name,
+/// what it would run with, and an option's own wording. The caps keep an
+/// agent from filling the prompt, or pushing its buttons out of view.
+pub(crate) const PERMISSION_TITLE_MAX_CHARS: usize = 160;
+pub(crate) const PERMISSION_INPUT_MAX_CHARS: usize = 400;
+pub(crate) const PERMISSION_OPTION_MAX_CHARS: usize = 80;

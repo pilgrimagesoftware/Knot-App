@@ -39,6 +39,8 @@ fn permission(tool_call_id: &str, title: Option<&str>) -> PermissionRequest {
     PermissionRequest { rpc_id:          json!(1),
                         tool_call_id:    tool_call_id.to_string(),
                         tool_call_title: title.map(str::to_string),
+                        tool_kind:       None,
+                        raw_input:       None,
                         options:         Vec::new(), }
 }
 

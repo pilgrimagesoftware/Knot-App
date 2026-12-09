@@ -69,7 +69,8 @@ fn command_click_skips_only_the_companion_layout(cx: &mut TestAppContext) {
                       panes:      &["A", "S"],
                       focus:      0, };
     let mut f = open(&spec, cx);
-    f.click_row("B", Modifiers::secondary_key());
+    let secondary = f.window.update(|_, cx| Modifiers::secondary_key(cx));
+    f.click_row("B", secondary);
     assert_eq!(f.panes(),
                ["B"],
                "R1 is skipped, so R3 shows B alone rather than B with T");

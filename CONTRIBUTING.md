@@ -7,7 +7,7 @@ change and tied to a spec contract.
 
 ## Before you start
 
-- Rust toolchain is pinned by `rust-toolchain.toml` (1.98.0, with `rustfmt` and
+- Rust toolchain is pinned by `rust-toolchain.toml` (1.100.1, with `rustfmt` and
   `clippy`). `rustup` picks it up automatically.
 - `git` >= 2.30 must be on `PATH` - `knot-git` tests parse porcelain v2 output.
 - Formatting uses a pinned nightly `rustfmt`, named by `RUSTFMT_NIGHTLY` in the
@@ -39,6 +39,7 @@ make             # fmt + size + clippy + test + build for the whole workspace
 make fmt         # reformat with the pinned nightly
 make fmt-check   # verify formatting
 make size-check  # fail on any .rs file over 500 lines
+make pins-check  # fail on a workflow `uses:` not pinned to a commit SHA
 make lint
 make test
 make build
@@ -46,6 +47,34 @@ make build
 
 `make fmt` reformats with the pinned nightly; `make fmt-check` is the read-only
 check CI runs. Run `make fmt` before committing.
+
+`make lint` also runs the lint ratchet (`scripts/clippy-ratchet.sh`). A few
+clippy lints are counted rather than denied, because the workspace still has
+some: `unwrap_used`, `expect_used` (tests may unwrap), `let_underscore_must_use`,
+`print_stderr`, `print_stdout`, and the total of `clippy::pedantic`. Their
+counts are kept per platform in `ci/clippy-baseline.macos.json` and
+`ci/clippy-baseline.linux.json` (CI checks Linux), and may only go down:
+
+- `clippy ratchet: unwrap_used has 75 warning(s), above the baseline of 74`
+  lists that lint's warnings. Fix the new one. If it truly cannot be avoided,
+  raise the baseline in the same PR and say why there.
+- `clippy ratchet: unwrap_used is down to 73 from 74 - lower the baseline to 73`
+  means a warning was fixed. Lower the number in the baseline file, so the fix
+  can't quietly come back.
+
+`scripts/clippy-ratchet.sh --measure` prints the current counts. Lints with no
+warnings left are denied outright in the workspace's `[workspace.lints.clippy]`
+table instead. Every crate must inherit that table with `[lints]` /
+`workspace = true` in its `Cargo.toml`; `scripts/check-crate-lints.sh`, part of
+`make lint`, fails for a crate that doesn't, so a new crate can't opt out.
+
+CI also builds from `Cargo.lock` as committed (`--locked`) and runs
+`cargo audit` against it, so a published RustSec vulnerability in a locked
+dependency fails the `audit` job. Every third-party action and reusable
+workflow is used at a full commit SHA with its version in a comment
+(`uses: actions/checkout@<sha> # v7.0.1`); Dependabot's `github-actions`
+updates move both. A new `uses:` must follow the same form, or
+`make pins-check` fails.
 
 ## Commit messages
 

@@ -18,7 +18,7 @@ use std::collections::BTreeSet;
 
 use knot_mcp_probe::{Inventory, ServerRow, ServerState};
 
-use super::rows::is_dismissed;
+use super::rows::asks_for_attention;
 
 /// How many names the collapsed header lists before summarizing the rest as
 /// a remainder. Three fits beside the label at the narrowest pane width.
@@ -42,7 +42,8 @@ pub(crate) struct SectionStatus<'a> {
     /// How many rows the expanded section lists - Knot's own included, since
     /// the header counts what is below it and Knot's row is one of them.
     pub(crate) row_count:  usize,
-    /// The servers the user has dismissed (#402); see [`is_dismissed`].
+    /// The servers the user has dismissed (#402); see
+    /// [`super::rows::is_dismissed`].
     pub(crate) dismissed:  &'a BTreeSet<String>,
 }
 
@@ -85,10 +86,13 @@ pub(crate) fn summary_text(status: &SectionStatus<'_>) -> String {
 /// The collapsed header: what needs attention, or that nothing does.
 ///
 /// A server the user has dismissed never needs attention: they have said they
-/// do not use it.
+/// do not use it. Decided by [`asks_for_attention`], the predicate the rows
+/// use too - including for a copy of Knot's own server folded into Knot's
+/// row (#549) - so the header names exactly what the rows show asking.
 fn collapsed_text(inventory: &Inventory, dismissed: &BTreeSet<String>) -> String {
-    let needing: Vec<&ServerRow> = inventory.needing_attention()
-                                            .filter(|row| !is_dismissed(row, dismissed))
+    let needing: Vec<&ServerRow> = inventory.rows()
+                                            .iter()
+                                            .filter(|row| asks_for_attention(row, dismissed))
                                             .collect();
     if !needing.is_empty() {
         return attention_text(&needing);
@@ -146,5 +150,7 @@ pub(crate) fn state_label(state: ServerState) -> String {
     knot_core::l10n::t(key)
 }
 
+#[cfg(test)]
+mod knot_copy_tests;
 #[cfg(test)]
 mod tests;

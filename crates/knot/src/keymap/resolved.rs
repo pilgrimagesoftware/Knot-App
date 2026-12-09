@@ -1,6 +1,7 @@
 //! The effective set of configurable shortcuts, and its conversion to and
 //! from what the preferences document stores.
 
+use gpui_kit::App;
 use gpui_kit::KeyBinding;
 use knot_core::KeybindingSettings;
 use knot_core::ShortcutModifiers;
@@ -17,6 +18,7 @@ use crate::keymap::Shortcut;
 use crate::keymap::ToggleArtifacts;
 use crate::keymap::ToggleDashboard;
 use crate::keymap::TogglePullRequests;
+use crate::keymap::apply::load_binding;
 use crate::keymap::validate::validate;
 
 /// One binding the configurable set installs.
@@ -26,8 +28,8 @@ pub(crate) struct ConfiguredBinding {
 }
 
 impl ConfiguredBinding {
-    pub(crate) fn key_binding(&self) -> KeyBinding {
-        (self.bind)(&self.chord.to_gpui())
+    pub(crate) fn key_binding(&self, cx: &App) -> KeyBinding {
+        load_binding(&self.chord.to_gpui(), (self.bind)(), cx)
     }
 }
 
@@ -241,16 +243,16 @@ impl Resolved {
             }
         }
         let singles: [(Shortcut, BindFn); 10] =
-            [(Shortcut::FocusAgentInput, |c| KeyBinding::new(c, FocusAgentInput, None)),
-             (Shortcut::ToggleDashboard, |c| KeyBinding::new(c, ToggleDashboard, None)),
-             (Shortcut::TogglePullRequests, |c| KeyBinding::new(c, TogglePullRequests, None)),
-             (Shortcut::OpenCommandCenter, |c| KeyBinding::new(c, OpenCommandCenter, None)),
-             (Shortcut::JumpToBottom, |c| KeyBinding::new(c, JumpToBottom, None)),
-             (Shortcut::ToggleArtifacts, |c| KeyBinding::new(c, ToggleArtifacts, None)),
-             (Shortcut::InsertPrompt, |c| KeyBinding::new(c, InsertPrompt, None)),
-             (Shortcut::OpenPersonas, |c| KeyBinding::new(c, OpenPersonas, None)),
-             (Shortcut::OpenPrompts, |c| KeyBinding::new(c, OpenPrompts, None)),
-             (Shortcut::OpenBench, |c| KeyBinding::new(c, OpenBench, None))];
+            [(Shortcut::FocusAgentInput, || Box::new(FocusAgentInput)),
+             (Shortcut::ToggleDashboard, || Box::new(ToggleDashboard)),
+             (Shortcut::TogglePullRequests, || Box::new(TogglePullRequests)),
+             (Shortcut::OpenCommandCenter, || Box::new(OpenCommandCenter)),
+             (Shortcut::JumpToBottom, || Box::new(JumpToBottom)),
+             (Shortcut::ToggleArtifacts, || Box::new(ToggleArtifacts)),
+             (Shortcut::InsertPrompt, || Box::new(InsertPrompt)),
+             (Shortcut::OpenPersonas, || Box::new(OpenPersonas)),
+             (Shortcut::OpenPrompts, || Box::new(OpenPrompts)),
+             (Shortcut::OpenBench, || Box::new(OpenBench))];
         for (shortcut, bind) in singles {
             for chord in self.chords_of(shortcut) {
                 out.push(ConfiguredBinding { chord, bind });

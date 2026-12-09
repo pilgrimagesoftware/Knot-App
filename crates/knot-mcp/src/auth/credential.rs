@@ -39,30 +39,11 @@ impl CredentialKind {
 /// A regular expression matching a credential of any kind Knot issues, for
 /// the scrubbers that keep them out of the app log and bug reports.
 ///
-/// Built from [`CredentialKind::prefix`], so a new kind or a changed prefix
-/// is redacted without anyone editing a pattern by hand. Text rather than a
-/// compiled `Regex`: this crate does not depend on `regex`, and one caller
-/// matches bytes, the other `str`. No word boundary in front, so a
-/// credential glued to the end of another word is redacted too.
+/// `knot_core::credential::pattern`, built from the same prefixes
+/// [`CredentialKind::prefix`] returns - a test holds the two lists together.
 #[must_use]
 pub fn credential_pattern() -> String {
-    let prefixes: Vec<String> = CredentialKind::ALL.iter()
-                                                   .map(|kind| escape(kind.prefix()))
-                                                   .collect();
-    format!("(?:{})[A-Za-z0-9_-]{{16,}}", prefixes.join("|"))
-}
-
-/// `text` with every character that is not a letter, digit or underscore
-/// escaped, so a prefix matches only itself.
-fn escape(text: &str) -> String {
-    let mut escaped = String::with_capacity(text.len());
-    for character in text.chars() {
-        if !(character.is_ascii_alphanumeric() || character == '_') {
-            escaped.push('\\');
-        }
-        escaped.push(character);
-    }
-    escaped
+    knot_core::credential::pattern()
 }
 
 /// A credential's value.

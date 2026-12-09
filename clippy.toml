@@ -1,0 +1,4 @@
+# `unwrap_used` and `expect_used` are counted by the lint ratchet
+# (scripts/clippy-ratchet.sh); a test may unwrap and expect freely.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true

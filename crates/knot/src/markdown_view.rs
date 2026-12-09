@@ -25,13 +25,12 @@
 //! Passing a style replaces the one `gpui-component` installs for every text
 //! view rather than refining it, and that one cannot be read back. So
 //! [`MarkdownStyle::new`] rebuilds it from the theme - as of gpui-component
-//! 0.7.0, its `text::base_text_view_style`. A gpui-kit upgrade that changes
+//! 0.12.0, its `text::base_text_view_style`. A gpui-kit upgrade that changes
 //! that mapping leaves these disagreeing, silently; check it when bumping.
 //!
-//! [`HEADING_SIZE_FACTORS`] and [`HEADING_WEIGHTS`] are `gpui-base`'s own
-//! values, re-stated because the size scales from the configured body size
-//! rather than a fixed 14px. Check them against `BlockNode::render_block`
-//! too.
+//! [`HEADING_SIZE_FACTORS`] and [`HEADING_WEIGHTS`] are Knot's heading scale
+//! (`gpui-base`'s own up to 0.7). Setting both keeps headings the same across
+//! toolkit upgrades.
 
 use std::fmt;
 
@@ -46,12 +45,10 @@ use gpui_kit::{
 };
 
 /// Size factor per heading level, indexed by `level - 1`, multiplied by the
-/// body text size. `gpui-base`'s own values - see the module doc's upgrade
-/// check.
+/// body text size.
 const HEADING_SIZE_FACTORS: [f32; 6] = [2.0, 1.5, 1.25, 1.125, 1.0, 1.0];
 
-/// Font weight per heading level, indexed by `level - 1`. `gpui-base`'s own
-/// values - see the module doc's upgrade check.
+/// Font weight per heading level, indexed by `level - 1`.
 const HEADING_WEIGHTS: [FontWeight; 6] = [FontWeight::BOLD,
                                           FontWeight::SEMIBOLD,
                                           FontWeight::SEMIBOLD,
@@ -121,12 +118,14 @@ impl MarkdownStyle {
         Self(TextViewStyle::default().with_foreground(theme.foreground)
                                      .with_muted_foreground(theme.muted_foreground)
                                      .with_link(theme.link)
+                                     .with_link_hover(theme.link_hover)
                                      .with_selection(theme.selection)
                                      .with_code_background(theme.muted)
                                      .with_border(theme.border)
                                      .with_code_block(code_block)
                                      .with_table(table)
                                      .with_table_head(table_head)
+                                     .with_table_row_hover(theme.table_hover)
                                      .with_inline_code(HighlightStyle { background_color:
                                                                             Some(theme.accent),
                                                                         ..Default::default() })
@@ -228,6 +227,7 @@ fn configured(view: TextView, ui_font_family: SharedString, style: &MarkdownStyl
     view.font_family(ui_font_family)
         .style(style.text_view_style().clone())
         .on_link_click(crate::link_policy::open_link)
+        .link_tooltip(crate::link_tooltip::link_label)
         .code_block_actions(|block: &CodeBlock, _window: &mut Window, _cx: &mut App| {
             code_block_copy_button(block)
         })

@@ -1,6 +1,6 @@
 [package]
 name = "knot-mcp"
-version = "1.45.0"
+version = "1.46.0"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
@@ -14,7 +14,6 @@ serde_json.workspace = true
 uuid.workspace = true
 time.workspace = true
 tokio.workspace = true
-tokio-stream.workspace = true
 axum.workspace = true
 async-trait.workspace = true
 base64.workspace = true
@@ -37,3 +36,6 @@ tempfile.workspace = true
 # `test-util` is what lets the heartbeat tests advance a paused clock
 # instead of sleeping through a real interval.
 tokio = { workspace = true, features = ["rt-multi-thread", "macros", "test-util"] }
+
+[lints]
+workspace = true

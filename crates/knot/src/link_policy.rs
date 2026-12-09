@@ -22,9 +22,12 @@ use gpui_kit::component::notification::Notification;
 
 /// Whether `url` is a web link Knot may open: an `http` or `https` URL, in
 /// any letter case, with a non-empty host and nothing in it that a browser
-/// would not keep in an address (whitespace or control characters).
+/// would not keep in an address, or that would show differently from what
+/// it is: whitespace, control characters, and the invisible and
+/// reordering characters [`knot_git::visible`] writes out (bidirectional
+/// overrides, zero-width characters).
 pub(crate) fn is_web_url(url: &str) -> bool {
-    if url.chars().any(|c| c.is_whitespace() || c.is_control()) {
+    if url.chars().any(char::is_whitespace) || knot_git::has_hidden_text(url) {
         return false;
     }
     let Some((scheme, rest)) = url.split_once(':')

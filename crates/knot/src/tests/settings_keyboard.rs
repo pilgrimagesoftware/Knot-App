@@ -52,11 +52,11 @@ fn settings_window(cx: &mut TestAppContext) -> Fixture {
     Fixture { window, view, dir }
 }
 
-fn keystroke(source: &str) -> Keystroke {
+fn keystroke(source: &'static str) -> Keystroke {
     Keystroke::parse(source).expect("the test named an unparsable keystroke")
 }
 
-fn record(fixture: &Fixture, shortcut: Shortcut, pressed: &str, cx: &mut TestAppContext) {
+fn record(fixture: &Fixture, shortcut: Shortcut, pressed: &'static str, cx: &mut TestAppContext) {
     cx.update(|cx| {
           fixture.view.update(cx, |view, cx| {
                           view.start_recording(shortcut, cx);
@@ -65,7 +65,7 @@ fn record(fixture: &Fixture, shortcut: Shortcut, pressed: &str, cx: &mut TestApp
       });
 }
 
-fn top_action_is(cx: &App, pressed: &str, expected: &dyn Action) -> bool {
+fn top_action_is(cx: &App, pressed: &'static str, expected: &dyn Action) -> bool {
     cx.all_bindings_for_input(&[keystroke(pressed)])
       .first()
       .is_some_and(|binding| binding.action().partial_eq(expected))

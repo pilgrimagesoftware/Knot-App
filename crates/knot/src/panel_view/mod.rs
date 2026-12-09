@@ -8,7 +8,8 @@
 //! `style` and `callbacks` are what a render is handed, `render` is the tree
 //! itself, and `message`, `response_actions`, `rows`, `summary_row` and
 //! `tool_call` are the pieces it puts together. `pins` and `pin_strip` draw
-//! the messages the user pinned (#526). `panel_list` is the list a pane keeps
+//! the messages the user pinned (#526), and `recall` a prompt's recall control
+//! (#561). `panel_list` is the list a pane keeps
 //! across frames, and `markdown_rows` the reply state that has to outlive a row
 //! scrolling away.
 //!
@@ -20,9 +21,11 @@ mod find_text;
 mod markdown_rows;
 mod message;
 mod panel_list;
+mod permission_prompt;
 mod pin_strip;
 mod pins;
 mod question_card;
+mod recall;
 mod render;
 mod response_actions;
 mod rows;

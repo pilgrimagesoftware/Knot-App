@@ -10,7 +10,7 @@
 
 use gpui_kit::{
     AnyElement, Context, DispatchPhase, InteractiveElement, IntoElement, KeyDownEvent,
-    MouseDownEvent, ParentElement, ScrollWheelEvent, Styled, canvas, div,
+    MouseDownEvent, ParentElement, ScrollEvent, Styled, canvas, div,
 };
 use uuid::Uuid;
 
@@ -34,14 +34,12 @@ impl WorkspaceWindow {
              .child(canvas(|_, _, _| {},
                            move |bounds, (), window, _| {
                                let view = view.clone();
-                               window.on_mouse_event(move |event: &ScrollWheelEvent,
-                                                           phase,
-                                                           _,
-                                                           cx| {
+                               window.on_mouse_event(move |event: &ScrollEvent, phase, _, cx| {
                                          if phase == DispatchPhase::Capture
                                             && bounds.contains(&event.position)
                                          {
-                                             // A closed window has nothing to note.
+                                             // A closed window has nothing to
+                                             // note.
                                              let _ = view.update(cx, |view, _| {
                                                              view.note_user_activity(id);
                                                          });

@@ -83,14 +83,9 @@ pub const PROBE_FAILURE_THRESHOLD: u32 = 3;
 /// operating system's CSPRNG (`mcp-server` "Credential kinds").
 pub const CREDENTIAL_BYTES: usize = 32;
 
-/// A launched agent's tool credential: `/mcp` and the status GET (D1).
-pub const AGENT_TOOL_PREFIX: &str = "knot_a_";
-
-/// A launched agent's hook credential: the two hook POSTs only (D1).
-pub const AGENT_HOOK_PREFIX: &str = "knot_h_";
-
-/// The client token users hand to MCP clients they register by hand (D1).
-pub const CLIENT_TOKEN_PREFIX: &str = "knot_c_";
+/// The credential prefixes (D1), kept in `knot-core` with the redaction
+/// pattern built from them, so every scrubber shares one list.
+pub use knot_core::consts::{AGENT_HOOK_PREFIX, AGENT_TOOL_PREFIX, CLIENT_TOKEN_PREFIX};
 
 /// The `WWW-Authenticate` challenge on a 401 (RFC 6750, section 3).
 pub const AUTH_CHALLENGE: &str = "Bearer realm=\"knot\"";

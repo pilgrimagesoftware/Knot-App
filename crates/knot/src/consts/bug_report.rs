@@ -1,32 +1,4 @@
-//! The bug report window's content limits and the application log files.
-
-/// The bug report's description, in rows. Fixed rather than growing with its
-/// content: the dialog scrolls its body once it outgrows the window, so a
-/// description that grew with a long paste pushed the diagnostics out of
-/// sight under it (#515). The field scrolls instead.
-pub(crate) const BUG_REPORT_DESCRIPTION_ROWS: usize = 8;
-
-/// How much of each log a bug report attaches: its last this-many lines...
-pub(crate) const BUG_REPORT_LOG_TAIL_LINES: usize = 200;
-
-/// ...and at most this many bytes of them. GitHub caps an issue body at
-/// 65,536 characters, and two logs have to fit beside the description.
-pub(crate) const BUG_REPORT_LOG_TAIL_BYTES: usize = 24 * 1024;
-
-/// The folder under the system temporary directory that holds the scrubbed
-/// log copies a browser-fallback report names for the user to drag in
-/// (#284). Cleared at launch and before each new set is written.
-pub(crate) const BUG_REPORT_LOG_COPIES_DIR: &str = "knot-report-logs";
-
-/// How many screenshots a report can name (#566). The ask is "a couple"; the
-/// cap keeps an accidental select-all in a screenshots folder from revealing
-/// dozens of files in Finder.
-pub(crate) const BUG_REPORT_MAX_SCREENSHOTS: usize = 5;
-
-/// The image types a report keeps as screenshots, lowercased: the ones
-/// GitHub renders inline in an issue. The file picker cannot filter, so
-/// everything else is skipped after the choice.
-pub(crate) const BUG_REPORT_SCREENSHOT_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg", "gif"];
+//! The application log files.
 
 /// The application log, in `knot_core::log_dir()`: whatever the process
 /// wrote to stderr, when that was not a terminal (`app_log`).
@@ -39,3 +11,17 @@ pub(crate) const APP_LOG_PREVIOUS_FILE_NAME: &str = "knot.log.1";
 /// application log. The stamping thread takes microseconds; this bounds a
 /// stuck one, which must not hold up a quit.
 pub(crate) const APP_LOG_FLUSH_TIMEOUT: std::time::Duration = std::time::Duration::from_millis(500);
+
+/// The size the application log may reach before it is rotated: the current
+/// file becomes [`APP_LOG_PREVIOUS_FILE_NAME`] and an empty one is started.
+/// The log otherwise grew for as long as Knot ran, at whatever rate adapters
+/// and servers wrote to stderr.
+pub(crate) const APP_LOG_MAX_BYTES: u64 = 32 * 1024 * 1024;
+
+/// The most of one stderr line the stamping thread holds and writes; the
+/// rest of a longer line is skipped. A backstop for writers that do not cut
+/// their own lines - adapter lines are already cut far shorter by `knot-acp`.
+/// Unix only, like the stamping thread that reads it: elsewhere stderr is
+/// never redirected.
+#[cfg(unix)]
+pub(crate) const APP_LOG_MAX_LINE_BYTES: usize = 16 * 1024;

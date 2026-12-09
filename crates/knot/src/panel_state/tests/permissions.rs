@@ -13,6 +13,8 @@ fn request(rpc_id: i64, tool_call_id: &str) -> PermissionRequest {
     PermissionRequest { rpc_id:          json!(rpc_id),
                         tool_call_id:    tool_call_id.to_string(),
                         tool_call_title: None,
+                        tool_kind:       None,
+                        raw_input:       None,
                         options:         Vec::new(), }
 }
 

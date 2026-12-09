@@ -31,6 +31,14 @@ pub fn visible(text: &str) -> String {
     out
 }
 
+/// Whether `text` holds any character [`visible`] would write out: one
+/// that can hide or rearrange what is shown. For a check that refuses such
+/// text rather than escaping it - a link's address, which has to reach the
+/// browser as it was written or not at all.
+pub fn has_hidden_text(text: &str) -> bool {
+    text.chars().any(hides_text)
+}
+
 /// Whether `character` can hide or rearrange text: a C0 or C1 control or
 /// DEL (`char::is_control`), a line or paragraph separator, or a Unicode
 /// format character (general category Cf), which includes every
@@ -88,7 +96,7 @@ fn is_format(character: char) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::visible;
+    use super::{has_hidden_text, visible};
 
     /// One case per class Security and B3 named, each shown as `\u{..}` and
     /// never passed through.
@@ -136,6 +144,24 @@ mod tests {
     fn a_literal_backslash_is_doubled() {
         assert_eq!(visible("echo \\u{202e}"), "echo \\\\u{202e}");
         assert_ne!(visible("a\\u{d}b"), visible("a\rb"));
+    }
+
+    /// The check and the escaper agree: text holds hidden characters
+    /// exactly when `visible` writes some out. A backslash is doubled but
+    /// hides nothing.
+    #[test]
+    fn has_hidden_text_agrees_with_visible() {
+        for text in ["plain",
+                     "naïve 日本",
+                     "a\\b",
+                     "a\u{202e}b",
+                     "a\u{200b}b",
+                     "a\nb",
+                     "\u{3164}"]
+        {
+            let escaped_something = visible(&text.replace('\\', "")) != text.replace('\\', "");
+            assert_eq!(has_hidden_text(text), escaped_something, "{text:?}");
+        }
     }
 
     #[test]

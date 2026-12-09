@@ -29,7 +29,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install Linux system dependencies (gpui-component build requirements)
         if: matrix.os == 'ubuntu-latest'
@@ -42,7 +42,7 @@ jobs:
             vulkan-validationlayers libvulkan1
 
       - name: Toolchain
-        uses: actions-rust-lang/setup-rust-toolchain@v2
+        uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
         with:
           components: clippy
           cache-key: ${{ matrix.os }}
@@ -59,6 +59,17 @@ jobs:
 
       - name: Format
         run: make fmt-check
+
+      # Every later step builds from Cargo.lock as committed. `--locked`
+      # fails here if the manifests would change it, so nothing below can
+      # resolve a dependency version nobody reviewed.
+      - name: Lockfile is current
+        run: cargo fetch --locked
+
+      # A tag or branch can be moved by whoever controls the action's
+      # repository; a commit SHA cannot. See scripts/check-action-pins.sh.
+      - name: Action pins
+        run: make pins-check
 
       # A file nobody can hold in their head stops being reviewed properly,
       # and the only reliable moment to split one is before it gets large.
@@ -83,7 +94,16 @@ jobs:
           fi
 
       - name: Clippy
-        run: make lint
+        run: make clippy
+
+      # Warnings that are allowed but may only go down (scripts/clippy-ratchet.sh).
+      # Linux only: one platform keeps the count honest, and it spares the
+      # macOS runners a second clippy pass.
+      - name: Lint ratchet
+        if: matrix.os == 'ubuntu-latest'
+        env:
+          CLIPPY_RATCHET_REQUIRE_BASELINE: "1"
+        run: make lint-ratchet
 
       # Every workspace crate, one at a time, so a hang or failure names its
       # crate - in a log group per crate and an error annotation per failing
@@ -111,16 +131,16 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Toolchain
-        uses: actions-rust-lang/setup-rust-toolchain@v2
+        uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
         with:
           components: clippy
           cache-key: windows-latest
 
       - name: Clippy
-        run: cargo clippy --workspace --all-targets -- -D warnings
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
 
       # `knot`'s GPUI window tests run past 30 minutes on a Windows runner,
       # so it is linted and built here but tested on Linux and macOS only.
@@ -137,4 +157,24 @@ jobs:
         run: scripts/test-each-crate.sh
 
       - name: Build
-        run: cargo build --workspace
+        run: cargo build --locked --workspace
+
+  # Fails on a published RustSec vulnerability in any locked dependency, so a
+  # new advisory against something already in Cargo.lock shows up on the next
+  # run rather than in a later manual review. Unmaintained and yanked crates
+  # are reported as warnings only.
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install cargo-audit
+        uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2.90.17
+        with:
+          tool: cargo-audit@0.23.0
+
+      - name: Audit Cargo.lock
+        run: cargo audit
