@@ -12,3 +12,6 @@ thiserror.workspace = true
 serde.workspace = true
 uuid.workspace = true
 knot-agents = { path = "../knot-agents" }
+
+[lints]
+workspace = true

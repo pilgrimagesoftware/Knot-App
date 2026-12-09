@@ -36,3 +36,6 @@ tempfile.workspace = true
 # `test-util` is what lets the heartbeat tests advance a paused clock
 # instead of sleeping through a real interval.
 tokio = { workspace = true, features = ["rt-multi-thread", "macros", "test-util"] }
+
+[lints]
+workspace = true

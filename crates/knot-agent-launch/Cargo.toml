@@ -20,3 +20,6 @@ time = { workspace = true, features = ["local-offset"] }
 
 [dev-dependencies]
 tempfile.workspace = true
+
+[lints]
+workspace = true

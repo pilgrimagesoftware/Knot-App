@@ -19,3 +19,6 @@ test-seams = []
 tempfile.workspace = true
 # The crate itself, with its test seams, for tests/*.rs.
 knot-processes = { path = ".", features = ["test-seams"] }
+
+[lints]
+workspace = true

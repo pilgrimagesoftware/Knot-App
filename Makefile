@@ -1,4 +1,4 @@
-.PHONY: all fmt fmt-check size-check declared-check pins-check lint test build run package print-rustfmt-nightly
+.PHONY: all fmt fmt-check size-check declared-check pins-check lint clippy lint-ratchet test build run package print-rustfmt-nightly
 
 # Load .env if present, for anything a local toolchain wants configured.
 -include .env
@@ -46,8 +46,23 @@ fmt:
 fmt-check:
 	rustup run $(RUSTFMT_NIGHTLY) cargo fmt --all --check
 
-lint:
+# Clippy with warnings denied, then the ratchet on the warnings that are
+# allowed but may only go down.
+lint: clippy lint-ratchet
+
+clippy:
 	cargo clippy --workspace --all-targets -- -D warnings
+
+# Counts the ratcheted lints and the pedantic total against this platform's
+# baseline in ci/; see scripts/clippy-ratchet.sh. First, every crate must
+# inherit the workspace lints (scripts/check-crate-lints.sh), or one could opt
+# out unseen; and both scripts' own tests run, since a broken check would
+# pass everything.
+lint-ratchet:
+	@./scripts/check-crate-lints-test.sh
+	@./scripts/check-crate-lints.sh
+	@./scripts/clippy-ratchet-test.sh
+	@./scripts/clippy-ratchet.sh
 
 test:
 	cargo test --workspace
