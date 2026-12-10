@@ -239,8 +239,9 @@ fn fake_adapter_launch() -> AdapterConfig {
 /// comment.
 pub(super) const RESPONDER: &str = r#"#!/bin/sh
 while IFS= read -r line; do
-  id=$(echo "$line" | sed -E 's/.*"id":([0-9]+).*/\1/')
-  method=$(echo "$line" | sed -nE 's/.*"method":"([^"]+)".*/\1/p')
+  # Parameter expansion, not `sed`: no process per line (#566).
+  rest=${line#*\"id\":}; id=${rest%%[!0-9]*}
+  method=; case "$line" in *\"method\":\"*) method=${line#*\"method\":\"}; method=${method%%\"*} ;; esac
   case "$method" in
     initialize) echo "{\"jsonrpc\":\"2.0\",\"id\":$id,\"result\":{\"protocolVersion\":1,\"capabilities\":{}}}" ;;
     session/new)
