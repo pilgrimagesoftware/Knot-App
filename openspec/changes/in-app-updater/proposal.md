@@ -15,8 +15,9 @@ get the fix, so the updater has to work before any of them is published.
   only a manifest whose signature verifies against a public key built into the binary, and only an
   artifact whose SHA-256 matches the signed manifest. It refuses an update to a version that isn't newer
   than the running one.
-- A release can be marked as a **security update** in the manifest. Knot labels it that way in the
-  update window and the notification, and a skipped version doesn't hide a security update.
+- The manifest carries every published security advisory with the first version that fixes it. When
+  the running version predates a fix, Knot labels the offer a **security update** in the update window
+  and the notification, and a skipped version doesn't hide it.
 - On macOS, Knot downloads, verifies and installs the update itself, then restarts into it after the
   user confirms. It never installs without the user's confirmation.
 - When Knot was installed with the Homebrew cask, it still checks and announces updates, but in
@@ -81,8 +82,10 @@ Anything else Sparkle did came from its defaults.
   dependencies) for version ordering. HTTP uses the
   existing workspace `ureq`, and hashing uses the existing `sha2`.
 - `.github/workflows/package.yml` and `release.yml`: build and upload `Knot_<ver>_aarch64.app.tar.gz`,
-  generate and sign `latest.json`, and upload it. Two new Actions secrets hold the signing key and its
-  password, in a protected `release` environment.
+  generate `latest.json`, sign it in a job that runs no project code, and upload it. The signing key lives
+  in Akeyless, fetched over GitHub OIDC only by tag runs in a `release` environment; a ruleset restricts
+  `v*` tags. The PSW CI app key moves to Akeyless too, following the sweetrpg pilot
+  (`pilgrimagesoftware/github-actions` `rust-*` workflows, tagging moves to `push` on `main`).
 - `packaging/homebrew/knot-ai.rb.in`: no change. The cask must not declare `auto_updates`.
 - Docs: `docs/site/latest/install.md` and README (updating, Homebrew), `CONTRIBUTING.md` (key
   custody, rotation, what to do if a release can't be signed).

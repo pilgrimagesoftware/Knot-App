@@ -20,8 +20,9 @@ the newest published non-prerelease release is always the feed.
 
 ### Requirement: The manifest describes the release
 
-The manifest SHALL state the release version, its publication time, the release notes URL, whether it
-is a security update and its advisory identifiers, and, for each platform with an artifact, the
+The manifest SHALL state the release version, its publication time, the release notes URL, every
+published security advisory so far with the first version that fixes it (cumulative: each release
+carries the previous manifest's advisories forward), and, for each platform with an artifact, the
 artifact URL, its size in bytes, and its SHA-256 digest. Its format SHALL carry a schema version so
 older Knot releases can refuse a format they don't understand.
 
@@ -67,23 +68,58 @@ manifest.
 
 ### Requirement: The signing key is usable only by the release job
 
-The updater private key SHALL be available only to the release workflow's signing step, through an
-environment that develop pushes and pull requests can't use. It SHALL NOT be written to logs, artifacts
-or the workspace after the step finishes.
+The updater private key SHALL NOT be stored as a GitHub secret. Only the release workflow's signing job
+SHALL fetch it from the secret store, through an OIDC identity bound to this repository, the `release`
+environment and a tag ref. It SHALL NOT be written to logs, artifacts or the workspace, and its
+temporary file SHALL be deleted when the job ends, whether the job succeeded or not.
 
 #### Scenario: Pull request run
 
 - **WHEN** the package workflow runs for a pull request or a develop push
-- **THEN** it has no access to the updater signing secret and produces no manifest
+- **THEN** it has no access to the updater signing key and produces no manifest
 
-### Requirement: A manifest can be re-signed to flag a security update
+#### Scenario: Branch run can't fetch the key
 
-The maintainers SHALL be able to republish a release's manifest with the security flag and advisory
-identifiers added, without rebuilding or changing its artifacts. The republished manifest SHALL go
-through the same signing and self-check as a release.
+- **GIVEN** a workflow running in the `release` environment on `develop` or `main`
+- **WHEN** it requests the updater signing key
+- **THEN** the secret store refuses it, because the ref isn't a tag
 
-#### Scenario: Advisory published after the release
+### Requirement: The signing job runs no project code
 
-- **GIVEN** 1.47.1 shipped unflagged and its advisories are published later
-- **WHEN** a maintainer runs the re-sign workflow for v1.47.1 with the advisory identifiers
-- **THEN** 1.47.1's `latest.json` is replaced by a signed manifest flagging it as a security update, with the same artifact digests
+No code other than the pinned signer and the actions that fetch the key and move artifacts SHALL run in
+the signing job while the key is present. The manifest SHALL be generated in a separate job without
+the key.
+
+#### Scenario: Signing job steps
+
+- **WHEN** the signing job's steps are listed
+- **THEN** none of them builds or runs workspace or dependency code; the manifest arrives as an artifact from a job without the key
+
+### Requirement: Only trusted actors can create release tags
+
+Creating, moving or deleting a `v*` tag SHALL be restricted by a repository ruleset to the CI app and the
+maintainer, because the release environment admits any run on a `v*` tag.
+
+#### Scenario: Token pushes a release tag
+
+- **GIVEN** a workflow token or personal token that isn't a ruleset bypass actor
+- **WHEN** it pushes a tag `v9.9.9`
+- **THEN** the push is refused, and no run on that tag can reach the signing key
+
+### Requirement: An advisory can be added to the current feed
+
+The maintainers SHALL be able to add an advisory (identifier and first fixed version) to the **current
+latest** release's manifest and republish it without rebuilding or changing its artifacts. The
+republished manifest SHALL keep every earlier advisory and go through the same signing and self-check
+as a release. The re-sign workflow SHALL run only when dispatched on a `v*` tag ref.
+
+#### Scenario: Advisory published after the fix shipped
+
+- **GIVEN** 1.47.1 fixed a vulnerability unflagged, and 1.48.0 is the latest release
+- **WHEN** a maintainer runs the re-sign workflow on the v1.48.0 tag with the advisory and `fixed_in` 1.47.1
+- **THEN** `releases/latest/download/latest.json` is a signed 1.48.0 manifest listing that advisory with `fixed_in` 1.47.1 and the same artifact digests
+
+#### Scenario: Dispatched on a branch
+
+- **WHEN** the re-sign workflow is dispatched on `develop`
+- **THEN** it fails before fetching the key and publishes nothing

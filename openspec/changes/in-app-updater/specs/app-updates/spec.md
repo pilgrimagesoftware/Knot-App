@@ -53,6 +53,17 @@ naming the running version, or the reason the check failed.
 - **WHEN** the user chooses Check for Updates…
 - **THEN** Knot shows that the check failed and why
 
+#### Scenario: No feed published yet
+
+- **GIVEN** the latest release has no `latest.json`
+- **WHEN** the user chooses Check for Updates…
+- **THEN** Knot says no update information is published yet, shows no error, and the log records it at info level
+
+#### Scenario: Result shows the feed's date
+
+- **WHEN** an on-demand check gets a verified manifest
+- **THEN** the result shows the manifest's publication date
+
 #### Scenario: Item disabled during a check
 
 - **WHEN** a check is in progress
@@ -76,6 +87,17 @@ be shown to the user or acted on.
 - **GIVEN** the manifest is validly signed by a key not built into Knot
 - **WHEN** Knot checks for updates
 - **THEN** the check fails with a signature error and no update is offered
+
+### Requirement: A stale feed is logged
+
+When a verified manifest's publication date is more than 60 days old, Knot SHALL log a warning naming
+the date, because a feed can be frozen on an old release without breaking its signature.
+
+#### Scenario: Old feed
+
+- **GIVEN** the verified manifest was published 90 days ago
+- **WHEN** a check runs
+- **THEN** the log records a stale-feed warning with the publication date
 
 ### Requirement: Only a newer version is offered
 
@@ -139,28 +161,53 @@ SHALL close the window. Skip This Version SHALL stop automatic announcements of 
 
 ### Requirement: Security updates are flagged and can't be skipped
 
-When the verified manifest marks a release as a security update, the update window and the
-notification SHALL say so, and the window SHALL list the advisory identifiers the manifest gives. A
-security update SHALL be announced even when its version was skipped, and the window SHALL NOT offer
-Skip This Version for it.
+An offered update SHALL be a security update when the running version is older than the first fixed
+version of any advisory the verified manifest lists. The update window and the notification SHALL say
+so, and the window SHALL list those advisories' identifiers. A security update SHALL be announced even
+when its version was skipped, and the window SHALL NOT offer Skip This Version for it.
 
 #### Scenario: Security update labelled
 
-- **GIVEN** the manifest marks 1.47.1 as a security update with one advisory identifier
+- **GIVEN** the manifest for 1.47.1 lists one advisory fixed in 1.47.1, and Knot 1.47.0 is running
 - **WHEN** Knot offers 1.47.1
 - **THEN** the window and the notification label it a security update and the window names the advisory
 
+#### Scenario: Fix shipped in an earlier release than the offer
+
+- **GIVEN** Knot 1.45.0 is running, and the latest manifest is 1.48.0 listing an advisory fixed in 1.47.1
+- **WHEN** Knot offers 1.48.0
+- **THEN** it's labelled a security update naming that advisory, with no Skip This Version choice
+
+#### Scenario: Already fixed
+
+- **GIVEN** Knot 1.47.1 is running, and the 1.48.0 manifest lists only an advisory fixed in 1.47.1
+- **WHEN** Knot offers 1.48.0
+- **THEN** it's an ordinary update and can be skipped
+
 #### Scenario: Skip doesn't hide a security update
 
-- **GIVEN** the user skipped 1.47.1 when it was not flagged, and a re-signed manifest now flags it
+- **GIVEN** the user skipped 1.48.0 when it listed no advisories, and a re-signed manifest now lists one fixed in 1.48.0
 - **WHEN** a scheduled check runs
-- **THEN** 1.47.1 is announced as a security update with no Skip This Version choice
+- **THEN** 1.48.0 is announced as a security update with no Skip This Version choice
+
+### Requirement: Manifest links are checked
+
+An advisory identifier that doesn't match the GHSA format SHALL be ignored and logged, never shown. A
+release notes URL outside the repository's releases pages SHALL be replaced by the release page URL
+built from the version.
+
+#### Scenario: Malformed advisory identifier
+
+- **GIVEN** a verified manifest listing an advisory with identifier `javascript:alert(1)`
+- **WHEN** Knot offers the update
+- **THEN** that advisory isn't shown and the log records it
 
 ### Requirement: The downloaded artifact must match the signed manifest
 
 Before installing, Knot SHALL check that the downloaded artifact's size and SHA-256 digest equal
 the values the verified manifest gives for the running platform. On a mismatch, Knot SHALL delete the
-download, install nothing, and report the failure. Downloads SHALL be fetched only over HTTPS.
+download, install nothing, and report the failure. Every request, including each redirect hop, SHALL use
+HTTPS, and Knot SHALL follow at most 5 redirects.
 
 #### Scenario: Corrupted download
 
@@ -206,11 +253,47 @@ SHALL leave the installed copy exactly as it was, report the failure, and keep r
 - **WHEN** Knot prepares the install
 - **THEN** the install is refused and the installed copy is unchanged
 
+### Requirement: A signed install only accepts the same team
+
+When the running bundle is signed with a Team ID, Knot SHALL accept a replacement bundle only if it is
+signed with the same Team ID. An ad-hoc signed running bundle imposes no Team ID check.
+
+#### Scenario: Team-signed copy offered an ad-hoc bundle
+
+- **GIVEN** the running bundle has a Team ID and the verified archive's bundle is ad-hoc signed
+- **WHEN** Knot prepares the install
+- **THEN** the install is refused, the failure is reported, and the installed copy is unchanged
+
+### Requirement: The staged bundle can't be swapped after verification
+
+Knot SHALL create its staging folder fresh, readable only by the user, and SHALL refuse an existing
+path or a symlink there. The process that replaces the bundle SHALL accept only a staging folder beside
+the running bundle and SHALL repeat the identifier, version and code-signature checks immediately
+before replacing it.
+
+#### Scenario: Planted staging folder
+
+- **GIVEN** a folder or symlink already exists at the staging path
+- **WHEN** Knot starts a download
+- **THEN** it refuses, reports the failure, and doesn't write into or follow it
+
+#### Scenario: Bundle changed after verification
+
+- **GIVEN** a verified, staged bundle that is modified before the user confirms Install and Restart
+- **WHEN** the swap runs
+- **THEN** the re-check fails, nothing is renamed, and the running copy stays installed
+
+#### Scenario: Helper given a foreign path
+
+- **WHEN** the replace helper is invoked with a staging path outside the running bundle's folder
+- **THEN** it refuses and changes nothing
+
 ### Requirement: Homebrew installs are pointed to brew
 
 When the running copy was installed by the Homebrew cask, Knot SHALL check and announce updates as
-usual. Instead of installing, the update window SHALL show the command `brew upgrade --cask knot-ai`
-with a control that copies it. Knot SHALL NOT replace a Homebrew-installed bundle itself.
+usual. Instead of installing, the update window SHALL show the fixed command `brew upgrade --cask knot-ai`
+with a control that copies it, and a link to the release page. Knot SHALL NOT replace a
+Homebrew-installed bundle itself.
 
 #### Scenario: Cask install
 
