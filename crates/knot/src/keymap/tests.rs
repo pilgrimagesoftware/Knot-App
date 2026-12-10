@@ -100,13 +100,13 @@ fn a_fixed_shortcut_cannot_be_taken() {
 }
 
 /// Collapse All Tool Calls' fixed key (#488) is taken like any other, as ⌥⌘C on
-/// macOS and Ctrl+Alt+C elsewhere.
+/// macOS and Ctrl+Shift+T elsewhere.
 #[test]
 fn the_collapse_all_tool_calls_key_cannot_be_taken() {
-    let candidate =
-        Resolved::defaults().with_chord(Shortcut::FocusAgentInput, chord("secondary-alt-c"));
+    let candidate = Resolved::defaults().with_chord(Shortcut::FocusAgentInput,
+                                                    chord(crate::consts::COLLAPSE_ALL_CHORD));
     assert_eq!(validate(&candidate, Shortcut::FocusAgentInput),
-               Err(Rejection::Conflict { chord:  chord("secondary-alt-c"),
+               Err(Rejection::Conflict { chord:  chord(crate::consts::COLLAPSE_ALL_CHORD),
                                          holder: knot_core::l10n::t("menu.view.collapse_all_tool_calls"), }));
 }
 
