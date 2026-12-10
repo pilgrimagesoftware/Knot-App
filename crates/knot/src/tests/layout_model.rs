@@ -155,14 +155,23 @@ fn the_status_tooltip_is_the_state_unless_idle_after_a_message() {
                   knot_agents::AgentState::Input,
                   knot_agents::AgentState::Error]
     {
-        assert_eq!(state_tooltip(state, Some(then), None, None),
+        assert_eq!(state_tooltip(crate::app_state::ShownState::Live(state),
+                                 Some(then),
+                                 None,
+                                 None),
                    state_label(state));
     }
-    assert_eq!(state_tooltip(knot_agents::AgentState::Idle, None, None, None),
+    assert_eq!(state_tooltip(crate::app_state::ShownState::Live(knot_agents::AgentState::Idle),
+                             None,
+                             None,
+                             None),
                state_label(knot_agents::AgentState::Idle),
                "an idle agent that has said nothing yet has no last message");
 
-    let idle = state_tooltip(knot_agents::AgentState::Idle, Some(then), None, None);
+    let idle = state_tooltip(crate::app_state::ShownState::Live(knot_agents::AgentState::Idle),
+                             Some(then),
+                             None,
+                             None);
     assert_eq!(idle,
                knot_core::l10n::t_with("sidebar.status_idle_since",
                                        &[("state", state_label(knot_agents::AgentState::Idle)),
@@ -177,17 +186,26 @@ fn the_status_tooltip_is_the_state_unless_idle_after_a_message() {
 #[test]
 fn the_status_tooltip_says_why_an_agent_waits() {
     let reason = "permission requested for Bash";
-    let waiting = state_tooltip(knot_agents::AgentState::Input, None, Some(reason), None);
+    let waiting = state_tooltip(crate::app_state::ShownState::Live(knot_agents::AgentState::Input),
+                                None,
+                                Some(reason),
+                                None);
 
     assert_eq!(waiting,
                crate::app_state::awaiting_because(state_label(knot_agents::AgentState::Input),
                                                   reason));
     assert!(waiting.contains(reason) && !waiting.contains("%{"),
             "the reason survives substitution: {waiting}");
-    assert_eq!(state_tooltip(knot_agents::AgentState::Input, None, None, None),
+    assert_eq!(state_tooltip(crate::app_state::ShownState::Live(knot_agents::AgentState::Input),
+                             None,
+                             None,
+                             None),
                state_label(knot_agents::AgentState::Input),
                "an unexplained wait is just the state");
-    assert_eq!(state_tooltip(knot_agents::AgentState::Running, None, Some(reason), None),
+    assert_eq!(state_tooltip(crate::app_state::ShownState::Live(knot_agents::AgentState::Running),
+                             None,
+                             Some(reason),
+                             None),
                state_label(knot_agents::AgentState::Running),
                "a reason never outlives the wait");
 }
@@ -200,21 +218,33 @@ fn a_session_limit_is_named_in_place_of_error() {
     let error = knot_agents::AgentState::Error;
     let limit = knot_agents::SessionLimit { resets: Some("5:20pm".to_owned()), };
 
-    let short = crate::app_state::status_label(error, Some(&limit), false);
+    let short = crate::app_state::status_label(crate::app_state::ShownState::Live(error),
+                                               Some(&limit),
+                                               false);
     assert_eq!(short, knot_core::l10n::t("sidebar.status_session_limit"));
     assert_ne!(short, "sidebar.status_session_limit",
                "the key must resolve");
     assert_ne!(short, state_label(error));
 
-    let full = crate::app_state::status_label(error, Some(&limit), true);
+    let full = crate::app_state::status_label(crate::app_state::ShownState::Live(error),
+                                              Some(&limit),
+                                              true);
     assert!(full.contains("5:20pm") && !full.contains("%{"), "{full}");
-    assert_eq!(state_tooltip(error, None, None, Some(&limit)), full);
+    assert_eq!(state_tooltip(crate::app_state::ShownState::Live(error),
+                             None,
+                             None,
+                             Some(&limit)),
+               full);
 
     let unknown_reset = knot_agents::SessionLimit { resets: None };
-    assert_eq!(crate::app_state::status_label(error, Some(&unknown_reset), true),
+    assert_eq!(crate::app_state::status_label(crate::app_state::ShownState::Live(error),
+                                              Some(&unknown_reset),
+                                              true),
                short,
                "with no reset time, just the name");
-    assert_eq!(crate::app_state::status_label(error, None, true),
+    assert_eq!(crate::app_state::status_label(crate::app_state::ShownState::Live(error),
+                                              None,
+                                              true),
                state_label(error),
                "any other error is still an error");
     assert!(crate::app_state::session_limit_resets(&limit).is_some_and(|line| {
@@ -236,13 +266,77 @@ fn a_session_limit_dot_is_the_stronger_red() {
         let limited: gpui_kit::Hsla = gpui_kit::rgb(palette.session_limit).into();
         let plain: gpui_kit::Hsla = gpui_kit::rgb(palette.error).into();
 
-        assert_eq!(crate::app_state::status_color(error, Some(&limit), &palette),
+        assert_eq!(crate::app_state::status_color(crate::app_state::ShownState::Live(error),
+                                                  Some(&limit),
+                                                  &palette),
                    limited);
-        assert_eq!(crate::app_state::status_color(error, None, &palette), plain);
-        assert_eq!(crate::app_state::status_color(knot_agents::AgentState::Idle,
+        assert_eq!(crate::app_state::status_color(crate::app_state::ShownState::Live(error),
+                                                  None,
+                                                  &palette),
+                   plain);
+        assert_eq!(crate::app_state::status_color(crate::app_state::ShownState::Live(knot_agents::AgentState::Idle),
                                                   Some(&limit),
                                                   &palette),
                    crate::app_state::state_color(knot_agents::AgentState::Idle, &palette),
                    "a limit only colours an agent it has stopped");
     }
+}
+
+/// #559: an agent with no live process reads "Not running", in the
+/// palette's stopped grey, never as a running idle agent - and its tooltip
+/// keeps no last message from a run that is over. Stale `Working` and
+/// `Awaiting input` states of a stopped agent read the same way.
+#[test]
+fn a_stopped_agent_is_not_running_rather_than_idle() {
+    use knot_agents::AgentState;
+
+    use crate::app_state::{ShownState, shown_color, status_color, status_label};
+
+    let stopped = ShownState::of(AgentState::Idle, false);
+    let idle = ShownState::of(AgentState::Idle, true);
+    assert_eq!(stopped, ShownState::NotRunning);
+    assert_eq!(idle, ShownState::Live(AgentState::Idle));
+
+    let label = status_label(stopped, None, true);
+    assert_eq!(label, knot_core::l10n::t("sidebar.status_not_running"));
+    assert_ne!(label, "sidebar.status_not_running", "the key must resolve");
+    assert_ne!(label, status_label(idle, None, true));
+
+    let then = std::time::SystemTime::now() - std::time::Duration::from_mins(5);
+    assert_eq!(state_tooltip(stopped, Some(then), None, None), label);
+
+    for palette in [crate::consts::LIGHT_STATUS_PALETTE,
+                    crate::consts::DARK_STATUS_PALETTE]
+    {
+        let grey: gpui_kit::Hsla = gpui_kit::rgb(palette.stopped).into();
+        assert_eq!(shown_color(stopped, &palette), grey);
+        assert_eq!(status_color(stopped, None, &palette), grey);
+        assert_ne!(shown_color(stopped, &palette), shown_color(idle, &palette));
+        assert_ne!(status_color(stopped, None, &palette),
+                   status_color(idle, None, &palette));
+    }
+
+    for state in [AgentState::Running, AgentState::Input] {
+        assert_eq!(ShownState::of(state, false),
+                   ShownState::NotRunning,
+                   "{state:?}");
+    }
+}
+
+/// #559 keeps #318: an agent that stopped on an error, or on its usage
+/// limit, still says why rather than only that it is not running.
+#[test]
+fn a_stopped_agent_keeps_the_error_that_stopped_it() {
+    use knot_agents::AgentState;
+
+    use crate::app_state::{ShownState, status_label};
+
+    let shown = ShownState::of(AgentState::Error, false);
+    assert_eq!(shown, ShownState::Live(AgentState::Error));
+    assert_eq!(status_label(shown, None, false),
+               state_label(AgentState::Error));
+
+    let limit = knot_agents::SessionLimit { resets: None };
+    assert_eq!(status_label(shown, Some(&limit), false),
+               knot_core::l10n::t("sidebar.status_session_limit"));
 }
