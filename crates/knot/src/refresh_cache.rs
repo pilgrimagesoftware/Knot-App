@@ -23,6 +23,16 @@
 //! The maximum age is passed to [`RefreshCache::claim_refresh`] rather than
 //! held here: it is a property of what is being refreshed, and the caller is
 //! what knows its own cadence.
+//!
+//! A claim stays *in flight* until its writer records or is dropped, and no
+//! second claim for that key is handed out meanwhile, however old the value
+//! gets (#566). Age alone used to decide: work slower than the max age - a
+//! `git diff` on a busy machine - was started again every max age while the
+//! first copy still ran, so the slower the work, the more copies of it ran.
+//! Each claim is numbered, and only the key's current claim may record: once
+//! a key is forgotten, an answer still on its way is for something no longer
+//! asked about - the folder an agent just left - and is dropped rather than
+//! written over the new one.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -34,30 +44,61 @@ use parking_lot::Mutex;
 
 /// Last known value per key, and when each was last requested.
 pub(crate) struct RefreshCache<K, V> {
-    values:    Arc<Mutex<BTreeMap<K, V>>>,
+    shared:     Arc<Mutex<Shared<K, V>>>,
     /// Main-thread only: when each key's value was last *requested*, so the
     /// refresh runs on a cadence rather than once per render.
-    requested: BTreeMap<K, Instant>,
-    dirty:     Arc<AtomicBool>,
+    requested:  BTreeMap<K, Instant>,
+    dirty:      Arc<AtomicBool>,
+    /// The number the next claim gets. Main-thread only, like `requested`.
+    next_claim: u64,
+}
+
+/// What the cache and its writers share: the values, and which claim per
+/// key is still out. One lock, so a writer checks its claim and writes its
+/// value as one step.
+struct Shared<K, V> {
+    values:    BTreeMap<K, V>,
+    in_flight: BTreeMap<K, u64>,
+}
+
+impl<K: Ord, V> Shared<K, V> {
+    /// Ends `claim` on `key`, returning whether it was still the key's
+    /// current claim - false for one that was forgotten or superseded.
+    fn release(&mut self, key: &K, claim: u64) -> bool {
+        if self.in_flight.get(key) == Some(&claim) {
+            self.in_flight.remove(key);
+            true
+        }
+        else {
+            false
+        }
+    }
 }
 
 // Derived `Default` would demand `K: Default` and `V: Default`, which neither
 // map needs - an empty cache is empty whatever it holds.
 impl<K, V> Default for RefreshCache<K, V> {
     fn default() -> Self {
-        Self { values:    Arc::new(Mutex::new(BTreeMap::new())),
-               requested: BTreeMap::new(),
-               dirty:     Arc::new(AtomicBool::new(false)), }
+        Self { shared:     Arc::new(Mutex::new(Shared { values:    BTreeMap::new(),
+                                                        in_flight: BTreeMap::new(), })),
+               requested:  BTreeMap::new(),
+               dirty:      Arc::new(AtomicBool::new(false)),
+               next_claim: 0, }
     }
 }
 
 impl<K: Ord + Clone, V: Clone + PartialEq> RefreshCache<K, V> {
-    /// Claims a refresh of `key` if its value is older than `max_age`.
+    /// Claims a refresh of `key` if its value is older than `max_age` and
+    /// no earlier claim for it is still in flight.
     ///
     /// Returns the writer the caller hands to whatever does the work, or
-    /// `None` when the cached value is still fresh - which is the common
-    /// case, since this is asked once per key per frame. Claiming marks the
-    /// request immediately, so slow work cannot be asked for twice.
+    /// `None` when the cached value is still fresh or still being fetched -
+    /// the common case, since this is asked once per key per frame. Claiming
+    /// marks the request immediately, so slow work cannot be asked for twice.
+    ///
+    /// The work behind a writer must be bounded: a job that never finishes
+    /// holds its claim, and the key is never refreshed again. The `git` and
+    /// forge runners are, through their timeout and kill.
     pub(crate) fn claim_refresh(&mut self, key: K, max_age: Duration)
                                 -> Option<RefreshWriter<K, V>> {
         let fresh = self.requested
@@ -66,16 +107,30 @@ impl<K: Ord + Clone, V: Clone + PartialEq> RefreshCache<K, V> {
         if fresh {
             return None;
         }
+        let claim = self.next_claim;
+        {
+            let mut shared = self.shared.lock();
+            if shared.in_flight.contains_key(&key) {
+                return None;
+            }
+            shared.in_flight.insert(key.clone(), claim);
+        }
+        self.next_claim = self.next_claim.wrapping_add(1);
         self.requested.insert(key.clone(), Instant::now());
         Some(RefreshWriter { key,
-                             values: Arc::clone(&self.values),
-                             dirty: Arc::clone(&self.dirty) })
+                             claim,
+                             shared: Arc::clone(&self.shared),
+                             dirty: Arc::clone(&self.dirty),
+                             released: false })
     }
 
     /// Forget when every key was last requested, keeping every value, so each
     /// key's next [`Self::claim_refresh`] succeeds whatever its age while the
     /// value it replaces goes on being drawn. Forgetting the values instead
     /// would blank every row until its answer landed.
+    ///
+    /// A claim already in flight is left to land; the key is claimed again
+    /// on the first frame after it does.
     pub(crate) fn mark_all_stale(&mut self) {
         self.requested.clear();
     }
@@ -88,7 +143,7 @@ impl<K: Ord + Clone, V: Clone + PartialEq> RefreshCache<K, V> {
     /// conflates them leaves a finished "there is nothing here" on
     /// "loading…" forever.
     pub(crate) fn get(&self, key: &K) -> Option<V> {
-        self.values.lock().get(key).cloned()
+        self.shared.lock().values.get(key).cloned()
     }
 
     /// Whether `key` has a cached value that `predicate` accepts.
@@ -97,7 +152,7 @@ impl<K: Ord + Clone, V: Clone + PartialEq> RefreshCache<K, V> {
     /// key each frame - whether an answer is final, say - and needs only a
     /// yes or no.
     pub(crate) fn holds(&self, key: &K, predicate: impl FnOnce(&V) -> bool) -> bool {
-        self.values.lock().get(key).is_some_and(predicate)
+        self.shared.lock().values.get(key).is_some_and(predicate)
     }
 
     /// Folds every cached value into one answer under the lock, without
@@ -105,13 +160,20 @@ impl<K: Ord + Clone, V: Clone + PartialEq> RefreshCache<K, V> {
     /// values (#210's counts: an issue page holds up to 100 issues).
     /// `step` runs with the lock held, so it must not block or lock again.
     pub(crate) fn fold<A>(&self, init: A, step: impl FnMut(A, &V) -> A) -> A {
-        self.values.lock().values().fold(init, step)
+        self.shared.lock().values.values().fold(init, step)
     }
 
     /// Every cached value, copied out so a render can read them without
     /// holding the lock across the element tree it builds.
     pub(crate) fn snapshot(&self) -> BTreeMap<K, V> {
-        self.values.lock().clone()
+        self.shared.lock().values.clone()
+    }
+
+    /// Whether a claim for `key` is out and has not recorded yet - for a
+    /// test's wait, which must tell slow work from no work.
+    #[cfg(test)]
+    pub(crate) fn is_in_flight(&self, key: &K) -> bool {
+        self.shared.lock().in_flight.contains_key(key)
     }
 
     /// Whether a refresh has landed since this was last asked, clearing the
@@ -120,19 +182,29 @@ impl<K: Ord + Clone, V: Clone + PartialEq> RefreshCache<K, V> {
         self.dirty.swap(false, Ordering::SeqCst)
     }
 
-    /// Drops everything remembered about `key`.
+    /// Drops everything remembered about `key`, including its claim in
+    /// flight: that answer is discarded when it lands, and the key can be
+    /// claimed again at once.
     ///
     /// Both maps are written from the render path, so without this every key
     /// the window has ever shown keeps an entry for the window's whole life -
     /// including ones that no longer exist.
     pub(crate) fn forget(&mut self, key: &K) {
-        self.values.lock().remove(key);
+        {
+            let mut shared = self.shared.lock();
+            shared.values.remove(key);
+            shared.in_flight.remove(key);
+        }
         self.requested.remove(key);
     }
 
     /// Drops everything about every key the predicate rejects.
     pub(crate) fn retain(&mut self, keep: impl Fn(&K) -> bool) {
-        self.values.lock().retain(|key, _| keep(key));
+        {
+            let mut shared = self.shared.lock();
+            shared.values.retain(|key, _| keep(key));
+            shared.in_flight.retain(|key, _| keep(key));
+        }
         self.requested.retain(|key, _| keep(key));
     }
 }
@@ -140,23 +212,45 @@ impl<K: Ord + Clone, V: Clone + PartialEq> RefreshCache<K, V> {
 /// The write half of one claimed refresh, sent to whatever thread does the
 /// work. Carries no reference back to the window, so a refresh outliving its
 /// window costs nothing.
-pub(crate) struct RefreshWriter<K, V> {
-    key:    K,
-    values: Arc<Mutex<BTreeMap<K, V>>>,
-    dirty:  Arc<AtomicBool>,
+///
+/// Dropping it unrecorded - the work panicked, or its runtime shut down
+/// before running it - releases the claim, so the key is fetched again once
+/// its max age passes instead of reading as in flight for good.
+///
+/// `K: Ord` on the struct, not only its impls: `Drop` must be implemented
+/// for exactly the struct's bounds, and releasing a claim looks the key up.
+pub(crate) struct RefreshWriter<K: Ord, V> {
+    key:      K,
+    claim:    u64,
+    shared:   Arc<Mutex<Shared<K, V>>>,
+    dirty:    Arc<AtomicBool>,
+    released: bool,
 }
 
-impl<K: Ord, V: PartialEq> RefreshWriter<K, V> {
+impl<K: Ord + Clone, V: PartialEq> RefreshWriter<K, V> {
     /// Records the result, flagging the cache as changed only when it
     /// actually differs - a value that came back the same must not cost a
-    /// repaint, which is most refreshes.
-    pub(crate) fn record(self, value: V) {
-        let mut values = self.values.lock();
-        let changed = values.get(&self.key) != Some(&value);
-        values.insert(self.key, value);
-        drop(values);
+    /// repaint, which is most refreshes. A result for a claim that has been
+    /// forgotten since is dropped.
+    pub(crate) fn record(mut self, value: V) {
+        self.released = true;
+        let mut shared = self.shared.lock();
+        if !shared.release(&self.key, self.claim) {
+            return;
+        }
+        let changed = shared.values.get(&self.key) != Some(&value);
+        shared.values.insert(self.key.clone(), value);
+        drop(shared);
         if changed {
             self.dirty.store(true, Ordering::SeqCst);
+        }
+    }
+}
+
+impl<K: Ord, V> Drop for RefreshWriter<K, V> {
+    fn drop(&mut self) {
+        if !self.released {
+            self.shared.lock().release(&self.key, self.claim);
         }
     }
 }
