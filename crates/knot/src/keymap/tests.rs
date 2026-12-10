@@ -260,3 +260,46 @@ fn every_label_key_resolves() {
         assert_ne!(knot_core::l10n::t(key), key, "{key} does not resolve");
     }
 }
+
+/// Whether `AltGr` can type this chord. Windows delivers `AltGr` as Ctrl+Alt,
+/// so Ctrl+Alt with a printable key, Shift or not, is a character on some
+/// layout (`AltGr`+Z is `ż` on Polish) and the binding would fire mid-word
+/// (#568).
+fn typed_by_altgr(chord: &Chord) -> bool {
+    chord.modifiers.control && chord.modifiers.alt && chord.key.chars().count() == 1
+}
+
+#[test]
+fn no_fixed_chord_is_ctrl_alt_with_a_printable_key_off_macos() {
+    // Both spellings, whatever the host: a macOS run checks the Linux and
+    // Windows one too.
+    for platform_chord in crate::consts::PLATFORM_CHORDS {
+        let other = chord(platform_chord.other);
+        assert!(!typed_by_altgr(&other),
+                "{} is typed by AltGr on Windows",
+                platform_chord.other);
+    }
+}
+
+#[test]
+fn no_bound_or_default_chord_is_typed_by_altgr() {
+    let mut chords: Vec<Chord> = taken_chords().into_iter().map(|(chord, _)| chord).collect();
+    chords.extend(Shortcut::ALL.iter()
+                               .filter_map(|shortcut| shortcut.default_chord()));
+    for shortcut in Shortcut::ALL {
+        if let Some(modifiers) = shortcut.default_modifiers() {
+            chords.push(Chord::new(modifiers, "1"));
+        }
+    }
+    for chord in chords {
+        assert!(!typed_by_altgr(&chord),
+                "{} is typed by AltGr on Windows",
+                chord.to_gpui());
+    }
+}
+
+#[test]
+fn the_fixed_chords_off_macos_are_the_documented_ones() {
+    assert_eq!(crate::consts::COLLAPSE_ALL.other, "ctrl-shift-t");
+    assert_eq!(crate::consts::RECALL_PROMPT.other, "ctrl-shift-r");
+}
