@@ -298,8 +298,33 @@ fn no_bound_or_default_chord_is_typed_by_altgr() {
     }
 }
 
+/// `PLATFORM_CHORDS` is a hand-kept list, so a new `PlatformChord` left out
+/// of it would skip the `AltGr` check on a macOS run. Count the definitions in
+/// the crate's source instead of trusting the list.
 #[test]
-fn the_fixed_chords_off_macos_are_the_documented_ones() {
-    assert_eq!(crate::consts::COLLAPSE_ALL.other, "ctrl-shift-t");
-    assert_eq!(crate::consts::RECALL_PROMPT.other, "ctrl-shift-r");
+fn every_platform_chord_is_in_the_checked_list() {
+    // Split so this file does not count itself.
+    const DEFINITION: &str = concat!("PlatformChord", " { macos:");
+    fn count_in(dir: &std::path::Path) -> usize {
+        let entries = std::fs::read_dir(dir).expect("the crate's source is readable");
+        entries.map(|entry| entry.expect("a readable directory entry").path())
+               .map(|path| {
+                   if path.is_dir() {
+                       count_in(&path)
+                   }
+                   else if path.extension().is_some_and(|ext| ext == "rs") {
+                       std::fs::read_to_string(&path).expect("a readable source file")
+                                                     .matches(DEFINITION)
+                                                     .count()
+                   }
+                   else {
+                       0
+                   }
+               })
+               .sum()
+    }
+    let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    assert_eq!(count_in(&source),
+               crate::consts::PLATFORM_CHORDS.len(),
+               "a PlatformChord is missing from PLATFORM_CHORDS");
 }

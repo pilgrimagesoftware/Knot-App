@@ -89,8 +89,8 @@ pub(crate) const RECALL_PROMPT: PlatformChord = PlatformChord { macos: "cmd-alt-
 /// Submits a question card.
 pub(crate) const QUESTION_SUBMIT: PlatformChord = PlatformChord { macos: "cmd-enter",
                                                                   other: "ctrl-enter", };
-/// Every [`PlatformChord`], for the tests that check both spellings. Add a
-/// new one here, or the `AltGr` test (#568) never sees it.
+/// Every [`PlatformChord`], for the tests that check both spellings. A test
+/// counts the definitions in the source, so one left out fails it.
 #[cfg(test)]
 pub(crate) const PLATFORM_CHORDS: [PlatformChord; 3] =
     [COLLAPSE_ALL, RECALL_PROMPT, QUESTION_SUBMIT];
