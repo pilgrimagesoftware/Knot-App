@@ -281,3 +281,39 @@ fn dropping_a_superseded_writer_keeps_the_current_claim() {
     assert!(cache.claim_refresh("a".to_string(), ALWAYS).is_none(),
             "the current claim is still in flight");
 }
+
+/// Refresh now with a claim still out: the key is not claimed a second time
+/// while that answer is on its way, and is claimed at once after it lands
+/// rather than waiting out its max age.
+#[test]
+fn marking_stale_waits_for_a_claim_in_flight_then_reclaims() {
+    let mut cache = cache();
+    let in_flight = cache.claim_refresh("a".to_string(), NEVER)
+                         .expect("claimed");
+
+    cache.mark_all_stale();
+    assert!(cache.claim_refresh("a".to_string(), NEVER).is_none(),
+            "the first claim is still in flight");
+
+    in_flight.record(7);
+    assert!(cache.claim_refresh("a".to_string(), NEVER).is_some(),
+            "stale, and nothing in flight any more");
+}
+
+/// A key `retain` drops loses its claim in flight too: the late answer is
+/// discarded and the key stays empty, while a kept key's answer still lands.
+#[test]
+fn retain_drops_a_rejected_keys_claim_so_its_late_answer_is_discarded() {
+    let mut cache = cache();
+    let dropped = cache.claim_refresh("a".to_string(), NEVER)
+                       .expect("claimed");
+    let kept = cache.claim_refresh("b".to_string(), NEVER)
+                    .expect("claimed");
+
+    cache.retain(|key| key == "b");
+    dropped.record(1);
+    kept.record(2);
+
+    assert_eq!(cache.get(&"a".to_string()), None, "a's answer was dropped");
+    assert_eq!(cache.get(&"b".to_string()), Some(2));
+}

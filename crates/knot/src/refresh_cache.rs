@@ -95,6 +95,10 @@ impl<K: Ord + Clone, V: Clone + PartialEq> RefreshCache<K, V> {
     /// `None` when the cached value is still fresh or still being fetched -
     /// the common case, since this is asked once per key per frame. Claiming
     /// marks the request immediately, so slow work cannot be asked for twice.
+    ///
+    /// The work behind a writer must be bounded: a job that never finishes
+    /// holds its claim, and the key is never refreshed again. The `git` and
+    /// forge runners are, through their timeout and kill.
     pub(crate) fn claim_refresh(&mut self, key: K, max_age: Duration)
                                 -> Option<RefreshWriter<K, V>> {
         let fresh = self.requested
@@ -163,6 +167,13 @@ impl<K: Ord + Clone, V: Clone + PartialEq> RefreshCache<K, V> {
     /// holding the lock across the element tree it builds.
     pub(crate) fn snapshot(&self) -> BTreeMap<K, V> {
         self.shared.lock().values.clone()
+    }
+
+    /// Whether a claim for `key` is out and has not recorded yet - for a
+    /// test's wait, which must tell slow work from no work.
+    #[cfg(test)]
+    pub(crate) fn is_in_flight(&self, key: &K) -> bool {
+        self.shared.lock().in_flight.contains_key(key)
     }
 
     /// Whether a refresh has landed since this was last asked, clearing the
