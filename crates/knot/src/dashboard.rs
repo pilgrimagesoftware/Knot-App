@@ -13,7 +13,6 @@ use gpui_kit::{
 };
 use uuid::Uuid;
 
-use crate::app_state::state_color;
 use crate::app_support::single_line;
 use crate::consts;
 use crate::status_palette::StatusPalette;
@@ -59,6 +58,32 @@ pub(crate) struct DashboardAgent {
     pub quick_prompt:  Option<gpui_kit::Entity<gpui_kit::component::input::InputState>>,
 }
 
+impl DashboardAgent {
+    /// What the card shows for the agent, by the card's own measure of
+    /// running: the session its working indicator and the summary row read,
+    /// so the label cannot call an agent the indicator shows as stopped
+    /// "Idle" (#559).
+    pub(crate) fn shown(&self) -> crate::app_state::ShownState {
+        crate::app_state::ShownState::of(self.state, self.has_session)
+    }
+
+    /// The line under the card's title: why the agent waits (#344), or when
+    /// its usage limit lifts (#318). A stopped agent keeps the reason it was
+    /// waiting for, which "Not running" above it would contradict, so the
+    /// reason shows only while the agent runs. The limit stays, since a
+    /// stopped agent in `Error` still shows its live state.
+    pub(crate) fn reason_line(&self) -> Option<String> {
+        let live = matches!(self.shown(), crate::app_state::ShownState::Live(_));
+        live.then(|| self.input_reason.clone())
+            .flatten()
+            .or_else(|| {
+                self.session_limit
+                    .as_ref()
+                    .and_then(crate::app_state::session_limit_resets)
+            })
+    }
+}
+
 /// One workspace's section as needed by a dashboard grid.
 #[derive(Debug, Clone)]
 pub(crate) struct DashboardWorkspace {
@@ -87,12 +112,17 @@ impl DashboardSort {
     }
 
     /// Rank used for `Status` sort - agents needing attention float first.
-    fn status_rank(state: knot_agents::AgentState) -> u8 {
-        match state {
-            knot_agents::AgentState::Error => 0,
-            knot_agents::AgentState::Input => 1,
-            knot_agents::AgentState::Running => 2,
-            knot_agents::AgentState::Idle => 3,
+    /// A stopped agent ranks last, whatever state it last held (#559).
+    fn status_rank(shown: crate::app_state::ShownState) -> u8 {
+        use knot_agents::AgentState;
+
+        use crate::app_state::ShownState;
+        match shown {
+            ShownState::Live(AgentState::Error) => 0,
+            ShownState::Live(AgentState::Input) => 1,
+            ShownState::Live(AgentState::Running) => 2,
+            ShownState::Live(AgentState::Idle) => 3,
+            ShownState::NotRunning => 4,
         }
     }
 
@@ -104,7 +134,7 @@ impl DashboardSort {
                 agents
             }
             DashboardSort::Status => {
-                agents.sort_by_key(|agent| Self::status_rank(agent.state));
+                agents.sort_by_key(|agent| Self::status_rank(agent.shown()));
                 agents
             }
         }
@@ -150,19 +180,10 @@ fn agent_card(agent: &DashboardAgent, muted: gpui_kit::Hsla, palette: &'static S
     let name = agent.name.clone();
     let folder_name = agent.folder_name.clone();
     let header_title = agent.header_title.clone();
-    // Whether the agent is running is the card's own measure, the one its
-    // working indicator and the summary row read, so the label cannot call
-    // an agent the indicator shows as stopped "Idle" (#559).
-    let shown = crate::app_state::ShownState::of(agent.state, agent.has_session);
+    let shown = agent.shown();
     let status = crate::app_state::status_label(shown, agent.session_limit.as_ref(), false);
     let limited = agent.state == knot_agents::AgentState::Error && agent.session_limit.is_some();
-    // The line under the title: why the agent waits, or when its limit
-    // lifts.
-    let input_reason = agent.input_reason.clone().or_else(|| {
-                                                     agent.session_limit
-                                     .as_ref()
-                                     .and_then(crate::app_state::session_limit_resets)
-                                                 });
+    let input_reason = agent.reason_line();
     let is_shell = agent.is_shell;
     let state = agent.state;
     let has_session = agent.has_session;
@@ -236,7 +257,7 @@ fn agent_card(agent: &DashboardAgent, muted: gpui_kit::Hsla, palette: &'static S
                                       div().id(gpui_kit::ElementId::from(format!("dashboard-agent-reason-{id}")))
                                            .debug_selector(|| "dashboard-agent-input-reason".into())
                                            .text_sm()
-                                           .text_color(state_color(state, palette))
+                                           .text_color(crate::app_state::shown_color(shown, palette))
                                            .overflow_hidden()
                                            .whitespace_nowrap()
                                            .text_ellipsis()
@@ -369,3 +390,6 @@ pub(crate) fn workspace_section<Tap, Nav, Add>(workspace: DashboardWorkspace, is
                                .into_any_element()
                    })
 }
+
+#[cfg(test)]
+mod tests;

@@ -33,11 +33,10 @@ pub(crate) struct SelectedAgentHeader {
     #[allow(dead_code)]
     pub(crate) agent_type:    String,
     /// The agent's state - or that it is not running (#559) - and its diff
-    /// stat *lookup*: the outer `Option`
-    /// is whether the first refresh has finished, the inner one whether
-    /// it found a repository. Only a missing lookup means "still
-    /// working" - a folder that is not a git checkout must not sit on
-    /// "Getting stats…" for the life of the window.
+    /// stat *lookup*: the outer `Option` is whether the first refresh has
+    /// finished, the inner one whether it found a repository. Only a missing
+    /// lookup means "still working" - a folder that is not a git checkout
+    /// must not sit on "Getting stats…" for the life of the window.
     pub(crate) state: Option<(crate::app_state::ShownState, Option<Option<knot_git::DiffStats>>)>,
     /// The usage limit that stopped the agent, which the header names in
     /// place of "Error" (#318).
