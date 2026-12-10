@@ -58,5 +58,10 @@ pub(super) fn installer(install: InstallMethod, env: &AdapterEnv) -> AcpResult<P
         .ok_or(AcpError::InstallerNotFound { command: install.command, })
 }
 
+// Unix only: the fake `npm` and adapter are `sh` scripts made executable
+// with Unix permission bits, which the Windows build cannot compile. Two
+// attributes, not `cfg(all(test, unix))`: clippy's test exemption for
+// `expect` recognises a plain `cfg(test)` only.
 #[cfg(test)]
+#[cfg(unix)]
 mod tests;

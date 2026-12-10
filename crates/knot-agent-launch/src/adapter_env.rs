@@ -71,10 +71,17 @@ impl AdapterEnv {
 mod tests {
     use super::*;
 
+    /// `<prefix>/bin` as this platform spells it - `PathBuf::join` uses `\`
+    /// on Windows, which CI also tests.
+    fn bin(prefix: &str) -> String {
+        Path::new(prefix).join("bin").display().to_string()
+    }
+
     #[test]
     fn the_prefix_bin_directory_is_searched_first() {
         let env = AdapterEnv::new(Some(PathBuf::from("/data/knot/adapters")), "/usr/bin:/bin");
-        assert_eq!(env.search_path(), "/data/knot/adapters/bin:/usr/bin:/bin");
+        assert_eq!(env.search_path(),
+                   format!("{}:/usr/bin:/bin", bin("/data/knot/adapters")));
     }
 
     /// An adapter already installed globally keeps resolving: the base path
@@ -83,13 +90,14 @@ mod tests {
     fn the_base_search_path_is_kept_after_the_prefix() {
         let base = "/usr/bin:/usr/local/bin:/home/u/.npm-global/bin";
         let env = AdapterEnv::new(Some(PathBuf::from("/p")), base);
-        assert_eq!(env.search_path().strip_prefix("/p/bin:"), Some(base));
+        assert_eq!(env.search_path(), format!("{}:{base}", bin("/p")));
     }
 
     #[test]
     fn the_prefix_bin_directory_is_not_named_twice() {
-        let env = AdapterEnv::new(Some(PathBuf::from("/p")), "/usr/bin:/p/bin::/bin");
-        assert_eq!(env.search_path(), "/p/bin:/usr/bin:/bin");
+        let base = format!("/usr/bin:{}::/bin", bin("/p"));
+        let env = AdapterEnv::new(Some(PathBuf::from("/p")), &base);
+        assert_eq!(env.search_path(), format!("{}:/usr/bin:/bin", bin("/p")));
     }
 
     #[test]
