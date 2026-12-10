@@ -85,10 +85,11 @@ pub(crate) fn fixed_bindings() -> Vec<FixedBinding> {
                        // reaches the pane as the input's `Search` instead.
                        fixed(KeyBinding::new("cmd-f", PanelFind, None),
                              "keymap.fixed.find"),
-                       // ⌥⌘C / Ctrl+Shift+T: free in Knot, in the text
-                       // input and in the terminal. Not ⇧⌘C, whose
-                       // Ctrl+Shift+C off macOS is the terminal's copy, and
-                       // not Ctrl+Alt off macOS, which AltGr types (#568).
+                       // ⌥⌘C / Ctrl+Shift+T: free in Knot and in the text
+                       // input. Not ⇧⌘C, whose Ctrl+Shift+C off macOS is the
+                       // terminal's copy, and not Ctrl+Alt off macOS, which
+                       // AltGr types (#568). Off macOS a focused terminal
+                       // still takes it as Ctrl+T until gpui-terminal#31.
                        fixed(KeyBinding::new(crate::consts::COLLAPSE_ALL_CHORD,
                                              CollapseAllToolCalls,
                                              None),

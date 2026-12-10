@@ -3,7 +3,7 @@
 ### Requirement: View > Collapse All Tool Calls
 
 The View menu SHALL list a **Collapse All Tool Calls** item directly after
-Artifacts, bound to ⌥⌘C (Ctrl+Alt+C off macOS). Choosing it SHALL collapse
+Artifacts, bound to ⌥⌘C (Ctrl+Shift+T off macOS). Choosing it SHALL collapse
 every tool call in the selected agent's conversation, as
 `collapsed-tool-call-summary`'s "Collapsing every tool call at once"
 describes. It SHALL be enabled on the same terms as Jump to Bottom: a
