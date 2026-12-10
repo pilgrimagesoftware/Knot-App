@@ -128,6 +128,15 @@ session whose connection failed is not live.
   is closed
 - **THEN** its card shows it as not running
 
+#### Scenario: A stopped agent's status says it is not running
+
+- **WHEN** an agent with no live session last had the automatic state `Idle`,
+  `Running` or `Input`
+- **THEN** its card's status text reads "Not running" in the stopped grey,
+  never the green "Idle" of a running idle agent (#559)
+- **AND** an agent that stopped in `Error` keeps "Error", or "Session limit"
+  when a usage limit stopped it, since that is why it stopped
+
 #### Scenario: A failed connection is not running
 
 - **WHEN** an agent's panel session failed to connect

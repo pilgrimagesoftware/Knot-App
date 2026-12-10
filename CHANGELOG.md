@@ -1,4 +1,11 @@
 
+## 1.46.1 - 2026-12-10
+
+### Fixed
+- Stop reply Markdown slicing inside multi-byte chars
+
+
+
 ## 1.46.0 - 2026-12-09
 
 ### Added
