@@ -107,11 +107,12 @@ impl Fence {
             return None;
         }
         let marker = rest.chars().next().filter(|c| *c == '`' || *c == '~')?;
-        let len = rest.chars().take_while(|c| *c == marker).count();
+        let info = rest.trim_start_matches(marker);
+        // Both markers are one byte, so the bytes trimmed are the run length.
+        let len = rest.len() - info.len();
         if len < 3 {
             return None;
         }
-        let info = &rest[len..];
         (marker == '~' || !info.contains('`')).then_some(Self { marker, len })
     }
 
@@ -119,8 +120,8 @@ impl Fence {
     /// character, after at most three spaces, and nothing else.
     fn closed_by(self, line: &str) -> bool {
         let (indent, rest) = split_indent(line);
-        let run = rest.chars().take_while(|c| *c == self.marker).count();
-        indent <= 3 && run >= self.len && rest[run..].trim().is_empty()
+        let after = rest.trim_start_matches(self.marker);
+        indent <= 3 && rest.len() - after.len() >= self.len && after.trim().is_empty()
     }
 }
 
@@ -133,18 +134,23 @@ fn is_lone_code_span(line: &str) -> bool {
         return false;
     }
     let span = rest.trim_end();
-    let ticks = span.chars().take_while(|c| *c == '`').count();
-    if ticks == 0 || span.len() <= 2 * ticks {
+    let after_open = span.trim_start_matches('`');
+    // Everything before this index is a backtick, so it is a char boundary.
+    let (open, after_open) = span.split_at(span.len() - after_open.len());
+    if open.is_empty() {
         return false;
     }
-    let inner = &span[ticks..span.len() - ticks];
+    // The closing run is matched with `strip_suffix`, never by counting bytes
+    // back from the end: the line can end in a multi-byte char, and cutting
+    // inside one panicked on the render path (#579).
+    let Some(inner) = after_open.strip_suffix(open)
+    else {
+        return false;
+    };
+    // `inner` cannot start with a backtick: the whole opening run was taken.
     // The span ends with exactly the opening run, and no run of that length
     // closes it early.
-    span.ends_with(&"`".repeat(ticks))
-    && !inner.ends_with('`')
-    && !inner.starts_with('`')
-    && !has_run_of(inner, ticks)
-    && !inner.trim().is_empty()
+    !inner.ends_with('`') && !has_run_of(inner, open.len()) && !inner.trim().is_empty()
 }
 
 /// Whether `text` holds a run of exactly `len` backticks.
@@ -156,9 +162,10 @@ fn has_run_of(text: &str, len: usize) -> bool {
 /// rest of it.
 fn split_indent(line: &str) -> (usize, &str) {
     let rest = line.trim_start_matches([' ', '\t']);
-    let indent = line[..line.len() - rest.len()].chars()
-                                                .map(|c| if c == '\t' { 4 } else { 1 })
-                                                .sum();
+    let indent = line.chars()
+                     .take_while(|c| matches!(c, ' ' | '\t'))
+                     .map(|c| if c == '\t' { 4 } else { 1 })
+                     .sum();
     (indent, rest)
 }
 

@@ -87,6 +87,8 @@ objc2-core-foundation = { version = "0.3", features = ["CFArray", "CFData"] }
 # dialogs) can be covered without a display. Dev-only: the shipped binary
 # still builds against the default features.
 gpui-kit = { version = "=0.12.0", features = ["test-support"] }
+# Property tests: reply Markdown never panics on arbitrary UTF-8 (#579).
+proptest.workspace = true
 tempfile.workspace = true
 # `process` for the window runtime's test that runs a child through
 # `tokio::process` (issue #252); the binary itself gets it through

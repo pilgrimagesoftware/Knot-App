@@ -4267,6 +4267,7 @@ dependencies = [
  "objc2-foundation 0.3.2",
  "parking_lot 0.13.0",
  "postillion",
+ "proptest",
  "regex",
  "security-framework",
  "serde",
