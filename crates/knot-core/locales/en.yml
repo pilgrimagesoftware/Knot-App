@@ -81,6 +81,9 @@ sidebar:
   # "Error"; `resets` is when it lifts, as the provider put it.
   status_session_limit: "Session limit"
   status_session_limit_resets: "Session limit · resets %{resets}"
+  # An agent with no live process behind it (#559), in place of the state it
+  # last had, so a stopped agent never reads as a running idle one.
+  status_not_running: "Not running"
   session_limit_resets: "Resets %{resets}"
   # A Panel agent's pending ACP permission request, by its tool call's title.
   awaiting_permission: "permission requested for %{title}"

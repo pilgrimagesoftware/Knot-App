@@ -403,9 +403,11 @@ The distinction SHALL apply to any agent that is not running, whether it is
 passive and never started or was deactivated - what the user needs to know
 is which agents are live, not why each one is not.
 
-It SHALL NOT rely on the agent's state dot, which reports what a *running*
-agent is doing (idle, working, awaiting input, error) and has no value that
-means "not running at all".
+It SHALL NOT rely on the agent's state dot alone, which is too small to
+carry it. The dot SHALL still agree: for an agent that is not running it is
+the stopped grey and its tooltip reads "Not running", rather than the state
+the agent last had (#559), except that an agent stopped in error keeps the
+error, or the usage limit, that stopped it.
 
 #### Scenario: A passive agent that has never started
 

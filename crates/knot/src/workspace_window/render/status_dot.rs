@@ -19,10 +19,11 @@ use crate::app_state::state_tooltip;
 /// Agent `id`'s state dot. Hovering it names the state, as the header does
 /// beside its own dot, for an idle agent says when its last message was
 /// (#582), for one waiting on the user says why (#344), and for one stopped
-/// by a usage limit says so (#318). The text is built when the tooltip opens
-/// rather than at render, so a "5m ago" read an hour later still says an
-/// hour.
-pub(super) fn status_dot(id: Uuid, state: knot_agents::AgentState, detail: DotDetail,
+/// by a usage limit says so (#318). One that is not running is grey and says
+/// so, rather than wearing the green of a running idle agent (#559). The text
+/// is built when the tooltip opens rather than at render, so a "5m ago" read an
+/// hour later still says an hour.
+pub(super) fn status_dot(id: Uuid, state: crate::app_state::ShownState, detail: DotDetail,
                          palette: &crate::status_palette::StatusPalette)
                          -> Stateful<gpui_kit::Div> {
     let DotDetail { idle_since,

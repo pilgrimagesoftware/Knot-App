@@ -185,10 +185,15 @@ impl WorkspaceWindow {
 
     pub(in crate::workspace_window) fn selected_agent_header(&self) -> Option<SelectedAgentHeader> {
         let id = self.selected_agent?;
+        // Read before the store lock, so it is never held with a session
+        // slot's: the same measure the dashboard card reads (#559).
+        let running = self.has_session(id);
         let store = self.store.lock();
         let agent = store.agent(id)?;
         let stats = self.diff_stats.get(&id);
-        let state = (!agent.is_shell()).then_some((agent.state, stats));
+        let state = (!agent.is_shell()).then_some((crate::app_state::ShownState::of(agent.state,
+                                                                                    running),
+                                                   stats));
         Some(SelectedAgentHeader { avatar: agent.avatar.clone(),
                                    name: agent.name.clone(),
                                    folder: shorten_path(agent.effective_folder()),

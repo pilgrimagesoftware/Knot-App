@@ -150,7 +150,11 @@ fn agent_card(agent: &DashboardAgent, muted: gpui_kit::Hsla, palette: &'static S
     let name = agent.name.clone();
     let folder_name = agent.folder_name.clone();
     let header_title = agent.header_title.clone();
-    let status = crate::app_state::status_label(agent.state, agent.session_limit.as_ref(), false);
+    // Whether the agent is running is the card's own measure, the one its
+    // working indicator and the summary row read, so the label cannot call
+    // an agent the indicator shows as stopped "Idle" (#559).
+    let shown = crate::app_state::ShownState::of(agent.state, agent.has_session);
+    let status = crate::app_state::status_label(shown, agent.session_limit.as_ref(), false);
     let limited = agent.state == knot_agents::AgentState::Error && agent.session_limit.is_some();
     // The line under the title: why the agent waits, or when its limit
     // lifts.
@@ -213,7 +217,7 @@ fn agent_card(agent: &DashboardAgent, muted: gpui_kit::Hsla, palette: &'static S
                                                         crate::app_state::session_limit_badge(status, palette)
                                                     }
                                                     else {
-                                                        div().text_color(state_color(state, palette)).child(status)
+                                                        div().text_color(crate::app_state::shown_color(shown, palette)).child(status)
                                                     }
                                                     .text_sm()
                                                     .flex_shrink_0()
