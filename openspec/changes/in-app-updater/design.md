@@ -129,11 +129,27 @@ one signature covers everything Knot will run.
 - **Who can reach the key:** a job in environment `release` running on a `v*` tag ref. The environment's
   deployment policy (develop, main, tag `v*`) decides which refs can enter it. The Akeyless role's bound
   claims (`ref_type` = `tag`) narrow the signing key to tag runs. A **ruleset on `refs/tags/v*`**
-  (create, update and delete restricted; bypass = the PSW CI app and the maintainer) decides who can
+  (create, update and delete restricted; bypass = the `knot-ci` app and the maintainer) decides who can
   produce such a ref, because the deployment policy matches tag *names* and would otherwise accept a `v*`
   tag that any `contents: write` token pushed onto an edited `release.yml`. There's no required
-  reviewer on the environment (maintainer decision, 2026-12-10): tags come from automation, and those
-  three controls together gate the key.
+  reviewer on the environment (maintainer decision, 2026-12-10): tags come from automation.
+- **Who can reach the bypass (Option 1+, maintainer decision 2026-12-10).** The ruleset is only as strong
+  as its bypass actor, so the bypass identity is a **Knot-only GitHub App, `knot-ci`**, installed on
+  Knot-App and `homebrew-tap` only, whose key lives only in Akeyless behind a role bound to
+  `repository=pilgrimagesoftware/Knot-App` and `environment=release`. It does every Knot-App write:
+  Prepare Release (branch + PR), tagging, the merge-back, and the cask push. The shared PSW CI app
+  (psw-ci) leaves Knot-App's write path entirely: it is removed from the `develop` ruleset bypass and its
+  installation no longer includes Knot-App. Without that, its key (bound only to `repository_owner`, and
+  still an org secret) would reach Knot-App through a direct `develop` push or a release PR it opens and
+  merges itself, and the next push to `main` would tag and sign.
+- **What still reaches `release`, and who reviews it.** Runs on `develop` and `main` enter `release`
+  and can fetch the `knot-ci` key. `main` takes PRs only with one approving review, stale approvals
+  dismissed (set 2026-12-10). Release and hotfix PRs are opened by `knot-ci`, so the maintainer can
+  approve them; a PR the maintainer's own account opens merges only through the admin bypass. `develop`
+  merges with no approval, so `.github/` is code-owned by the maintainer and the `develop` ruleset
+  requires code-owner review: a workflow that runs in `release` changes only with the maintainer's
+  approval. Jobs that hold a `knot-ci` token run no project or dependency code (D12), so a compromised
+  crate can't read the token from the runner's memory.
 - **The backup secret key** never goes into CI. It's offline only.
 - **Rotation after a compromise:** the maintainer signs the next release with the backup key. That release
   removes the compromised public key and adds a new backup. Installed copies trust the backup key, so the
@@ -283,7 +299,7 @@ across restarts.
 
 The pilot is `sweetrpg/github-actions` PR #22 (branch `ci/release-environment`), used by
 `sweetrpg/catalog-data.go` v0.27.2 (2026-12-10, Akeyless step green in all four jobs). Its pattern, per job
-that needs the CI app key:
+that needs a CI app key (shown with Knot's app and item):
 
 ```yaml
 environment: release
@@ -291,56 +307,66 @@ permissions: { contents: write, id-token: write }   # plus whatever the job alre
 steps:
   - name: Fetch CI app key from Akeyless
     id: akeyless
-    if: vars.AKEYLESS_ACCESS_ID != ''
     uses: akeyless-community/akeyless-github-action@a24ec175da29f6d0b6856c4bb4190d819973ece6 # v1.3.2
     with:
       access-id: ${{ vars.AKEYLESS_ACCESS_ID }}
       access-type: jwt
       export-secrets-to-environment: false
       static-secrets: |
-        - name: "<item path>"
+        - name: "${{ inputs.ci-app-key-item }}"
           output-name: "private-key"
           key: "private_key"
   - id: ci_token
     uses: actions/create-github-app-token@<pinned>
     with:
-      app-id: ${{ secrets.PSW_CI_APP_ID }}
-      private-key: ${{ steps.akeyless.outputs.private-key || secrets.PSW_CI_PRIVATE_KEY }}
+      app-id: ${{ inputs.ci-app-id }}
+      private-key: ${{ steps.akeyless.outputs.private-key }}
 ```
 
 What Knot ports, and where:
 
 - **Shared workflows.** Port PR #22's changes from `go-*` into `pilgrimagesoftware/github-actions`
-  `rust-prepare-release.yaml`, `rust-tag-release.yaml` and `rust-release.yaml` (every job that mints the
-  PSW CI token gets `environment: release`, `id-token: write` and the Akeyless step), in a PR to that repo.
+  `rust-prepare-release.yaml`, `rust-tag-release.yaml` and `rust-release.yaml`, in a PR to that repo.
+  The app is an input (`ci-app-id`, `ci-app-key-item`), not hard-wired psw-ci; an optional
+  `ci-app-private-key` secret stays for other callers still on a GitHub secret, and Knot never passes it.
+  Every job that mints an app token gets `environment: release`, `id-token: write` and the Akeyless step.
   Knot-App then bumps its pins from `7d27c46a` to the merged SHA. Callers of a job with `id-token: write`
   must grant it too, so `prepare-release.yml` and `tag-release.yml` add `id-token: write` (`release.yml`
-  already has it). A repo that calls those workflows without a `release` environment gets one
-  auto-created with no policy, and the `if:` skips the Akeyless step until the org variable reaches it,
-  so other callers keep working on the fallback.
+  already has it).
+- **Token jobs run no project code.** Same-job code can read the runner's memory (the tj-actions
+  incident), so no job holding a `knot-ci` token builds or runs project or dependency code, before or
+  after minting. Prepare Release splits in two: a job without the environment runs `cargo set-version`
+  and `git-cliff` and uploads a `git bundle`; the token job fetches it, then uses only `git` and `gh` to
+  push `release/x.y.z` and open the PR with auto-merge. Tag and merge-back jobs already use only `git`
+  and `gh`.
 - **Tagging moves to `push`.** Knot-App's `tag-release.yml` triggers on `pull_request: closed` to
   `main`. The pilot found that `release` refuses `refs/pull/N/merge`. So, as in the pilot,
   `tag-release.yml` triggers on `push` to `main`, and `rust-tag-release.yaml` finds the merged
   `release/*` PR for `github.sha` (`gh api repos/<repo>/commits/<sha>/pulls`, merged, base =
   `inputs.release-branch`, same-repo head) and tags that SHA. A push with no such PR tags nothing.
-- **Knot-App's own jobs.** `release.yml`'s `homebrew` job mints the CI token itself, so it gets the same
-  pattern. The new `feed-sign` job (D9) uses the pattern with a **second Akeyless item** (the minisign
-  key and password) and a **second role**, and mints no GitHub token.
+- **Knot-App's own jobs.** `release.yml`'s `homebrew` job mints a `knot-ci` token itself, so it gets the
+  same pattern and commits as `knot-ci[bot]`. The new `feed-sign` job (D9) uses the pattern with a
+  **second Akeyless item** (the minisign key and password) and a **second role**, and mints no GitHub
+  token.
 - **Environment.** Knot-App's `release` environment: deployment policy = branches `develop`, `main`,
   tag `v*` (prepare runs from `develop`, tagging on `main`, release and signing on the tag). No required
   reviewer, no environment secrets.
-- **Fallback.** The CI app key keeps the pilot's `|| secrets.PSW_CI_PRIVATE_KEY` fallback only until
-  Akeyless is proven: Knot-App stops passing `PSW_CI_PRIVATE_KEY` in its `secrets:` blocks and removes
-  the fallback from its own `homebrew` job in the first PR after a release where the Akeyless step
-  succeeded in every job (prepare, tag, release, homebrew). Until then the org secret stays readable by
-  every workflow in the org, and that's the residual risk. Deleting the org secret is the maintainer's
-  decision once no PSW repo uses it. The **signing key has no fallback** from day one: it never exists as
-  a GitHub secret.
+- **No fallback for Knot.** `knot-ci` is new, so its key never exists as a GitHub secret, and Knot-App
+  stops referencing `PSW_CI_*` in the same PR (task 2.8). The signing key has no fallback either.
+- **psw-ci leaves.** Each release run uses the workflow files at its own ref (`develop` for Prepare
+  Release, the release PR's head on `main` for tagging, the tag for `release.yml`), so once 2.8 is on
+  `develop` no release run needs psw-ci. The maintainer then removes it from the `develop` bypass and
+  from Knot-App's installation (task 2.9), before the next Prepare Release. `feed-sign` isn't enabled
+  before that.
+- **Residual: `homebrew-tap`.** psw-ci stays installed on `homebrew-tap` for other casks, so it can still
+  rewrite Knot's cask there: a changed `url` and `sha256` would send `brew install`/`brew upgrade` users
+  to another download. It doesn't reach the updater, its signing key or the tag bypass, and is tracked
+  separately in #590.
 
 **Rollout.** Workflow changes (the shared workflow PR, Knot-App's pin bump, trigger change, and the
-`feed-*` jobs) ship in their own PRs, merged only after the maintainer confirms the Akeyless setup
-(task 0.3). The updater client code may merge earlier. With no feed published it reports "no update
-information published" (D2), not an error.
+`feed-*` jobs) ship in their own PRs, merged only after the maintainer confirms the `knot-ci` app and
+Akeyless setup (task 0.3). The updater client code may merge earlier. With no feed published it reports
+"no update information published" (D2), not an error.
 
 ## Risks / Trade-offs
 
@@ -353,8 +379,11 @@ information published" (D2), not an error.
 - [Primary key leaks from CI] → Key in Akeyless behind OIDC bound to repo, `release` environment and tag
   ref; `v*` tags restricted by ruleset; signing job runs no project code (D9); backup key offline;
   rotation in D4.
-- [CI app key still readable as an org secret during the fallback window] → Bounded by D12's removal
-  trigger.
+- [A Knot-App write token reaches the tag bypass] → The bypass is `knot-ci`, reachable only from Knot-App's
+  `release` environment; `main` needs an approval, and workflow changes on `develop` need the maintainer's
+  code-owner approval (D4).
+- [psw-ci can still rewrite Knot's Homebrew cask, redirecting brew installs] → Outside the updater and
+  its key; tracked in #590 (D12).
 - [Feed gap: "latest" points to the new release before `latest.json` is uploaded] → The check fails,
   is logged without telling the user, and is retried at the next interval. Uploads happen in a single job
   run.
@@ -378,5 +407,5 @@ information published" (D2), not an error.
 ## Open Questions
 
 None. Resolved 2026-12-10 by the maintainer: no required reviewer on `release` (D4 gives the reasoning);
-the `v*` tag ruleset bypass is the PSW CI app plus the maintainer; advisories use the cumulative
+the `v*` tag ruleset bypass is a Knot-only `knot-ci` app plus the maintainer, psw-ci leaves Knot-App, and PRs to `main` need one approval (Option 1+); advisories use the cumulative
 `{id, fixed_in}` model (D2).

@@ -97,14 +97,74 @@ the key.
 
 ### Requirement: Only trusted actors can create release tags
 
-Creating, moving or deleting a `v*` tag SHALL be restricted by a repository ruleset to the CI app and the
-maintainer, because the release environment admits any run on a `v*` tag.
+Creating, moving or deleting a `v*` tag SHALL be restricted by a repository ruleset to the Knot-only CI
+app (`knot-ci`) and the maintainer, because the release environment admits any run on a `v*` tag.
 
 #### Scenario: Token pushes a release tag
 
 - **GIVEN** a workflow token or personal token that isn't a ruleset bypass actor
 - **WHEN** it pushes a tag `v9.9.9`
 - **THEN** the push is refused, and no run on that tag can reach the signing key
+
+### Requirement: Release credentials are reachable only from Knot-App's release environment
+
+Every credential that can bypass the `v*` tag ruleset, or push to `develop` or `main`, SHALL be
+reachable only from a job in Knot-App's `release` environment. The CI app key SHALL be stored only in
+the secret store, behind an OIDC identity bound to `repository=pilgrimagesoftware/Knot-App` and
+`environment=release`. No shared organization CI app SHALL be installed on Knot-App or be a bypass actor
+of its rulesets, and no Knot-App workflow SHALL reference such an app's key.
+
+#### Scenario: Release job in another organization repository
+
+- **GIVEN** a job in the `release` environment of another `pilgrimagesoftware` repository
+- **WHEN** it requests the Knot CI app key or the updater signing key
+- **THEN** the secret store refuses both
+
+#### Scenario: Shared CI app token
+
+- **GIVEN** an installation token of the organization's shared CI app
+- **WHEN** it tries to read or write `pilgrimagesoftware/Knot-App`
+- **THEN** GitHub refuses it, because the app isn't installed on Knot-App
+
+### Requirement: Release-path changes need the maintainer's approval
+
+A pull request to `main` SHALL need one approving review, with stale approvals dismissed on push.
+A pull request to `develop` that changes `.github/` SHALL need the maintainer's approval as code owner,
+because workflows on `develop` run in the `release` environment. Release and hotfix pull requests SHALL
+be opened by the Knot CI app so that the maintainer can approve them.
+
+#### Scenario: Release branch changed after approval
+
+- **GIVEN** an approved release pull request to `main`
+- **WHEN** a new commit is pushed to its branch
+- **THEN** the approval is dismissed and the pull request can't merge until it is approved again
+
+#### Scenario: Workflow change on develop
+
+- **WHEN** a pull request to `develop` edits a file under `.github/workflows/`
+- **THEN** it can't merge without the maintainer's approving review
+
+### Requirement: Jobs holding a CI app token run no project code
+
+A job that mints a Knot CI app token SHALL NOT build or run project or dependency code, before or after
+minting. Version bumps and changelog generation SHALL run in an earlier job without the environment and
+hand their result over as an artifact.
+
+#### Scenario: Prepare Release token job
+
+- **WHEN** the Prepare Release token job's steps are listed
+- **THEN** none of them runs `cargo`, `make` or an installed tool other than `git` and `gh`
+
+### Requirement: The signer checks what it signs
+
+Before signing, the signing job SHALL check that the manifest's version equals the tag being released
+and that every artifact URL points at that release's assets, and SHALL fail without signing otherwise.
+
+#### Scenario: Manifest for another version
+
+- **GIVEN** the manifest job produced a manifest whose `version` is `9.9.9` on tag `v1.47.0`
+- **WHEN** the signing job runs
+- **THEN** it fails before signing, and nothing is uploaded
 
 ### Requirement: An advisory can be added to the current feed
 

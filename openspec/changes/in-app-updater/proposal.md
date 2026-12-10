@@ -84,8 +84,9 @@ Anything else Sparkle did came from its defaults.
 - `.github/workflows/package.yml` and `release.yml`: build and upload `Knot_<ver>_aarch64.app.tar.gz`,
   generate `latest.json`, sign it in a job that runs no project code, and upload it. The signing key lives
   in Akeyless, fetched over GitHub OIDC only by tag runs in a `release` environment; a ruleset restricts
-  `v*` tags. The PSW CI app key moves to Akeyless too, following the sweetrpg pilot
-  (`pilgrimagesoftware/github-actions` `rust-*` workflows, tagging moves to `push` on `main`).
+  `v*` tags. A Knot-only CI app (`knot-ci`), keyed only in Akeyless, replaces the shared PSW CI app for
+  every Knot-App write, following the sweetrpg pilot (`pilgrimagesoftware/github-actions` `rust-*`
+  workflows, tagging moves to `push` on `main`); psw-ci is removed from Knot-App.
 - `packaging/homebrew/knot-ai.rb.in`: no change. The cask must not declare `auto_updates`.
 - Docs: `docs/site/latest/install.md` and README (updating, Homebrew), `CONTRIBUTING.md` (key
   custody, rotation, what to do if a release can't be signed).
