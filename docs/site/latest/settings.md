@@ -91,6 +91,14 @@ mode repaints every open window without a relaunch.
 
 ## Adapter updates
 
+Claude's and Codex's adapters are npm packages. The first time one is needed and isn't installed,
+Knot installs it itself, into its own folder rather than npm's global one, so it works where the
+global folder belongs to root (as with a Linux distribution's Node.js) and never asks for an
+administrator password. The folder is `adapters` in Knot's data directory:
+`~/.local/share/knot/adapters` on Linux, `~/Library/Application Support/com.Pilgrimage-Software.Knot/adapters`
+on macOS. An adapter you installed yourself, anywhere on your `PATH`, is used as it is. Installing
+needs Node.js; without `npm` the agent's panel says so.
+
 Knot checks the ACP adapters it installs (Claude's and Codex's) for updates
 about a minute after launch and then once a day. When a check finds a new
 version, Knot raises one desktop notification for it (if desktop

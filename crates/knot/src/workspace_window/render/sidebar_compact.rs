@@ -32,7 +32,8 @@ pub(crate) struct CompactAgentRow {
     pub id:            uuid::Uuid,
     /// Already clamped to a single grapheme by the caller.
     pub avatar:        String,
-    pub state:         knot_agents::AgentState,
+    /// What its dot shows, not running included (#559).
+    pub state:         crate::app_state::ShownState,
     /// When the agent last went idle, for the dot's tooltip.
     pub idle_since:    Option<std::time::SystemTime>,
     /// Why the agent is waiting on the user, for the dot's tooltip.
@@ -48,7 +49,7 @@ pub(crate) struct CompactAgentRow {
 /// status lines hidden, the tooltip is where they go.
 pub(crate) struct CompactTooltip {
     pub name:          String,
-    pub state:         knot_agents::AgentState,
+    pub state:         crate::app_state::ShownState,
     pub idle_since:    Option<std::time::SystemTime>,
     pub input_reason:  Option<String>,
     pub session_limit: Option<knot_agents::SessionLimit>,
