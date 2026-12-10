@@ -3,7 +3,7 @@
 //! distribution's packaged one (#558): a global install without `--prefix`
 //! fails with `EACCES`, because the global prefix belongs to root.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -12,22 +12,11 @@ use knot_agent_launch::{AdapterConfig, AdapterEnv, InstallMethod};
 use knot_core::exec_path::resolve_program_on;
 use parking_lot::Mutex;
 
+use crate::acp_session::tests::RESPONDER;
 use crate::acp_session::{AcpSession, ConnectStep, SessionTarget};
 
 /// The adapter's name, as both the spawned command and the binary npm links.
 const ADAPTER: &str = "fake-acp";
-
-/// A minimal ACP responder: answers `initialize` and `session/new`.
-const RESPONDER: &str = r#"#!/bin/sh
-while IFS= read -r line; do
-  id=$(echo "$line" | sed -E 's/.*"id":([0-9]+).*/\1/')
-  method=$(echo "$line" | sed -nE 's/.*"method":"([^"]+)".*/\1/p')
-  case "$method" in
-    initialize) echo "{\"jsonrpc\":\"2.0\",\"id\":$id,\"result\":{\"protocolVersion\":1,\"capabilities\":{}}}" ;;
-    session/new) echo "{\"jsonrpc\":\"2.0\",\"id\":$id,\"result\":{\"sessionId\":\"sess-installed\"}}" ;;
-  esac
-done
-"#;
 
 /// Directories for one test: where the fake tools live, and Knot's prefix.
 struct Sandbox {
@@ -135,7 +124,7 @@ async fn a_missing_adapter_installs_into_knots_prefix_and_launches_from_it() {
 
     let session = start(&env).await.expect("connect after install");
 
-    assert_eq!(session.session_id(), "sess-installed");
+    assert_eq!(session.session_id(), "sess-1");
     let installed = sandbox.prefix().join("bin").join(ADAPTER);
     assert_eq!(resolve_program_on(env.search_path(), ADAPTER),
                Some(installed),
@@ -157,7 +146,7 @@ async fn an_adapter_already_on_the_search_path_launches_without_an_install() {
 
     let session = start(&env).await.expect("connect to the global install");
 
-    assert_eq!(session.session_id(), "sess-installed");
+    assert_eq!(session.session_id(), "sess-1");
     assert_eq!(sandbox.npm_log(), "", "npm should not have run");
     assert!(!sandbox.prefix().exists(), "nothing should be installed");
     session.stop().await;
@@ -189,5 +178,5 @@ async fn without_a_prefix_nothing_is_installed() {
 
     assert!(matches!(error, AcpError::InstallFailed(_)), "got {error:?}");
     assert_eq!(sandbox.npm_log(), "", "npm should not have run");
-    assert!(Path::new(&sandbox.prefix()).read_dir().is_err());
+    assert!(sandbox.prefix().read_dir().is_err());
 }

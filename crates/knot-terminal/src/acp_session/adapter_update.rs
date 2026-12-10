@@ -38,16 +38,13 @@ pub struct AdapterUpdateStatus {
 pub async fn check_adapter_update(install: InstallMethod) -> AcpResult<AdapterUpdateStatus> {
     let env = AdapterEnv::platform();
     let latest_version = npm_view_latest_version(install, &env).await?;
-    let installed_version = match env.prefix() {
-        Some(prefix) => {
-            let prefix = prefix.as_os_str();
-            match npm_list_installed_version(install, &env, Some(prefix)).await? {
-                Some(version) => Some(version),
-                None => npm_list_installed_version(install, &env, None).await?,
-            }
-        }
-        None => npm_list_installed_version(install, &env, None).await?,
+    let mut installed_version = match env.prefix() {
+        Some(prefix) => npm_list_installed_version(install, &env, Some(prefix.as_os_str())).await?,
+        None => None,
     };
+    if installed_version.is_none() {
+        installed_version = npm_list_installed_version(install, &env, None).await?;
+    }
     let update_available =
         installed_version.as_deref()
                          .is_some_and(|installed| {
@@ -104,23 +101,24 @@ async fn npm_list_installed_version(install: InstallMethod, env: &AdapterEnv,
     let package = install.package;
     let mut command = Command::new(installer(install, env)?);
     command.args(["list", "-g"]);
-    if let Some(prefix) = prefix {
-        command.arg("--prefix").arg(prefix);
-    }
+    // Named in the errors, so a failed query of Knot's prefix does not read
+    // as one of npm's global prefix.
+    let shown = match prefix {
+        Some(prefix) => {
+            command.arg("--prefix").arg(prefix);
+            format!("npm list -g --prefix {} {package} --depth=0 --json",
+                    prefix.display())
+        }
+        None => format!("npm list -g {package} --depth=0 --json"),
+    };
     let output = command
         .args([package, "--depth=0", "--json"])
         .env("PATH", env.search_path())
         .output()
         .await
-        .map_err(|error| {
-            AcpError::UpdateCheckFailed(format!(
-                "failed to run `npm list -g {package} --depth=0 --json`: {error}"
-            ))
-        })?;
+        .map_err(|error| AcpError::UpdateCheckFailed(format!("failed to run `{shown}`: {error}")))?;
     let parsed: serde_json::Value = serde_json::from_slice(&output.stdout).map_err(|error| {
-        AcpError::UpdateCheckFailed(format!(
-            "failed to parse `npm list -g {package}` output: {error}"
-        ))
+        AcpError::UpdateCheckFailed(format!("failed to parse `{shown}` output: {error}"))
     })?;
     Ok(parsed.get("dependencies")
              .and_then(|dependencies| dependencies.get(package))

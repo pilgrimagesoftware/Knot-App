@@ -45,8 +45,8 @@ pub enum AcpError {
     /// variant because the fix is the user's and specific - install it -
     /// where an [`AcpError::InstallFailed`] is whatever the installer said.
     #[error(
-            "cannot install the acp adapter: `{command}` was not found. Install Node.js (it \
-         provides `{command}`), then try again"
+            "`{command}` was not found, so the acp adapter cannot be installed or checked for \
+         updates. Install Node.js (it provides `{command}`), then try again"
     )]
     InstallerNotFound { command: &'static str },
 

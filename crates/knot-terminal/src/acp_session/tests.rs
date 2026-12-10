@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use gpui_terminal::{GridSize, Transport};
-use knot_agent_launch::{AdapterConfig, adapter_path};
+use knot_agent_launch::{AdapterConfig, AdapterEnv};
 use parking_lot::Mutex;
 
 use super::*;
@@ -226,24 +226,30 @@ impl Transport for FakeTransport {
 /// `session/update` text delta.
 fn fake_adapter_launch() -> AdapterConfig {
     AdapterConfig { command:                   "sh",
-                    args:                      &[
-                                                 "-c",
-                                                 r#"while IFS= read -r line; do
-                      id=$(echo "$line" | sed -E 's/.*"id":([0-9]+).*/\1/')
-                      method=$(echo "$line" | sed -nE 's/.*"method":"([^"]+)".*/\1/p')
-                      case "$method" in
-                        initialize) echo "{\"jsonrpc\":\"2.0\",\"id\":$id,\"result\":{\"protocolVersion\":1,\"capabilities\":{}}}" ;;
-                        session/new)
-                          echo "{\"jsonrpc\":\"2.0\",\"id\":$id,\"result\":{\"sessionId\":\"sess-1\"}}"
-                          echo "{\"jsonrpc\":\"2.0\",\"method\":\"session/update\",\"params\":{\"sessionUpdate\":\"text_delta\",\"text\":\"hi\"}}"
-                          ;;
-                      esac
-                    done"#,
-    ],
+                    args:                      &["-c", RESPONDER],
                     supports_resume:           false,
                     supports_permission_modes: false,
                     install:                   None, }
 }
+
+/// A minimal ACP responder: answers `initialize`, and `session/new` with
+/// session `sess-1` and one `hi` text delta. Shared with
+/// `install::tests`, which installs it as a fake adapter binary, so the two
+/// cannot drift. The shebang lets it run as a file; under `sh -c` it is a
+/// comment.
+pub(super) const RESPONDER: &str = r#"#!/bin/sh
+while IFS= read -r line; do
+  id=$(echo "$line" | sed -E 's/.*"id":([0-9]+).*/\1/')
+  method=$(echo "$line" | sed -nE 's/.*"method":"([^"]+)".*/\1/p')
+  case "$method" in
+    initialize) echo "{\"jsonrpc\":\"2.0\",\"id\":$id,\"result\":{\"protocolVersion\":1,\"capabilities\":{}}}" ;;
+    session/new)
+      echo "{\"jsonrpc\":\"2.0\",\"id\":$id,\"result\":{\"sessionId\":\"sess-1\"}}"
+      echo "{\"jsonrpc\":\"2.0\",\"method\":\"session/update\",\"params\":{\"sessionUpdate\":\"text_delta\",\"text\":\"hi\"}}"
+      ;;
+  esac
+done
+"#;
 
 /// A fake adapter that streams the child process's `$PATH` back as the
 /// `session/new` text delta - so a test can assert what `PATH` the
@@ -283,8 +289,9 @@ async fn the_adapter_subprocess_is_spawned_with_the_merged_adapter_path() {
         SessionEvent::Update(knot_acp::SessionUpdate::TextDelta { text, .. }) => {
             // The merged path's fallback dirs are appended after any
             // process `PATH` entries, so last-five covers exactly them.
-            let merged = adapter_path();
-            assert!(!merged.is_empty(), "adapter_path built an empty PATH");
+            let env = AdapterEnv::platform();
+            let merged = env.search_path();
+            assert!(!merged.is_empty(), "AdapterEnv built an empty PATH");
             for dir in merged.split(':').rev().take(5) {
                 assert!(!dir.is_empty() && text.contains(dir),
                         "adapter subprocess saw PATH `{text}`; expected it to contain `{dir}`");

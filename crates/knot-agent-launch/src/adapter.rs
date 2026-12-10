@@ -146,28 +146,6 @@ pub fn acp_adapter(agent_type: &str) -> Option<AdapterConfig> {
     }
 }
 
-/// The `PATH` adapter subprocesses and their install commands are spawned
-/// with: Knot's own adapter prefix first, then
-/// [`knot_core::exec_path::search_path`] - the process's own `PATH` followed
-/// by the standard install locations. A Finder-launched GUI process gains the
-/// locations launchd's `/usr/bin:/bin:/usr/sbin:/sbin` omits, so a registered
-/// adapter installed in one of them launches instead of failing with "No
-/// such file or directory".
-///
-/// [`crate::AdapterEnv::platform`]'s search path; callers that also install
-/// should hold the [`crate::AdapterEnv`] itself, so both read one value.
-#[must_use]
-pub fn adapter_path() -> String {
-    crate::AdapterEnv::platform().search_path().to_owned()
-}
-
-/// The search path [`adapter_path`] builds on, without the adapter prefix,
-/// for tests and callers already holding the values.
-#[must_use]
-pub fn adapter_path_for(process_path: &str, home: &str) -> String {
-    knot_core::exec_path::search_path_for(process_path, home)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -291,7 +269,8 @@ mod tests {
     /// was launched from Finder.
     #[test]
     fn adapter_path_covers_the_launchd_gui_path() {
-        let path = adapter_path_for("/usr/bin:/bin:/usr/sbin:/sbin", "/Users/tester");
+        let path =
+            knot_core::exec_path::search_path_for("/usr/bin:/bin:/usr/sbin:/sbin", "/Users/tester");
         for expected in ["/opt/homebrew/bin",
                          "/usr/local/bin",
                          "/Users/tester/.cargo/bin",
