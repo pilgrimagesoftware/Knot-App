@@ -113,7 +113,8 @@ fn the_collapse_key_collapses_the_selected_conversations_tool_calls(cx: &mut Tes
     let mut fixture = window(cx);
     assert_eq!(fixture.open_cards(), ["running", "failed"]);
 
-    fixture.window.simulate_keystrokes("secondary-alt-c");
+    fixture.window
+           .simulate_keystrokes(crate::consts::COLLAPSE_ALL_CHORD);
     fixture.window.run_until_parked();
 
     assert!(fixture.open_cards().is_empty(), "every card is collapsed");
