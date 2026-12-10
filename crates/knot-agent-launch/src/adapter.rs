@@ -5,19 +5,44 @@
 //! Contract: `openspec/specs/agent-launch-command/spec.md`'s "ACP launch
 //! path" requirement, design decision 2.
 
-/// The command to run once, on the user's behalf, to make an adapter's
-/// binary available when it isn't found on `PATH` - see design.md
-/// decision 6. Only declared for adapters with a package-manager install
-/// path.
+use std::ffi::OsString;
+use std::path::Path;
+
+/// How to install an adapter's binary on the user's behalf when it isn't
+/// found - see design.md decision 6. Only declared for adapters published as
+/// an npm package.
+///
+/// The install goes into Knot's own prefix
+/// ([`knot_core::adapter_prefix`]), never npm's global one, which a
+/// distribution's packaged Node.js owns as root (#558). The arguments are
+/// therefore built from [`Self::package`] and that prefix by
+/// [`Self::install_args`] rather than declared, so the package a version
+/// check asks about is the one an install installs, by construction.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct InstallMethod {
+    /// The package manager to run. Always `npm` today: the arguments
+    /// [`Self::install_args`] builds are npm's.
     pub command: &'static str,
-    pub args:    &'static [&'static str],
-    /// The installed package's name, for an update check (`npm view
-    /// <package> version` vs. the locally installed version) - kept
-    /// separate from `args` so a check doesn't have to parse the install
-    /// command back apart to find it.
+    /// The npm package that provides the adapter's binary.
     pub package: &'static str,
+}
+
+impl InstallMethod {
+    /// `npm install -g --prefix <prefix> <package>`.
+    ///
+    /// `-g` with `--prefix` is a global-style install rooted at `prefix`:
+    /// the package goes to `<prefix>/lib/node_modules` and its executables
+    /// are linked into `<prefix>/bin`, which [`crate::AdapterEnv`] puts on
+    /// the adapter's search path. A plain `--prefix` install would be a
+    /// project-local one, with its executables under `node_modules/.bin`.
+    #[must_use]
+    pub fn install_args(&self, prefix: &Path) -> Vec<OsString> {
+        vec!["install".into(),
+             "-g".into(),
+             "--prefix".into(),
+             prefix.as_os_str().to_owned(),
+             self.package.into()]
+    }
 }
 
 /// How to launch `agent_type`'s ACP adapter subprocess, and what it
@@ -64,9 +89,6 @@ pub fn acp_adapter(agent_type: &str) -> Option<AdapterConfig> {
                                          supports_resume:           true,
                                          supports_permission_modes: true,
                                          install:                   Some(InstallMethod { command: "npm",
-                                                                                         args:    &["install",
-                                                                                                    "-g",
-                                                                                                    "@agentclientprotocol/claude-agent-acp"],
                                                                                          package: "@agentclientprotocol/claude-agent-acp", }), }),
         // The npm adapter includes a compatible Codex CLI dependency and
         // installs the `codex-acp` executable alongside Claude's adapter.
@@ -78,9 +100,6 @@ pub fn acp_adapter(agent_type: &str) -> Option<AdapterConfig> {
                                         supports_resume:           true,
                                         supports_permission_modes: true,
                                         install:                   Some(InstallMethod { command: "npm",
-                                                                                        args:    &["install",
-                                                                                                   "-g",
-                                                                                                   "@agentclientprotocol/codex-acp"],
                                                                                         package: "@agentclientprotocol/codex-acp", }), }),
         // Native ACP subcommand - no install step (the opencode CLI
         // itself is the agent).
@@ -128,22 +147,22 @@ pub fn acp_adapter(agent_type: &str) -> Option<AdapterConfig> {
 }
 
 /// The `PATH` adapter subprocesses and their install commands are spawned
-/// with: [`knot_core::exec_path::search_path`], which is the process's own
-/// `PATH` followed by the standard install locations. A Finder-launched GUI
-/// process gains the locations launchd's `/usr/bin:/bin:/usr/sbin:/sbin`
-/// omits, so a registered adapter installed in one of them launches instead
-/// of failing with "No such file or directory".
+/// with: Knot's own adapter prefix first, then
+/// [`knot_core::exec_path::search_path`] - the process's own `PATH` followed
+/// by the standard install locations. A Finder-launched GUI process gains the
+/// locations launchd's `/usr/bin:/bin:/usr/sbin:/sbin` omits, so a registered
+/// adapter installed in one of them launches instead of failing with "No
+/// such file or directory".
 ///
-/// Thin wrapper rather than a re-export: this crate's callers ask for "the
-/// path an adapter runs under", and the answer happening to be the shared
-/// one is not something they should have to know.
+/// [`crate::AdapterEnv::platform`]'s search path; callers that also install
+/// should hold the [`crate::AdapterEnv`] itself, so both read one value.
 #[must_use]
 pub fn adapter_path() -> String {
-    knot_core::exec_path::search_path()
+    crate::AdapterEnv::platform().search_path().to_owned()
 }
 
-/// Pure form of [`adapter_path`] for tests and callers already holding the
-/// values.
+/// The search path [`adapter_path`] builds on, without the adapter prefix,
+/// for tests and callers already holding the values.
 #[must_use]
 pub fn adapter_path_for(process_path: &str, home: &str) -> String {
     knot_core::exec_path::search_path_for(process_path, home)
@@ -251,18 +270,19 @@ mod tests {
         }
     }
 
-    /// The update check (`npm view <package> version`) names the package
-    /// directly rather than re-deriving it from `args`, so this is the one
-    /// place that pairing can drift - a wrong `package` would check a
-    /// different package's version than the one `args` actually installs.
+    /// The Linux failure in #558: the install must name Knot's own prefix
+    /// and keep `-g`, or the binary lands somewhere the search path does not
+    /// look.
     #[test]
-    fn declared_package_matches_the_install_args() {
-        for agent_type in ["claude", "codex"] {
-            let install = acp_adapter(agent_type).unwrap().install.unwrap();
-            assert_eq!(install.args.last(),
-                       Some(&install.package),
-                       "{agent_type}'s declared package should match its install args");
-        }
+    fn install_targets_the_given_prefix_as_a_global_style_install() {
+        let install = acp_adapter("claude").unwrap().install.unwrap();
+        let args = install.install_args(Path::new("/home/u/.local/share/knot/adapters"));
+        assert_eq!(args,
+                   ["install",
+                    "-g",
+                    "--prefix",
+                    "/home/u/.local/share/knot/adapters",
+                    "@agentclientprotocol/claude-agent-acp"]);
     }
 
     /// The merging itself is `knot_core::exec_path`'s, and tested there.

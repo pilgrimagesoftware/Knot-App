@@ -11,7 +11,7 @@ use knot_acp::{
     AcpClient, AcpError, ConfigOption, PermissionDecision, PermissionRequest, Result as AcpResult,
     SessionEvent,
 };
-use knot_agent_launch::{AdapterConfig, InstallMethod, adapter_path};
+use knot_agent_launch::{AdapterConfig, AdapterEnv};
 use parking_lot::Mutex;
 use tokio::process::Command;
 use tokio::sync::mpsc;
@@ -122,13 +122,15 @@ impl AcpSession {
         config: &AdapterConfig, target: SessionTarget<'_>, progress: &ConnectProgress,
         timeout: Duration)
         -> AcpResult<(Self, Vec<ConfigOption>, mpsc::UnboundedReceiver<SessionEvent>)> {
-        tokio::time::timeout(timeout, Self::start_inner(config, target, progress))
+        let env = AdapterEnv::platform();
+        tokio::time::timeout(timeout, Self::start_inner(config, target, progress, &env))
             .await
             .unwrap_or(Err(AcpError::Timeout))
     }
 
     async fn start_inner(
-        config: &AdapterConfig, target: SessionTarget<'_>, progress: &ConnectProgress)
+        config: &AdapterConfig, target: SessionTarget<'_>, progress: &ConnectProgress,
+        adapter_env: &AdapterEnv)
         -> AcpResult<(Self, Vec<ConfigOption>, mpsc::UnboundedReceiver<SessionEvent>)> {
         let SessionTarget { cwd,
                             prior_session_id,
@@ -142,10 +144,11 @@ impl AcpSession {
             command.args(args);
             // A Finder-launched macOS app has launchd's minimal PATH, not
             // the user's shell PATH - resolve adapters against the merged
-            // path so registered binaries in the standard install
-            // locations are found (per `agent-launch-command`'s "ACP
+            // path, with Knot's own adapter prefix first, so an adapter Knot
+            // installed and registered binaries in the standard install
+            // locations are both found (per `agent-launch-command`'s "ACP
             // launch path" requirement).
-            command.env("PATH", adapter_path());
+            command.env("PATH", adapter_env.search_path());
             command.envs(env.iter().map(|(key, value)| (key, value)));
             command
         };
@@ -164,7 +167,7 @@ impl AcpSession {
                 // spawn error unchanged.
                 report(progress,
                        ConnectStep::Installing { program: install.command, });
-                run_install(install).await?;
+                install::run_install(install, adapter_env).await?;
                 report(progress, ConnectStep::Starting { program: config.command, });
                 AcpClient::connect(build_command()).await?
             }
@@ -282,37 +285,8 @@ impl AcpSession {
     }
 }
 
-/// Runs an adapter's declared install command to completion. Per
-/// design.md decision 6, this is invoked silently (no confirmation
-/// prompt) - the adapter is Knot-published configuration, not arbitrary
-/// user-supplied code.
-async fn run_install(install: InstallMethod) -> AcpResult<()> {
-    let output = Command::new(install.command).args(install.args)
-                                              // The package manager (e.g. `npm`) can itself live in a standard
-                                              // directory the GUI PATH misses - see the adapter spawn above.
-                                              .env("PATH", adapter_path())
-                                              .output()
-                                              .await
-                                              .map_err(|error| {
-                                                  AcpError::InstallFailed(format!(
-            "failed to run `{} {}`: {error}",
-            install.command,
-            install.args.join(" ")
-        ))
-                                              })?;
-    if !output.status.success() {
-        return Err(AcpError::InstallFailed(format!(
-            "`{} {}` exited with {}: {}",
-            install.command,
-            install.args.join(" "),
-            output.status,
-            String::from_utf8_lossy(&output.stderr).trim()
-        )));
-    }
-    Ok(())
-}
-
 mod adapter_update;
+mod install;
 
 pub use adapter_update::{AdapterUpdateStatus, check_adapter_update, update_adapter};
 

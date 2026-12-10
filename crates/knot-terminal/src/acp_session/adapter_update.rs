@@ -1,22 +1,29 @@
 //! Whether an npm-installed ACP adapter (`claude-agent-acp`, `codex-acp`)
-//! has a newer version published than the one on `PATH`, and installing it
+//! has a newer version published than the one that runs, and installing it
 //! if so.
 //!
-//! Separate from the auto-install in `super::run_install`, which only ever
+//! Separate from the auto-install in `super::install`, which only ever
 //! runs when the adapter binary is missing (`ErrorKind::NotFound`) - this
 //! module is for a user-initiated check/update once an adapter is already
 //! working, per issue #598.
+//!
+//! Both read and write Knot's own prefix (#558). The installed version is
+//! the prefix's when it has one, and otherwise npm's global prefix's - an
+//! adapter installed before #558 still reports a version, and updating it
+//! installs into Knot's prefix, which the search path puts first.
 
 use knot_acp::{AcpError, Result as AcpResult};
-use knot_agent_launch::{InstallMethod, adapter_path};
+use knot_agent_launch::{AdapterEnv, InstallMethod};
 use tokio::process::Command;
+
+use super::install::{installer, run_install};
 
 /// The result of comparing an adapter's locally installed npm package
 /// version against the latest one published to the registry.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AdapterUpdateStatus {
-    /// `None` when `npm list -g` doesn't know the package at all - the
-    /// adapter runs from somewhere other than the declared npm install
+    /// `None` when neither Knot's prefix nor npm's global one knows the
+    /// package - the adapter runs from somewhere other than an npm install
     /// (e.g. linked locally during development), so there is nothing to
     /// compare against and [`Self::update_available`] is always `false`.
     pub installed_version: Option<String>,
@@ -29,8 +36,18 @@ pub struct AdapterUpdateStatus {
 /// anything, so it's safe to run on a timer or a button press without side
 /// effects.
 pub async fn check_adapter_update(install: InstallMethod) -> AcpResult<AdapterUpdateStatus> {
-    let latest_version = npm_view_latest_version(install.package).await?;
-    let installed_version = npm_list_installed_version(install.package).await?;
+    let env = AdapterEnv::platform();
+    let latest_version = npm_view_latest_version(install, &env).await?;
+    let installed_version = match env.prefix() {
+        Some(prefix) => {
+            let prefix = prefix.as_os_str();
+            match npm_list_installed_version(install, &env, Some(prefix)).await? {
+                Some(version) => Some(version),
+                None => npm_list_installed_version(install, &env, None).await?,
+            }
+        }
+        None => npm_list_installed_version(install, &env, None).await?,
+    };
     let update_available =
         installed_version.as_deref()
                          .is_some_and(|installed| {
@@ -45,15 +62,16 @@ pub async fn check_adapter_update(install: InstallMethod) -> AcpResult<AdapterUp
 /// runs on a missing binary, exposed here so a caller can re-run it
 /// on-demand once [`check_adapter_update`] reports a newer version.
 pub async fn update_adapter(install: InstallMethod) -> AcpResult<()> {
-    super::run_install(install).await
+    run_install(install, &AdapterEnv::platform()).await
 }
 
 /// `npm view <package> version`'s stdout is the latest published version,
 /// alone on one line.
-async fn npm_view_latest_version(package: &str) -> AcpResult<String> {
-    let output = Command::new("npm")
+async fn npm_view_latest_version(install: InstallMethod, env: &AdapterEnv) -> AcpResult<String> {
+    let package = install.package;
+    let output = Command::new(installer(install, env)?)
         .args(["view", package, "version"])
-        .env("PATH", adapter_path())
+        .env("PATH", env.search_path())
         .output()
         .await
         .map_err(|error| {
@@ -75,14 +93,23 @@ async fn npm_view_latest_version(package: &str) -> AcpResult<String> {
     Ok(version)
 }
 
-/// `npm list -g <package> --depth=0 --json`'s installed version, or `None`
-/// if the package isn't present under `dependencies` - `npm list` exits
-/// non-zero in that case but still writes valid JSON, so a non-zero status
-/// alone isn't an error; only unparsable output is.
-async fn npm_list_installed_version(package: &str) -> AcpResult<Option<String>> {
-    let output = Command::new("npm")
-        .args(["list", "-g", package, "--depth=0", "--json"])
-        .env("PATH", adapter_path())
+/// `npm list -g [--prefix <prefix>] <package> --depth=0 --json`'s installed
+/// version, or `None` if the package isn't present under `dependencies` -
+/// `npm list` exits non-zero in that case but still writes valid JSON, so a
+/// non-zero status alone isn't an error; only unparsable output is. With no
+/// `prefix`, npm's own global prefix.
+async fn npm_list_installed_version(install: InstallMethod, env: &AdapterEnv,
+                                    prefix: Option<&std::ffi::OsStr>)
+                                    -> AcpResult<Option<String>> {
+    let package = install.package;
+    let mut command = Command::new(installer(install, env)?);
+    command.args(["list", "-g"]);
+    if let Some(prefix) = prefix {
+        command.arg("--prefix").arg(prefix);
+    }
+    let output = command
+        .args([package, "--depth=0", "--json"])
+        .env("PATH", env.search_path())
         .output()
         .await
         .map_err(|error| {

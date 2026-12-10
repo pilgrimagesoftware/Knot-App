@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use gpui_terminal::{GridSize, Transport};
-use knot_agent_launch::{AdapterConfig, InstallMethod, adapter_path};
+use knot_agent_launch::{AdapterConfig, adapter_path};
 use parking_lot::Mutex;
 
 use super::*;
@@ -385,37 +385,4 @@ async fn start_fails_closed_with_a_visible_error_instead_of_hanging() {
                                                 std::time::Duration::from_millis(50)).await;
 
     assert!(matches!(result, Err(AcpError::Timeout)));
-}
-
-#[tokio::test]
-async fn missing_adapter_is_auto_installed_and_the_connection_is_retried() {
-    let dir = tempfile::tempdir().unwrap();
-    let bin_path = dir.path().join("fake-acp-adapter");
-    let bin_path_string = bin_path.to_string_lossy().into_owned();
-    assert!(!bin_path.exists(), "the adapter binary must not exist yet");
-
-    // The "install" step writes a responder script to `bin_path` and
-    // makes it executable, standing in for a real `npm install -g`.
-    let install_script = format!("cat > '{bin_path_string}' <<'SCRIPT'\n#!/bin/sh\nwhile IFS= read -r line; do\n  id=$(echo \"$line\" | sed -E 's/.*\"id\":([0-9]+).*/\\1/')\n  method=$(echo \"$line\" | sed -nE 's/.*\"method\":\"([^\"]+)\".*/\\1/p')\n  case \"$method\" in\n    initialize) echo \"{{\\\"jsonrpc\\\":\\\"2.0\\\",\\\"id\\\":$id,\\\"result\\\":{{\\\"protocolVersion\\\":1,\\\"capabilities\\\":{{}}}}}}\" ;;\n    session/new) echo \"{{\\\"jsonrpc\\\":\\\"2.0\\\",\\\"id\\\":$id,\\\"result\\\":{{\\\"sessionId\\\":\\\"sess-installed\\\"}}}}\" ;;\n  esac\ndone\nSCRIPT\nchmod +x '{bin_path_string}'");
-
-    let command: &'static str = Box::leak(bin_path_string.clone().into_boxed_str());
-    let install_args: &'static [&'static str] = Box::leak(vec![
-        "-c",
-        Box::leak(install_script.into_boxed_str()) as &'static str,
-    ].into_boxed_slice());
-    let launch = AdapterConfig { command,
-                                 args: &[],
-                                 supports_resume: false,
-                                 supports_permission_modes: false,
-                                 install: Some(InstallMethod { command: "sh",
-                                                               args:    install_args,
-                                                               package: "test-package", }) };
-
-    let (session, _config_options, _events) =
-        AcpSession::start(&launch, project(), &no_progress()).await
-                                                             .expect("connect after auto-install");
-
-    assert_eq!(session.session_id(), "sess-installed");
-    assert!(bin_path.exists(),
-            "install step should have created the adapter binary");
 }

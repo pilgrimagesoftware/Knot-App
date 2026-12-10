@@ -6,6 +6,7 @@
 //! `openspec/specs/prompt-library/spec.md`.
 
 mod adapter;
+mod adapter_env;
 mod agent_options;
 mod builders;
 mod capabilities;
@@ -21,6 +22,7 @@ mod user_inputs;
 mod variables;
 
 pub use adapter::{AdapterConfig, InstallMethod, acp_adapter, adapter_path, adapter_path_for};
+pub use adapter_env::AdapterEnv;
 pub use agent_options::{AdapterOptions, adapter_options};
 pub use builders::{
     LaunchPlan, LaunchRequest, agent_mcp_url, build_agent_command, build_initialization_command,

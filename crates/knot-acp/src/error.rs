@@ -40,6 +40,16 @@ pub enum AcpError {
     #[error("failed to install acp adapter: {0}")]
     InstallFailed(String),
 
+    /// The package manager an adapter installs with is not on the search
+    /// path, so neither an install nor an update check can run. Its own
+    /// variant because the fix is the user's and specific - install it -
+    /// where an [`AcpError::InstallFailed`] is whatever the installer said.
+    #[error(
+            "cannot install the acp adapter: `{command}` was not found. Install Node.js (it \
+         provides `{command}`), then try again"
+    )]
+    InstallerNotFound { command: &'static str },
+
     /// Checking an adapter's installed/latest npm version failed - the
     /// `npm view`/`npm list` subprocess couldn't run, exited non-zero, or
     /// its output didn't parse as expected. Distinct from
