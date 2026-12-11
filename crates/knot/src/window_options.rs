@@ -252,6 +252,19 @@ pub(crate) fn about_window_options(cx: &App) -> WindowOptions {
                     ..os_bar_window(title, size(px(360.), px(560.)), None, cx) }
 }
 
+/// The update window's size (#9). Titled on every platform: its body
+/// names the version, not the window, and an untitled window is left out of
+/// the macOS Window menu. Not resizable: its content is a few lines.
+pub(crate) fn update_window_options(cx: &App) -> WindowOptions {
+    WindowOptions { titlebar: Some(gpui_kit::TitlebarOptions { title:
+                                                                   Some(knot_core::l10n::t("update_window.title").into()),
+                                                               ..Default::default() }),
+                    window_bounds: Some(WindowBounds::centered(None, size(px(460.), px(340.)), cx)),
+                    is_resizable: false,
+                    is_minimizable: false,
+                    ..WindowOptions::default() }
+}
+
 /// The Import window's size. Resizable, unlike About: both lists scroll
 /// inside fixed-height regions, so a taller window shows more of them at
 /// once, which is the whole reason to drag it.

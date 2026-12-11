@@ -1,10 +1,12 @@
 use gpui_kit::Context;
+use gpui_kit::InteractiveElement;
 use gpui_kit::IntoElement;
 use gpui_kit::ParentElement;
 use gpui_kit::Styled;
 use gpui_kit::base::Disableable;
 use gpui_kit::base::v_flex;
 use gpui_kit::component::switch::Switch;
+use gpui_kit::div;
 use knot_core::AppearanceMode;
 use knot_core::schedule::{IdleAction, IdleRule};
 
@@ -299,7 +301,9 @@ impl SettingsWindow {
         v_flex().gap_3()
                 .child(self.appearance_group(cx))
                 .child(self.startup_group(cx))
-                .child(self.notifications_group(cx))
+                .child(div().debug_selector(|| "general-notifications".into())
+                            .child(self.notifications_group(cx)))
+                .child(Self::updates_group(cx))
                 .child(self.agent_panel_group(cx))
                 .child(self.idle_group(cx))
     }

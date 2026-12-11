@@ -338,6 +338,9 @@ settings:
     reopen_workspaces: "Re-open workspaces on launch"
     notifications: "Notifications"
     desktop_notifications: "Desktop notifications"
+    updates: "Updates"
+    auto_check_updates: "Automatically check for updates"
+    check_now: "Check Now"
     agent_panel: "Agent Panel"
     shift_enter_to_send: "Shift+Enter to send"
     shift_enter_hint: "When off, Enter sends the message and Shift+Enter adds a newline."
@@ -551,6 +554,9 @@ keymap:
 
 menu:
   agents: "Agents"
+  # The Knot (application) menu's own items.
+  app:
+    check_for_updates: "Check for Updates…"
   # The Edit menu's own items, beside the text actions gpui supplies.
   edit:
     find_file: "Find File…"
@@ -1107,6 +1113,41 @@ pull_requests:
 adapter_updates:
   notification_title: "Knot - Adapter update"
   notification_body: "%{adapter} %{version} is available. Update it in Settings > Coding."
+update_window:
+  title: "Software Update"
+  checking: "Checking for updates…"
+  up_to_date: "Knot is up to date"
+  up_to_date_detail: "Knot %{version} is the latest version."
+  not_published: "No update information is published yet"
+  not_published_detail: "You have Knot %{version}. Check again after the next release."
+  failed: "Couldn't check for updates"
+  failed_detail: "%{reason}"
+  available: "Knot %{version} is available"
+  security_available: "Security update: Knot %{version} is available"
+  running: "You have Knot %{version}."
+  published: "Published %{date}."
+  security_label: "This update fixes security issues in your version:"
+  release_notes: "Release Notes"
+  brew_hint: "Knot was installed with Homebrew. To update it, run:"
+  copy_command: "Copy Command"
+  install: "Install Update"
+  download: "Download…"
+  open_release_page: "Open Release Page"
+  remind_later: "Remind Me Later"
+  skip: "Skip This Version"
+  close: "Close"
+  preparing: "Downloading Knot %{version}…"
+  preparing_detail: "Knot verifies the download before offering to install it."
+  ready: "Knot %{version} is ready to install"
+  ready_detail: "Knot will quit, replace itself with the new version, and reopen."
+  restart: "Install and Restart"
+  install_failed: "Couldn't install the update"
+  install_failed_detail: "Knot %{version} is still installed. %{reason}"
+app_updates:
+  notification_title: "Knot update available"
+  notification_body: "Knot %{version} is available. Choose Check for Updates… to install it."
+  notification_security_title: "Knot security update"
+  notification_security_body: "Knot %{version} fixes a security issue in your version. Choose Check for Updates… to install it."
 mcp_server:
   failure_title: "Knot - MCP server"
   failure_body: "The MCP server is not running. Agents cannot reach Knot until it recovers."

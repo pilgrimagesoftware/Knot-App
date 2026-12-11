@@ -60,6 +60,39 @@ pub const FEED_TIMEOUT: Duration = Duration::from_mins(1);
 /// a feed can be frozen on an old release without breaking its signature).
 pub const FEED_STALE_AFTER: time::Duration = time::Duration::days(60);
 
+/// The most an app archive may unpack to. The archive itself is capped at
+/// [`MAX_ARTIFACT_BYTES`]; this caps what it expands into.
+pub const MAX_UNPACKED_BYTES: u64 = 2 * 1024 * 1024 * 1024;
+
+/// The staging folder's name, after the bundle's: `.Knot.app.update-<version>`
+/// beside `Knot.app` (D6 step 2).
+pub const STAGING_INFIX: &str = ".update-";
+
+/// The archive's file name inside the staging folder.
+pub const STAGED_ARCHIVE: &str = "update.tar.gz";
+
+/// Where the replace helper moves the old bundle while the new one goes in:
+/// `.Knot.app.previous` beside it.
+pub const PREVIOUS_SUFFIX: &str = ".previous";
+
+/// How long the replace helper waits for the quitting copy to exit.
+pub const FINISH_WAIT: Duration = Duration::from_secs(30);
+
+/// How often the replace helper looks for the quitting copy.
+pub const FINISH_POLL: Duration = Duration::from_millis(100);
+
+/// The replace helper's report, in Knot's data folder; read and removed by
+/// the next launch.
+pub const UPDATE_RESULT_FILE: &str = "update-result.json";
+
+/// The command line that starts the replace helper (D6 step 6).
+pub const FINISH_UPDATE_ARG: &str = "--finish-update";
+pub const WAIT_PID_ARG: &str = "--wait-pid";
+pub const VERSION_ARG: &str = "--version";
+
+/// `codesign`, by absolute path so `PATH` can't substitute it.
+pub const CODESIGN: &str = "/usr/bin/codesign";
+
 /// The characters of a GitHub Security Advisory ID's groups
 /// (`GHSA-xxxx-xxxx-xxxx`).
 pub(crate) const GHSA_ALPHABET: &str = "23456789cfghjmpqrvwx";

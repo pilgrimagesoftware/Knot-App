@@ -15,6 +15,8 @@
 //! reach the app to show anything. Ctrl-C at the launching terminal is a
 //! kill, not a quit request, and is expected to be abrupt.
 
+use std::cell::Cell;
+use std::rc::Rc;
 use std::sync::Arc;
 
 use gpui_kit::App;
@@ -152,11 +154,22 @@ pub(crate) fn decide(cx: &mut App) -> QuitDecision {
     }
 }
 
+/// Runs once the quit is certain, just before Knot quits; `false` keeps
+/// Knot running. Install and Restart starts the replace helper here.
+pub(crate) type BeforeQuit = Box<dyn FnOnce(&mut App) -> bool>;
+
 /// The guarded quit entry point: warns if agents are working, otherwise
 /// shuts down.
 pub(crate) fn request_quit(cx: &mut App) {
+    request_quit_then(cx, None);
+}
+
+/// [`request_quit`], running `before` only if the quit goes ahead.
+/// Cancelling the warning drops it unrun, so the request it belonged to
+/// leaves nothing behind for a later quit to act on.
+pub(crate) fn request_quit_then(cx: &mut App, before: Option<BeforeQuit>) {
     let count = match decide(cx) {
-        QuitDecision::Quit => return shutdown(cx),
+        QuitDecision::Quit => return shutdown(cx, before),
         QuitDecision::Warn(count) => count,
     };
     // Falls back to any open window, as About Knot does: `active_window`
@@ -168,28 +181,32 @@ pub(crate) fn request_quit(cx: &mut App) {
         // harm: the alternative is an app that refuses to close and
         // cannot say why.
         eprintln!("quit guard: {count} agents are working, but there is no window to warn on");
-        return shutdown(cx);
+        return shutdown(cx, before);
     };
+    // The dialog's builder may run more than once, so the one-shot hook is
+    // shared and taken by whichever confirm fires.
+    let before = Rc::new(Cell::new(before));
     // Deferred for the same reason About Knot's dialog is: the menu runs
     // this inside the active window's update, and a re-entrant
     // `window.update` is reported as a missing window.
     cx.defer(move |cx| {
           let result = window.update(cx, |_, window, cx| {
                                  window.open_alert_dialog(cx, move |alert, _, _| {
+                                           let before = before.clone();
                                            alert.title(warning_title())
                     .description(warning_message(count))
                     .button_props(DialogButtonProps::default().ok_text(confirm_label())
                                                               .ok_variant(ButtonVariant::Danger)
                                                               .cancel_text(cancel_label())
                                                               .show_cancel(true))
-                    .on_ok(|_, _, cx| {
+                    .on_ok(move |_, _, cx| {
                         // Arm the bypass, then re-enter the same
                         // guarded path: the request the user confirmed
                         // is the one that goes through, and it takes
                         // the bypass on the way, so the warning cannot
                         // open twice.
                         confirm(cx);
-                        request_quit(cx);
+                        request_quit_then(cx, before.take());
                         true
                     })
                                        });
@@ -201,8 +218,13 @@ pub(crate) fn request_quit(cx: &mut App) {
 }
 
 /// The normal shutdown path, unguarded. Every caller reaches it through
-/// [`request_quit`].
-fn shutdown(cx: &mut App) {
+/// [`request_quit_then`].
+fn shutdown(cx: &mut App, before: Option<BeforeQuit>) {
+    if let Some(before) = before
+       && !before(cx)
+    {
+        return;
+    }
     eprintln!("app: quitting");
     crate::app_log::flush();
     cx.quit();

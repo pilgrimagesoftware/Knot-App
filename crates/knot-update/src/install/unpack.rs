@@ -1,0 +1,118 @@
+//! Unpacks the app archive into the staging folder (D6 step 3).
+//!
+//! Every entry is checked before anything is written, and one bad entry
+//! fails the whole archive rather than being skipped: a release archive
+//! has no reason to contain any of them, so one means it's damaged or
+//! hostile. `tar`'s own `unpack_in` adds a second check that nothing is
+//! written through a link it created.
+
+use std::ffi::OsStr;
+use std::fs::File;
+use std::path::{Component, Path, PathBuf};
+
+use flate2::read::GzDecoder;
+use tar::EntryType;
+
+use crate::consts::MAX_UNPACKED_BYTES;
+use crate::error::{Result, UpdateError};
+
+/// Group and world write permission, cleared on every unpacked entry.
+const WRITE_BY_OTHERS: u32 = 0o022;
+
+/// Unpacks `archive` into `dest` and returns the bundle's path there.
+///
+/// Every entry must sit under `bundle` (`Knot.app/...`) and be a file,
+/// folder or symlink; a symlink must point inside the bundle. Archives
+/// expanding past [`MAX_UNPACKED_BYTES`] are refused. No entry is left
+/// writable by group or others.
+///
+/// # Errors
+///
+/// [`UpdateError::BadArchive`] for a refused entry, an oversized archive, or
+/// one with no bundle; [`UpdateError::Io`] for a read or write failure.
+pub fn unpack(archive: &Path, dest: &Path, bundle: &OsStr) -> Result<PathBuf> {
+    let mut tar = tar::Archive::new(GzDecoder::new(File::open(archive)?));
+    tar.set_overwrite(false);
+    tar.set_preserve_permissions(false);
+    tar.set_unpack_xattrs(false);
+    let mut total: u64 = 0;
+    for entry in tar.entries().map_err(bad)? {
+        let mut entry = entry.map_err(bad)?;
+        let path = entry.path().map_err(bad)?.into_owned();
+        check_path(&path, bundle)?;
+        match entry.header().entry_type() {
+            EntryType::Regular | EntryType::Directory => {}
+            EntryType::Symlink => {
+                let target = entry.link_name()
+                                  .map_err(bad)?
+                                  .ok_or_else(|| refused(&path, "a symlink with no target"))?;
+                check_link(&path, &target)?;
+            }
+            _ => return Err(refused(&path, "not a file, folder or symlink")),
+        }
+        total = total.saturating_add(entry.header().size().map_err(bad)?);
+        if total > MAX_UNPACKED_BYTES {
+            return Err(UpdateError::BadArchive(format!("it unpacks to more than \
+                                                        {MAX_UNPACKED_BYTES} bytes")));
+        }
+        // Group and world write bits are dropped: once swapped in, the
+        // bundle must be writable only by its owner, whatever the archive
+        // says (the staging folder's 0700 only covers it until then).
+        entry.set_mask(WRITE_BY_OTHERS);
+        if !entry.unpack_in(dest).map_err(bad)? {
+            return Err(refused(&path, "it would land outside the staging folder"));
+        }
+    }
+    let unpacked = dest.join(bundle);
+    if !std::fs::symlink_metadata(&unpacked).is_ok_and(|meta| meta.is_dir()) {
+        return Err(UpdateError::BadArchive(format!("it has no {}", bundle.display())));
+    }
+    Ok(unpacked)
+}
+
+/// Relative, no `..`, and under `bundle/`.
+fn check_path(path: &Path, bundle: &OsStr) -> Result<()> {
+    let mut components = path.components();
+    if components.next() != Some(Component::Normal(bundle)) {
+        return Err(refused(path, "outside the app bundle"));
+    }
+    if components.any(|component| !matches!(component, Component::Normal(_))) {
+        return Err(refused(path, "an absolute path or `..`"));
+    }
+    Ok(())
+}
+
+/// A relative target that, resolved from the link's folder, stays inside the
+/// bundle.
+///
+/// The check is lexical: it doesn't follow a target through another link
+/// earlier in the archive (#595). That gap is backstopped by `unpack_in`,
+/// which won't write through a link it created, by the archive's signed
+/// digest, and by `codesign --strict`, which rejects a bundle whose links
+/// leave it.
+fn check_link(link: &Path, target: &Path) -> Result<()> {
+    // Depth below the bundle of the folder holding the link: `Knot.app/a/l`
+    // is at depth 1 (`a`).
+    let mut depth = link.components().count().saturating_sub(2);
+    for component in target.components() {
+        match component {
+            Component::Normal(_) => depth += 1,
+            Component::CurDir => {}
+            Component::ParentDir if depth > 0 => depth -= 1,
+            _ => return Err(refused(link, "a symlink pointing outside the app bundle")),
+        }
+    }
+    Ok(())
+}
+
+fn refused(path: &Path, why: &str) -> UpdateError {
+    UpdateError::BadArchive(format!("{}: {why}", path.display()))
+}
+
+#[expect(clippy::needless_pass_by_value, reason = "used as `map_err(bad)`")]
+fn bad(error: std::io::Error) -> UpdateError {
+    UpdateError::BadArchive(error.to_string())
+}
+
+#[cfg(test)]
+mod tests;

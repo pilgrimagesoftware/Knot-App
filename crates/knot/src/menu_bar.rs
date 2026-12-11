@@ -18,9 +18,12 @@ use crate::window_registry::WindowRegistry;
 /// Everything the menu bar's dynamic parts are built from.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub(crate) struct MenuBarSnapshot {
-    pub(crate) agents: AgentMenuSnapshot,
-    pub(crate) view:   ViewMenuSnapshot,
-    pub(crate) window: WindowMenuSnapshot,
+    pub(crate) agents:       AgentMenuSnapshot,
+    pub(crate) view:         ViewMenuSnapshot,
+    pub(crate) window:       WindowMenuSnapshot,
+    /// A check for Knot updates is running, so Check for Updates… is
+    /// disabled (`app-menu`).
+    pub(crate) updates_busy: bool,
 }
 
 /// Which window's state the menu bar is currently showing, and what it was
@@ -64,6 +67,25 @@ pub(crate) fn refresh_menu_bar_workspaces(store: &parking_lot::Mutex<knot_agents
     let owner = state.owner;
     let mut snapshot = state.snapshot.clone();
     snapshot.window = window;
+    cx.set_global(MenuBarState { owner,
+                                 snapshot: snapshot.clone() });
+    crate::app_bootstrap::set_app_menus(&snapshot, cx);
+}
+
+/// Rebuilds the menu bar if Check for Updates…'s enabled state is out of
+/// date. The updater has no window to rebuild from, so it calls this each
+/// time a check starts or ends.
+pub(crate) fn refresh_menu_bar_updates(busy: bool, cx: &mut App) {
+    let Some(state) = cx.try_global::<MenuBarState>()
+    else {
+        return;
+    };
+    if state.snapshot.updates_busy == busy {
+        return;
+    }
+    let owner = state.owner;
+    let mut snapshot = state.snapshot.clone();
+    snapshot.updates_busy = busy;
     cx.set_global(MenuBarState { owner,
                                  snapshot: snapshot.clone() });
     crate::app_bootstrap::set_app_menus(&snapshot, cx);

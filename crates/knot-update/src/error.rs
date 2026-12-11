@@ -1,5 +1,7 @@
 //! The updater's failures: one variant per failure the UI words differently
-//! (design D11). Install failures join in with the macOS install.
+//! (design D11).
+
+use std::path::PathBuf;
 
 use thiserror::Error;
 
@@ -50,6 +52,42 @@ pub enum UpdateError {
 
     #[error("the download doesn't match the signed digest")]
     DigestMismatch,
+
+    /// Knot can't write beside its own bundle, so it can't replace itself
+    /// there. Nothing was downloaded.
+    #[error("Knot can't replace itself in {path}: the folder isn't writable")]
+    NotWritable { path: PathBuf },
+
+    /// Something already exists at the staging path. It's refused rather
+    /// than reused or followed: another process could have planted it.
+    #[error("{path} already exists; remove it and try again")]
+    StagingExists { path: PathBuf },
+
+    /// The app archive has an entry Knot won't unpack: an absolute path,
+    /// `..`, something outside the app bundle, or a link or special file.
+    #[error("the update archive is unsafe or damaged: {0}")]
+    BadArchive(String),
+
+    /// The unpacked bundle isn't the one the manifest promised: a different
+    /// bundle identifier or version.
+    #[error("the downloaded app doesn't match: {0}")]
+    BundleMismatch(String),
+
+    /// The unpacked bundle's code signature doesn't verify, or its Team ID
+    /// doesn't match the running copy's.
+    #[error("the downloaded app's code signature was refused: {0}")]
+    CodeSignature(String),
+
+    /// The replace helper was given a staging folder it won't trust.
+    #[error("refused the staged update at {path}: {reason}")]
+    BadStaging {
+        path:   PathBuf,
+        reason: &'static str,
+    },
+
+    /// The quitting copy didn't exit in time, so nothing was replaced.
+    #[error("Knot didn't quit in time; the update wasn't installed")]
+    StillRunning,
 
     #[error("{0}")]
     Io(#[from] std::io::Error),
