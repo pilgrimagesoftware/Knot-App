@@ -38,6 +38,9 @@ pub(crate) fn install(cx: &mut App) {
         }
     };
     init(cx, running, checker);
+    let install = super::install_method::detect();
+    log::line(format_args!("installed as {install:?}"));
+    cx.update_global::<AppUpdates, _>(|updates, _| updates.install = install);
     schedule(cx);
 }
 

@@ -68,7 +68,7 @@
 - [x] 3.4 Knot > Check for Updates… after About Knot (macOS), disabled while busy; verify the app-menu tests for placement, no key equivalent, and disabled state
 - [x] 3.5 Settings General → Updates section (switch + Check Now) after Notifications; update the existing "four sections" test to five; verify the settings-ui tests
 - [ ] 3.6 Update window: versions, notes link, security label + advisory IDs (only those whose `fixed_in` is newer than the running version), `pub_date` on on-demand results, Install / Remind Me Later / Skip This Version (no Skip for security), up-to-date and failure states, Homebrew command with copy control, release page button on Linux/Windows; all text through `l10n::t`; verify render tests per state and l10n-key tests
-- [ ] 3.7 Homebrew detection (D7), command shown is a compile-time constant; verify tests with a temp prefix: Caskroom present + `/Applications` path → Homebrew, Caskroom absent → direct, Caskroom present but bundle elsewhere → direct
+- [x] 3.7 Homebrew detection (D7), command shown is a compile-time constant; verify tests with a temp prefix: Caskroom present + `/Applications` path → Homebrew, Caskroom absent → direct, Caskroom present but bundle elsewhere → direct
 - [ ] 3.8 Log every check result, verification failure, and install outcome; verify log assertions in the 3.1 and 4.x tests
 
 ## 4. macOS install

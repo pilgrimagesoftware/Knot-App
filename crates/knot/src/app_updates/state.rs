@@ -7,6 +7,7 @@ use knot_update::{CheckOutcome, Checked, Feed, Transport, UpdateError, Version};
 use time::OffsetDateTime;
 
 use super::check::Trigger;
+use super::install_method::InstallMethod;
 
 /// Runs one check. [`Feed`] is the real one; tests answer from memory.
 pub(crate) trait Checker: Send + Sync {
@@ -43,6 +44,8 @@ pub(crate) struct AppUpdates {
     pub(super) running:      Version,
     /// What started the last check, so its result is shown or kept quiet.
     pub(super) last_trigger: Trigger,
+    /// How this copy was installed, read once at startup.
+    pub(super) install:      InstallMethod,
 }
 
 impl Global for AppUpdates {}
@@ -52,11 +55,22 @@ impl AppUpdates {
         Self { state: UpdateState::Idle,
                checker,
                running,
-               last_trigger: Trigger::Scheduled }
+               last_trigger: Trigger::Scheduled,
+               install: InstallMethod::ReleasePage }
     }
 
     pub(crate) fn state(&self) -> &UpdateState {
         &self.state
+    }
+
+    pub(crate) fn install_method(&self) -> InstallMethod {
+        self.install
+    }
+
+    /// Whether the last check was one the user asked for, so its result is
+    /// shown however it came out.
+    pub(crate) fn last_check_was_requested(&self) -> bool {
+        self.last_trigger == Trigger::User
     }
 
     pub(crate) fn running(&self) -> &Version {
