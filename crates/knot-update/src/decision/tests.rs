@@ -107,3 +107,18 @@ fn prerelease_of_the_fix_is_not_fixed() {
 
     assert!(offer.is_security());
 }
+
+#[test]
+fn fix_in_a_later_release_than_the_offer_is_not_a_security_update() {
+    // Running 1.45, offered 1.46.0, advisory only fixed in 1.47.0: installing
+    // the offer wouldn't fix it, so the offer mustn't be flagged or forced.
+    let Decision::Available(offer) = decide(&v("1.45.0"),
+                                            &manifest("1.46.0",
+                                                      &[(GHSA_A, "1.47.0"), (GHSA_B, "1.46.0")]))
+    else {
+        panic!("expected an offer");
+    };
+
+    assert_eq!(offer.security,
+               vec![AdvisoryId::parse(GHSA_B).expect("GHSA")]);
+}

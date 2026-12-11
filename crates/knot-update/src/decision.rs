@@ -20,8 +20,10 @@ pub enum Decision {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Offer {
     pub version:  Version,
-    /// The advisories the running version isn't fixed for: those whose
-    /// `fixed_in` is newer than it. Empty for an ordinary update.
+    /// The advisories this offer fixes for the running version: `fixed_in`
+    /// is newer than the running version and no newer than the offer. An
+    /// advisory fixed only in a later release doesn't make this offer a
+    /// security update. Empty for an ordinary update.
     pub security: Vec<AdvisoryId>,
 }
 
@@ -45,12 +47,15 @@ pub fn decide(running: &Version, manifest: &Manifest) -> Decision {
     if manifest.version.cmp_precedence(running) != Ordering::Greater {
         return Decision::UpToDate;
     }
-    let security =
-        manifest.advisories
-                .iter()
-                .filter(|advisory| running.cmp_precedence(&advisory.fixed_in) == Ordering::Less)
-                .map(|advisory| advisory.id.clone())
-                .collect();
+    let security = manifest.advisories
+                           .iter()
+                           .filter(|advisory| {
+                               running.cmp_precedence(&advisory.fixed_in) == Ordering::Less
+                               && advisory.fixed_in.cmp_precedence(&manifest.version)
+                                  != Ordering::Greater
+                           })
+                           .map(|advisory| advisory.id.clone())
+                           .collect();
     Decision::Available(Offer { version: manifest.version.clone(),
                                 security })
 }
