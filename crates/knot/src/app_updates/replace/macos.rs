@@ -60,7 +60,7 @@ pub(super) fn installer(running: &Version) -> Option<Arc<dyn Installer>> {
         Ok(count) => log::line(format_args!("removed {count} abandoned staging folder(s)")),
         Err(error) => log::line(format_args!("couldn't look for abandoned updates: {error}")),
     }
-    Some(Arc::new(BundleInstaller { transport: HttpTransport::new(running),
+    Some(Arc::new(BundleInstaller { transport: HttpTransport::download(running),
                                     bundle,
                                     executable }))
 }

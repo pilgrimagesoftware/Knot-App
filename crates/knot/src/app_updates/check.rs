@@ -32,7 +32,7 @@ pub(crate) fn install(cx: &mut App) {
     log::line(format_args!("installed as {install_method:?}"));
     let checker = match TrustedKeys::builtin() {
         Ok(keys) => {
-            Some(Arc::new(Feed::new(HttpTransport::new(&running), keys)) as Arc<dyn Checker>)
+            Some(Arc::new(Feed::new(HttpTransport::feed(&running), keys)) as Arc<dyn Checker>)
         }
         Err(error) => {
             log::line(format_args!("not checking for updates: {error}"));
