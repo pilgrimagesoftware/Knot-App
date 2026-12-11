@@ -12,12 +12,12 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::switch::Switch;
 use gpui_kit::div;
 
-use crate::app_updates::{AppUpdates, Trigger};
+use crate::app_updates::AppUpdates;
 use crate::settings_window::SettingsWindow;
 
 impl SettingsWindow {
     /// After Notifications. Check Now runs whatever the switch says.
-    pub(super) fn updates_group(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    pub(super) fn updates_group(cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let settings_window = cx.entity();
         let auto_check = crate::settings_global::read(cx).auto_check_updates;
         let switch = Switch::new("auto-check-updates").checked(auto_check)
@@ -25,7 +25,7 @@ impl SettingsWindow {
                                                           let checked = *checked;
                                                           settings_window.update(app, |view, cx| {
                                                               view.set_auto_check_updates(checked,
-                                                                                          cx)
+                                                                                          cx);
                                                           });
                                                       });
         let check_now =
@@ -33,7 +33,7 @@ impl SettingsWindow {
                                                 .small()
                                                 .disabled(!Self::check_now_enabled(cx))
                                                 .on_click(|_, _, app| {
-                                                    crate::app_updates::check_now(app, Trigger::User);
+                                                    crate::update_window::check_and_show(app);
                                                 });
         div().debug_selector(|| "general-updates".into())
              .child(crate::controls::group(knot_core::l10n::t("settings.general.updates"))

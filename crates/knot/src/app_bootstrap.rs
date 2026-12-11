@@ -65,9 +65,7 @@ pub(crate) fn install_actions_and_keys(settings: &knot_core::Settings,
     // `bug_report::register_report_issue_action`.
     register_report_issue_action(cx);
     cx.on_action(knot_help);
-    cx.on_action(|_: &CheckForUpdates, cx| {
-          crate::app_updates::check_now(cx, crate::app_updates::Trigger::User)
-      });
+    cx.on_action(|_: &CheckForUpdates, cx| crate::update_window::check_and_show(cx));
     register_focused_window_actions(cx);
     cx.on_action(hide_app);
     cx.on_action(hide_others);

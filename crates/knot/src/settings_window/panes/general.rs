@@ -303,7 +303,7 @@ impl SettingsWindow {
                 .child(self.startup_group(cx))
                 .child(div().debug_selector(|| "general-notifications".into())
                             .child(self.notifications_group(cx)))
-                .child(self.updates_group(cx))
+                .child(Self::updates_group(cx))
                 .child(self.agent_panel_group(cx))
                 .child(self.idle_group(cx))
     }

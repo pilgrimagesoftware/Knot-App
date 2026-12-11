@@ -36,10 +36,14 @@ pub(crate) const ADAPTER_UPDATE_NOTIFICATION_TAG_PREFIX: &str = "adapter-update:
 /// (`openspec/changes/in-app-updater`, D10).
 pub(crate) const APP_UPDATE_FIRST_CHECK_DELAY: Duration = Duration::from_secs(60);
 /// How often Knot checks its release feed after that.
-pub(crate) const APP_UPDATE_CHECK_INTERVAL: Duration = Duration::from_secs(24 * 60 * 60);
+pub(crate) const APP_UPDATE_CHECK_INTERVAL: Duration = Duration::from_hours(24);
 /// The tag of the "Knot update available" notification. Not an agent id,
 /// so a click only brings Knot forward.
 pub(crate) const APP_UPDATE_NOTIFICATION_TAG: &str = "app-update";
+/// The page a failed check points to, where every release can be downloaded
+/// by hand.
+pub(crate) const RELEASES_LATEST_URL: &str =
+    "https://github.com/pilgrimagesoftware/Knot-App/releases/latest";
 /// What a Homebrew-installed Knot runs to update (design D7). A constant,
 /// never built from a path or the environment.
 pub(crate) const BREW_UPGRADE_COMMAND: &str = "brew upgrade --cask knot-ai";

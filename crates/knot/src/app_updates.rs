@@ -16,10 +16,11 @@ mod install_method;
 mod log;
 mod state;
 
+#[cfg(test)]
 pub(crate) use check::start_checking_for_test;
 pub(crate) use check::{Trigger, check_now, install, skip_version};
-#[cfg(test)]
 pub(crate) use install_method::InstallMethod;
+pub(crate) use log::line as log_line;
 pub(crate) use state::{AppUpdates, UpdateState};
 
 #[cfg(test)]

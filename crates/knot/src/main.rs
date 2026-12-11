@@ -80,6 +80,7 @@ mod test_repo;
 #[cfg(test)]
 mod tests;
 mod timestamp;
+mod update_window;
 mod view_menu;
 mod window_actions;
 mod window_menu;

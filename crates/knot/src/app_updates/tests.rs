@@ -215,7 +215,7 @@ fn a_finding_on_request_is_not_announced_later(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn with_notifications_off_none_is_raised_but_the_offer_is_kept(cx: &mut TestAppContext) {
     let _harness = app(cx, |settings| {
-        settings.desktop_notifications_enabled = false
+        settings.desktop_notifications_enabled = false;
     });
     cx.update(|cx| record(cx, Trigger::Scheduled, Ok(checked("1.46.1", "1.47.0", &[]))));
 
@@ -247,7 +247,7 @@ fn a_skip_survives_a_restart(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn a_skipped_version_is_still_offered_on_request(cx: &mut TestAppContext) {
     let _harness = app(cx, |settings| {
-        settings.skipped_update_version = Some("1.47.0".to_owned())
+        settings.skipped_update_version = Some("1.47.0".to_owned());
     });
     cx.update(|cx| record(cx, Trigger::User, Ok(checked("1.46.1", "1.47.0", &[]))));
 
@@ -257,7 +257,7 @@ fn a_skipped_version_is_still_offered_on_request(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn a_version_newer_than_the_skipped_one_is_announced(cx: &mut TestAppContext) {
     let _harness = app(cx, |settings| {
-        settings.skipped_update_version = Some("1.47.0".to_owned())
+        settings.skipped_update_version = Some("1.47.0".to_owned());
     });
     cx.update(|cx| record(cx, Trigger::Scheduled, Ok(checked("1.46.1", "1.47.1", &[]))));
 
@@ -275,7 +275,7 @@ fn a_security_update_is_announced_even_when_skipped(cx: &mut TestAppContext) {
     cx.update(|cx| {
           record(cx,
                  Trigger::Scheduled,
-                 Ok(checked("1.47.1", "1.48.0", &[(GHSA, "1.48.0")])))
+                 Ok(checked("1.47.1", "1.48.0", &[(GHSA, "1.48.0")])));
       });
 
     let shown = cx.shown_system_notifications();

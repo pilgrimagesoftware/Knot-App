@@ -8,6 +8,6 @@ use std::fmt::Display;
 /// packaged app. Every updater line goes through here, so the module adds one
 /// allowed `eprintln!` rather than one per message.
 #[allow(clippy::print_stderr)] // stderr is the application log; see above.
-pub(super) fn line(message: impl Display) {
+pub(crate) fn line(message: impl Display) {
     eprintln!("app updates: {message}");
 }

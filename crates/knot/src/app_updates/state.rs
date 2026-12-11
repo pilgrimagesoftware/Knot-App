@@ -83,3 +83,22 @@ impl AppUpdates {
         matches!(self.state, UpdateState::Checking)
     }
 }
+
+#[cfg(test)]
+impl AppUpdates {
+    /// An updater in `state`, for other modules' tests of what it shows.
+    pub(crate) fn for_test(running: Version, state: UpdateState, install: InstallMethod,
+                           requested: bool)
+                           -> Self {
+        Self { state,
+               checker: None,
+               running,
+               last_trigger: if requested {
+                   Trigger::User
+               }
+               else {
+                   Trigger::Scheduled
+               },
+               install }
+    }
+}

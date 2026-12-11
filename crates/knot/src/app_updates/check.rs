@@ -165,7 +165,7 @@ fn announce(cx: &mut App, offer: &Offer, trigger: Trigger) {
     }
     let key = announce::key(offer);
     persist(cx, |settings| {
-        settings.announced_update_version = Some(key.clone())
+        settings.announced_update_version = Some(key.clone());
     });
     let notify = trigger == Trigger::Scheduled
                  && announce::notifies(offer, settings.skipped_update_version.as_deref())
@@ -194,7 +194,7 @@ pub(crate) fn skip_version(cx: &mut App, version: &Version) {
     let version = version.to_string();
     log::line(format_args!("skipping {version}"));
     persist(cx, |settings| {
-        settings.skipped_update_version = Some(version.clone())
+        settings.skipped_update_version = Some(version.clone());
     });
 }
 
