@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "version": "1.47.0",
+  "pub_date": "2026-12-15T17:00:00Z",
+  "notes_url": "https://github.com/pilgrimagesoftware/Knot-App/releases/tag/v1.47.0",
+  "security": {
+    "advisories": [
+      {
+        "id": "GHSA-2c4v-9wx8-q3mp",
+        "fixed_in": "1.46.2"
+      }
+    ]
+  },
+  "platforms": {
+    "darwin-aarch64": {
+      "url": "https://github.com/pilgrimagesoftware/Knot-App/releases/download/v1.47.0/Knot_1.47.0_aarch64.app.tar.gz",
+      "size": 11,
+      "sha256": "5b898870ae8aed2d7605292f0cbf5b34231f6d8c4e16c9f4fd36eb89f254dfbb"
+    },
+    "linux-x86_64": {
+      "url": "https://github.com/pilgrimagesoftware/Knot-App/releases/download/v1.47.0/knot-1.47.0-x86_64-linux.tar.gz",
+      "size": 11,
+      "sha256": "5b898870ae8aed2d7605292f0cbf5b34231f6d8c4e16c9f4fd36eb89f254dfbb"
+    },
+    "windows-x86_64": {
+      "url": "https://github.com/pilgrimagesoftware/Knot-App/releases/download/v1.47.0/knot-1.47.0-x86_64-windows.zip",
+      "size": 11,
+      "sha256": "5b898870ae8aed2d7605292f0cbf5b34231f6d8c4e16c9f4fd36eb89f254dfbb"
+    }
+  }
+}

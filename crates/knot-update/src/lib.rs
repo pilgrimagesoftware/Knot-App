@@ -17,5 +17,9 @@
 
 pub mod consts;
 pub mod error;
+pub mod manifest;
+pub mod platform;
 
 pub use error::{NetworkError, Result, UpdateError};
+pub use manifest::{Advisory, AdvisoryId, Artifact, Manifest, Rejected};
+pub use semver::Version;

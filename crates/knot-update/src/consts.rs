@@ -49,8 +49,12 @@ pub const RESPONSE_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// The longest any one request may take, body included. Sized for the app
 /// archive on a slow link.
-pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(30 * 60);
+pub const REQUEST_TIMEOUT: Duration = Duration::from_mins(30);
 
 /// A verified manifest older than this is reported stale (design, Risks:
 /// a feed can be frozen on an old release without breaking its signature).
 pub const FEED_STALE_AFTER: time::Duration = time::Duration::days(60);
+
+/// The characters of a GitHub Security Advisory ID's groups
+/// (`GHSA-xxxx-xxxx-xxxx`).
+pub(crate) const GHSA_ALPHABET: &str = "23456789cfghjmpqrvwx";

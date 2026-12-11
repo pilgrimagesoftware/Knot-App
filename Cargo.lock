@@ -4555,6 +4555,10 @@ dependencies = [
 name = "knot-update"
 version = "1.46.1"
 dependencies = [
+ "proptest",
+ "semver",
+ "serde",
+ "serde_json",
  "thiserror 2.0.21",
  "time",
 ]
