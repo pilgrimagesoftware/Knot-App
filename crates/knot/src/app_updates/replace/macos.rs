@@ -6,12 +6,14 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::Arc;
 
+use gpui_kit::App;
 use knot_update::install::{FinishArgs, Report, finish, prepare, remove_leftovers};
 use knot_update::{Artifact, HttpTransport, UpdateError, Version};
 
+use super::super::check::set_state;
 use super::super::install_method::running_bundle;
 use super::super::log;
-use super::super::state::{Installer, Staged};
+use super::super::state::{Installer, Staged, UpdateState};
 
 /// Prepares through [`prepare`] and starts this binary as the helper.
 struct BundleInstaller {
@@ -99,4 +101,25 @@ fn run(args: &FinishArgs, bundle: &Path) -> knot_update::Result<()> {
     let running = Version::parse(crate::about_window::build_info::version())
         .map_err(|error| UpdateError::Malformed(error.to_string()))?;
     finish(args, bundle, &running)
+}
+
+/// Reads what the replace helper did at the last restart: logs it, and
+/// shows a failure.
+pub(super) fn report_last_update(cx: &mut App) {
+    let Some(data_dir) = knot_core::app_data_dir()
+    else {
+        return;
+    };
+    let Some(report) = knot_update::install::Report::take(&data_dir)
+    else {
+        return;
+    };
+    match report.error {
+        None => log::line(format_args!("updated to {}", report.version)),
+        Some(reason) => {
+            log::line(format_args!("the update to {} didn't install: {reason}", report.version));
+            set_state(cx, UpdateState::InstallFailed(reason));
+            crate::update_window::open(cx);
+        }
+    }
 }

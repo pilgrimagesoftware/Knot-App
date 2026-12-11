@@ -86,24 +86,9 @@ pub(crate) fn install_and_restart(cx: &mut App) {
 }
 
 /// Reads what the replace helper did at the last restart: logs it, and
-/// shows a failure.
+/// shows a failure. Only macOS has a helper to report.
 pub(super) fn report_last_update(cx: &mut App) {
-    let Some(data_dir) = knot_core::app_data_dir()
-    else {
-        return;
-    };
-    let Some(report) = knot_update::install::Report::take(&data_dir)
-    else {
-        return;
-    };
-    match report.error {
-        None => log::line(format_args!("updated to {}", report.version)),
-        Some(reason) => {
-            log::line(format_args!("the update to {} didn't install: {reason}", report.version));
-            set_state(cx, UpdateState::InstallFailed(reason));
-            crate::update_window::open(cx);
-        }
-    }
+    platform::report_last_update(cx);
 }
 
 /// The installer for this copy, if it can replace itself: macOS, in place,
@@ -142,4 +127,6 @@ mod platform {
     pub(super) fn run_helper_if_asked() -> bool {
         false
     }
+
+    pub(super) fn report_last_update(_: &mut gpui_kit::App) {}
 }
