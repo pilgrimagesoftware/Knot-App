@@ -14,8 +14,10 @@ serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 time.workspace = true
+ureq.workspace = true
 
 [dev-dependencies]
+parking_lot.workspace = true
 proptest.workspace = true
 
 [lints]

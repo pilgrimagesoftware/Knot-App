@@ -18,15 +18,21 @@
 pub mod consts;
 pub mod decision;
 pub mod error;
+pub mod feed;
+pub mod http;
 pub mod keys;
 pub mod manifest;
 pub mod platform;
+pub mod transport;
 
 #[cfg(test)]
 mod test_support;
 
 pub use decision::{Decision, Offer, decide};
 pub use error::{NetworkError, Result, UpdateError};
+pub use feed::{CheckOutcome, Checked, Feed, FeedUrls, NotPublished};
+pub use http::HttpTransport;
 pub use keys::TrustedKeys;
 pub use manifest::{Advisory, AdvisoryId, Artifact, Manifest, Rejected};
 pub use semver::Version;
+pub use transport::Transport;

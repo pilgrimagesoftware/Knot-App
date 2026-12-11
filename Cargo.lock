@@ -4557,12 +4557,14 @@ version = "1.46.1"
 dependencies = [
  "base64 0.23.1",
  "minisign-verify",
+ "parking_lot 0.13.0",
  "proptest",
  "semver",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
  "time",
+ "ureq",
 ]
 
 [[package]]
