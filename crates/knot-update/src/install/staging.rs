@@ -94,6 +94,41 @@ impl Drop for Staging {
     }
 }
 
+/// Removes staging folders this user's Knot left beside `bundle`: an
+/// update staged and never installed, or a crash mid-download. Folders
+/// owned by anyone else stay, and are refused if they're ever in the way.
+/// Links are removed, never followed. Returns how many were removed.
+///
+/// # Errors
+///
+/// If the bundle's folder can't be read.
+pub fn remove_leftovers(bundle: &Path) -> Result<usize> {
+    use std::os::unix::fs::MetadataExt;
+    let (parent, name) = split(bundle)?;
+    let mut prefix = OsString::from(".");
+    prefix.push(name);
+    prefix.push(STAGING_INFIX);
+    let prefix = prefix.to_string_lossy().into_owned();
+    // SAFETY: `geteuid` takes no arguments and cannot fail.
+    let uid = unsafe { libc::geteuid() };
+    let mut removed = 0;
+    for entry in std::fs::read_dir(parent)?.flatten() {
+        let ours = entry.file_name().to_string_lossy().starts_with(&prefix)
+                   && entry.metadata().is_ok_and(|meta| meta.uid() == uid);
+        let Ok(kind) = entry.file_type()
+        else {
+            continue;
+        };
+        let gone = match (ours, kind.is_dir()) {
+            (false, _) => continue,
+            (true, true) => std::fs::remove_dir_all(entry.path()),
+            (true, false) => std::fs::remove_file(entry.path()),
+        };
+        removed += usize::from(gone.is_ok());
+    }
+    Ok(removed)
+}
+
 /// `.Knot.app.update-1.47.0` for `Knot.app` and 1.47.0.
 #[must_use]
 pub fn staging_name(bundle: &OsStr, version: &Version) -> OsString {

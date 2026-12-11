@@ -9,4 +9,4 @@ mod content;
 mod pane;
 mod window;
 
-pub(crate) use window::check_and_show;
+pub(crate) use window::{check_and_show, open};

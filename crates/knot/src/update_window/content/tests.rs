@@ -181,3 +181,49 @@ fn every_window_key_resolves() {
                    "{key} is missing from the catalog");
     }
 }
+
+// Install in place (task 4.4).
+
+fn checked_offer() -> Arc<Checked> {
+    match available("1.46.1", &[]) {
+        UpdateState::Available(checked) => checked,
+        _ => unreachable!("available() builds an offer"),
+    }
+}
+
+#[test]
+fn preparing_names_the_version_and_offers_only_close() {
+    let content = shown(UpdateState::Preparing(checked_offer()),
+                        InstallMethod::InPlace,
+                        true);
+    assert_localized(&content);
+    assert!(content.headline.contains("1.47.0"));
+    assert_eq!(content.choices, [Choice::Close]);
+}
+
+#[test]
+fn a_staged_update_offers_install_and_restart_or_later() {
+    let staged = crate::app_updates::Staged { staging:
+                                                  "/Applications/.Knot.app.update-1.47.0".into(),
+                                              version: v("1.47.0"), };
+    let content = shown(UpdateState::Ready { checked: checked_offer(),
+                                             staged },
+                        InstallMethod::InPlace,
+                        false);
+    assert_localized(&content);
+    assert!(content.headline.contains("1.47.0"));
+    assert_eq!(content.choices, [Choice::Restart, Choice::RemindLater]);
+}
+
+#[test]
+fn a_failed_install_keeps_the_running_version_and_offers_the_release_page() {
+    let reason = UpdateError::NotWritable { path: "/Applications".into(), }.to_string();
+    let content = shown(UpdateState::InstallFailed(reason),
+                        InstallMethod::InPlace,
+                        false);
+    assert_localized(&content);
+    assert!(content.details[0].contains("1.46.1"),
+            "names the copy still installed");
+    assert!(content.details[0].contains("/Applications"), "says why");
+    assert_eq!(content.choices, [Choice::OpenReleasePage, Choice::Close]);
+}

@@ -82,3 +82,20 @@ fn dropping_removes_the_folder_and_keeping_does_not() {
                                                    .keep();
     assert!(kept.is_dir());
 }
+
+#[test]
+fn leftovers_are_removed_without_following_links() {
+    let (root, bundle) = installed();
+    let kept = Staging::create(&bundle, &version()).expect("staging")
+                                                   .keep();
+    std::fs::write(kept.join("archive"), "x").expect("file");
+    let elsewhere = tempfile::tempdir().expect("elsewhere");
+    std::fs::write(elsewhere.path().join("precious"), "x").expect("precious");
+    std::os::unix::fs::symlink(elsewhere.path(), root.path().join(".Knot.app.update-9.9.9"))
+        .expect("symlink");
+    std::fs::create_dir(root.path().join("Other")).expect("other");
+    assert_eq!(remove_leftovers(&bundle).expect("removed"), 2);
+    assert!(!kept.exists());
+    assert!(elsewhere.path().join("precious").exists());
+    assert!(bundle.is_dir() && root.path().join("Other").is_dir());
+}

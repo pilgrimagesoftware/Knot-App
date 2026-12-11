@@ -94,6 +94,11 @@ mod workspace_restore;
 mod workspace_window;
 
 fn main() {
+    // The replace helper (#9, design D6) runs before anything else: it must
+    // not open the log Knot is still writing, or start a UI.
+    if app_updates::run_helper_if_asked() {
+        return;
+    }
     // Before anything writes to stderr, so nothing is lost to `/dev/null`.
     app_log::redirect_stderr_to_log();
     // Before anything builds a git runner: a Finder-launched app's PATH

@@ -28,6 +28,8 @@ pub(crate) fn install(cx: &mut App) {
         log::line("the running version isn't semver; not checking for updates");
         return;
     };
+    let install_method = super::install_method::detect();
+    log::line(format_args!("installed as {install_method:?}"));
     let checker = match TrustedKeys::builtin() {
         Ok(keys) => {
             Some(Arc::new(Feed::new(HttpTransport::new(&running), keys)) as Arc<dyn Checker>)
@@ -37,10 +39,13 @@ pub(crate) fn install(cx: &mut App) {
             None
         }
     };
+    let installer = super::replace::installer(install_method, &running);
     init(cx, running, checker);
-    let install = super::install_method::detect();
-    log::line(format_args!("installed as {install:?}"));
-    cx.update_global::<AppUpdates, _>(|updates, _| updates.install = install);
+    cx.update_global::<AppUpdates, _>(|updates, _| {
+          updates.install = install_method;
+          updates.installer = installer;
+      });
+    super::replace::report_last_update(cx);
     schedule(cx);
 }
 
@@ -84,7 +89,7 @@ pub(crate) fn check_now(cx: &mut App, trigger: Trigger) {
     else {
         return;
     };
-    if updates.busy() {
+    if !updates.may_check() {
         return;
     }
     let running = updates.running.clone();
@@ -149,7 +154,7 @@ pub(super) fn record(cx: &mut App, trigger: Trigger, outcome: knot_update::Resul
 
 /// Moves to `state`, and keeps Check for Updates… disabled exactly while
 /// the updater is busy. Windows observe the global to repaint.
-fn set_state(cx: &mut App, state: UpdateState) {
+pub(super) fn set_state(cx: &mut App, state: UpdateState) {
     cx.update_global::<AppUpdates, _>(|updates, _| updates.state = state);
     let busy = cx.global::<AppUpdates>().busy();
     crate::menu_bar::refresh_menu_bar_updates(busy, cx);

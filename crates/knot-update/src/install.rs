@@ -15,7 +15,8 @@ pub mod report;
 pub mod staging;
 pub mod unpack;
 
-#[cfg(all(test, target_os = "macos"))]
+#[cfg(test)]
+#[cfg(target_os = "macos")]
 mod test_bundle;
 
 #[cfg(target_os = "macos")]
@@ -25,5 +26,5 @@ pub use finish::{FinishArgs, finish};
 #[cfg(target_os = "macos")]
 pub use prepare::{Prepared, prepare};
 pub use report::Report;
-pub use staging::Staging;
+pub use staging::{Staging, remove_leftovers};
 pub use unpack::unpack;

@@ -1136,6 +1136,13 @@ update_window:
   remind_later: "Remind Me Later"
   skip: "Skip This Version"
   close: "Close"
+  preparing: "Downloading Knot %{version}…"
+  preparing_detail: "Knot verifies the download before offering to install it."
+  ready: "Knot %{version} is ready to install"
+  ready_detail: "Knot will quit, replace itself with the new version, and reopen."
+  restart: "Install and Restart"
+  install_failed: "Couldn't install the update"
+  install_failed_detail: "Knot %{version} is still installed. %{reason}"
 app_updates:
   notification_title: "Knot update available"
   notification_body: "Knot %{version} is available. Choose Check for Updates… to install it."

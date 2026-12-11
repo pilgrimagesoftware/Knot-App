@@ -30,7 +30,7 @@ pub(crate) fn check_and_show(cx: &mut App) {
 
 /// Raises the open update window, or opens one. A closed window fails its
 /// update, as with the About window, so no close observer is needed.
-pub(super) fn open(cx: &mut App) {
+pub(crate) fn open(cx: &mut App) {
     if let Some(existing) = cx.try_global::<UpdateWindowHandle>()
                               .and_then(|handle| handle.0)
        && existing.update(cx, |_, window, _| window.activate_window())

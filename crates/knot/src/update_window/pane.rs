@@ -26,6 +26,7 @@ impl UpdateWindow {
     fn choice_button(choice: Choice, release_page: &str) -> Button {
         let (id, key) = match choice {
             Choice::Install => ("update-install", "update_window.install"),
+            Choice::Restart => ("update-restart", "update_window.restart"),
             Choice::Download => ("update-download", "update_window.download"),
             Choice::OpenReleasePage => ("update-release-page", "update_window.open_release_page"),
             Choice::RemindLater => ("update-remind-later", "update_window.remind_later"),
@@ -35,9 +36,15 @@ impl UpdateWindow {
         let button = Button::new(id).label(knot_core::l10n::t(key));
         let release_page = release_page.to_owned();
         match choice {
-            // UNWIRED(#9 task 4.4): in-place install arrives with the macOS
-            // install; until then Install opens the release page.
-            Choice::Install | Choice::Download | Choice::OpenReleasePage => {
+            Choice::Install => {
+                button.primary()
+                      .on_click(|_, _, app| crate::app_updates::prepare_install(app))
+            }
+            Choice::Restart => {
+                button.primary()
+                      .on_click(|_, _, app| crate::app_updates::install_and_restart(app))
+            }
+            Choice::Download | Choice::OpenReleasePage => {
                 button.primary()
                       .on_click(move |_, _, app| app.open_url(&release_page))
             }

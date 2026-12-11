@@ -11,8 +11,10 @@ use crate::consts::RELEASES_LATEST_URL;
 /// A choice at the bottom of the window.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Choice {
-    /// Download, verify and install in place (macOS, not Homebrew).
+    /// Download and verify in place (macOS, not Homebrew).
     Install,
+    /// Quit through the quit warning and swap in the staged bundle.
+    Restart,
     /// Linux and Windows: the release page is the download.
     Download,
     OpenReleasePage,
@@ -72,6 +74,27 @@ pub(super) fn content(updates: &AppUpdates) -> Content {
             content.details = vec![knot_core::l10n::t_with("update_window.failed_detail",
                                                            &[("reason", &error.to_string())])];
             content.choices = vec![Choice::OpenReleasePage, Choice::Close];
+        }
+        UpdateState::InstallFailed(reason) => {
+            content.headline = knot_core::l10n::t("update_window.install_failed");
+            content.details = vec![knot_core::l10n::t_with("update_window.install_failed_detail",
+                                                           &[("version", &running),
+                                                             ("reason", reason)])];
+            content.choices = vec![Choice::OpenReleasePage, Choice::Close];
+        }
+        UpdateState::Preparing(checked) => {
+            let version = checked.manifest.version.to_string();
+            content.headline =
+                knot_core::l10n::t_with("update_window.preparing", &[("version", &version)]);
+            content.details = vec![knot_core::l10n::t("update_window.preparing_detail")];
+        }
+        UpdateState::Ready { checked, staged } => {
+            let version = staged.version.to_string();
+            content.headline =
+                knot_core::l10n::t_with("update_window.ready", &[("version", &version)]);
+            content.details = vec![knot_core::l10n::t("update_window.ready_detail")];
+            content.notes_url = Some(checked.manifest.notes_url.clone());
+            content.choices = vec![Choice::Restart, Choice::RemindLater];
         }
         UpdateState::Available(checked) => {
             let Decision::Available(offer) = &checked.decision
