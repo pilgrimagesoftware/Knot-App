@@ -9,7 +9,7 @@ it back and editing it (#561). Recall does that in one action.
 ## What Changes
 
 - **Recall** on the user's most recent prompt: a control on that prompt while
-  its turn runs, **Edit > Recall Prompt**, and ⌥⌘Z (Ctrl+Alt+Z off macOS).
+  its turn runs, **Edit > Recall Prompt**, and ⌥⌘Z (Ctrl+Shift+R off macOS).
 - For a prompt whose turn is running, Recall stops the turn the same way Stop
   does (`session/cancel`), then puts what the user wrote back in the composer,
   with its attachments as chips again and the caret at the end.

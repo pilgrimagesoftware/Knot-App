@@ -52,6 +52,16 @@ locations SHALL launch even when the app was not launched from a shell.
 variable. Install commands run for an adapter that declares an install
 method SHALL run under the same merged search path.
 
+An adapter the system installs SHALL be installed into an npm prefix the
+system owns, in the user's application-data directory, and never into the
+package manager's global prefix, which may be owned by another user (#558).
+That prefix's `bin` directory SHALL come first on the merged search path, so
+an installed or updated adapter is the one launched, while an adapter
+installed elsewhere on the search path SHALL still launch without an
+install. The system SHALL NOT elevate privileges to install. When the
+package manager itself is not found, the error SHALL name it and say to
+install it.
+
 #### Scenario: Panel-mode agent with no adapter
 - **WHEN** an agent is in Panel view mode but its agent type has no
   registered ACP adapter
@@ -76,6 +86,23 @@ method SHALL run under the same merged search path.
   adapter declares an install method
 - **THEN** the install command runs with the same merged search path, so a
   package manager itself installed in a standard location is found
+
+#### Scenario: Global package prefix not writable
+- **WHEN** an adapter's binary is not found and npm's global prefix is owned
+  by root (a distribution's packaged Node.js)
+- **THEN** the adapter is installed into the system's own prefix and the
+  adapter subprocess starts from that prefix's `bin` directory
+
+#### Scenario: Adapter already installed globally
+- **WHEN** an adapter's binary is already on the merged search path outside
+  the system's prefix
+- **THEN** it launches from there and nothing is installed
+
+#### Scenario: Package manager missing
+- **WHEN** an adapter's binary is not found and `npm` is not on the merged
+  search path
+- **THEN** the connection fails with an error naming `npm` and saying to
+  install Node.js, rather than a spawn error
 
 ### Requirement: Adapter-carried MCP and registration
 For an agent launched via its ACP adapter, MCP server configuration and

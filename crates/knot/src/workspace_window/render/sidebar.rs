@@ -94,6 +94,10 @@ impl WorkspaceWindow {
                                 is_running,
                                 schedule_line,
                                 idle_line, })| {
+                       // What the dot and its tooltip show: a stopped agent
+                       // reads "Not running", not the state it last had
+                       // (#559), by the same measure that dims its row.
+                       let state = crate::app_state::ShownState::of(state, is_running);
                        let hint = hints.as_ref()
                                        .and_then(|hints| hints.agent(index))
                                        .map(str::to_owned);
@@ -198,13 +202,14 @@ impl WorkspaceWindow {
                             })
                             .map(|row| mark_selected_row(row, selected, index))
                             // A stopped agent's row is dimmed as a whole, so a
-                            // workspace of mixed agents reads at a glance. The
-                            // state dot cannot carry this: its four values say what
-                            // a *running* agent is doing, and none of them means
-                            // "not running at all". Selection still highlights the
-                            // row underneath, so the selected-but-stopped agent
-                            // whose pane shows the stopped placeholder is still
-                            // visibly the selected one.
+                            // workspace of mixed agents reads at a glance. Its
+                            // dot turns grey and says "Not running" (#559), but
+                            // a dot is too small to carry this alone, and the
+                            // dim reaches the name and lines too. Selection
+                            // still highlights the row underneath, so the
+                            // selected-but-stopped agent whose pane shows the
+                            // stopped placeholder is still visibly the selected
+                            // one.
                             .when(!is_running, |row| row.opacity(0.45))
                             // The compact row hides the name and the status lines,
                             // so they become the row's tooltip - otherwise an avatar

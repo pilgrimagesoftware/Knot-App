@@ -28,7 +28,7 @@ pub(super) struct ExpandedAgentRow {
     pub(super) avatar:        String,
     pub(super) name:          String,
     pub(super) folder_name:   String,
-    pub(super) state:         knot_agents::AgentState,
+    pub(super) state:         crate::app_state::ShownState,
     pub(super) idle_since:    Option<std::time::SystemTime>,
     pub(super) input_reason:  Option<String>,
     pub(super) session_limit: Option<knot_agents::SessionLimit>,

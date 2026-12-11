@@ -100,13 +100,13 @@ fn a_fixed_shortcut_cannot_be_taken() {
 }
 
 /// Collapse All Tool Calls' fixed key (#488) is taken like any other, as ⌥⌘C on
-/// macOS and Ctrl+Alt+C elsewhere.
+/// macOS and Ctrl+Shift+T elsewhere.
 #[test]
 fn the_collapse_all_tool_calls_key_cannot_be_taken() {
-    let candidate =
-        Resolved::defaults().with_chord(Shortcut::FocusAgentInput, chord("secondary-alt-c"));
+    let candidate = Resolved::defaults().with_chord(Shortcut::FocusAgentInput,
+                                                    chord(crate::consts::COLLAPSE_ALL_CHORD));
     assert_eq!(validate(&candidate, Shortcut::FocusAgentInput),
-               Err(Rejection::Conflict { chord:  chord("secondary-alt-c"),
+               Err(Rejection::Conflict { chord:  chord(crate::consts::COLLAPSE_ALL_CHORD),
                                          holder: knot_core::l10n::t("menu.view.collapse_all_tool_calls"), }));
 }
 
@@ -259,4 +259,72 @@ fn every_label_key_resolves() {
     for key in keys {
         assert_ne!(knot_core::l10n::t(key), key, "{key} does not resolve");
     }
+}
+
+/// Whether `AltGr` can type this chord. Windows delivers `AltGr` as Ctrl+Alt,
+/// so Ctrl+Alt with a printable key, Shift or not, is a character on some
+/// layout (`AltGr`+Z is `ż` on Polish) and the binding would fire mid-word
+/// (#568).
+fn typed_by_altgr(chord: &Chord) -> bool {
+    chord.modifiers.control && chord.modifiers.alt && chord.key.chars().count() == 1
+}
+
+#[test]
+fn no_fixed_chord_is_ctrl_alt_with_a_printable_key_off_macos() {
+    // Both spellings, whatever the host: a macOS run checks the Linux and
+    // Windows one too.
+    for platform_chord in crate::consts::PLATFORM_CHORDS {
+        let other = chord(platform_chord.other);
+        assert!(!typed_by_altgr(&other),
+                "{} is typed by AltGr on Windows",
+                platform_chord.other);
+    }
+}
+
+#[test]
+fn no_bound_or_default_chord_is_typed_by_altgr() {
+    let mut chords: Vec<Chord> = taken_chords().into_iter().map(|(chord, _)| chord).collect();
+    chords.extend(Shortcut::ALL.iter()
+                               .filter_map(|shortcut| shortcut.default_chord()));
+    for shortcut in Shortcut::ALL {
+        if let Some(modifiers) = shortcut.default_modifiers() {
+            chords.push(Chord::new(modifiers, "1"));
+        }
+    }
+    for chord in chords {
+        assert!(!typed_by_altgr(&chord),
+                "{} is typed by AltGr on Windows",
+                chord.to_gpui());
+    }
+}
+
+/// `PLATFORM_CHORDS` is a hand-kept list, so a new `PlatformChord` left out
+/// of it would skip the `AltGr` check on a macOS run. Count the definitions in
+/// the crate's source instead of trusting the list.
+#[test]
+fn every_platform_chord_is_in_the_checked_list() {
+    // Split so this file does not count itself.
+    const DEFINITION: &str = concat!("PlatformChord", " { macos:");
+    fn count_in(dir: &std::path::Path) -> usize {
+        let entries = std::fs::read_dir(dir).expect("the crate's source is readable");
+        entries.map(|entry| entry.expect("a readable directory entry").path())
+               .map(|path| {
+                   if path.is_dir() {
+                       count_in(&path)
+                   }
+                   else if path.extension().is_some_and(|ext| ext == "rs") {
+                       std::fs::read_to_string(&path).expect("a readable source file")
+                                                     .matches(DEFINITION)
+                                                     .count()
+                   }
+                   else {
+                       0
+                   }
+               })
+               .sum()
+    }
+    let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    assert_eq!(count_in(&source),
+               crate::consts::PLATFORM_CHORDS.len(),
+               "a PlatformChord is missing from PLATFORM_CHORDS");
 }

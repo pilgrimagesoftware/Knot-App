@@ -13,6 +13,11 @@ pub const AGENTS_FILE: &str = "agents.json";
 /// Created with owner-only permissions.
 pub const MCP_CLIENT_TOKEN_FILE: &str = "mcp-client-token";
 
+/// The directory, under the application-data directory, that npm-published
+/// ACP adapters are installed into as an npm prefix (#558). Knot owns it, so
+/// an install never needs write access to npm's global prefix.
+pub const ADAPTER_PREFIX_DIR: &str = "adapters";
+
 /// The saved-workspaces collection.
 pub const WORKSPACES_FILE: &str = "workspaces.json";
 

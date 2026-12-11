@@ -6,14 +6,14 @@ use knot_agents::AgentState;
 use super::{CompactTooltip, compact_tooltip};
 
 fn tooltip(state: AgentState, status: &str) -> CompactTooltip {
-    CompactTooltip { name: "Builder".into(),
-                     state,
-                     idle_since: None,
-                     input_reason: None,
+    CompactTooltip { name:          "Builder".into(),
+                     state:         crate::app_state::ShownState::Live(state),
+                     idle_since:    None,
+                     input_reason:  None,
                      session_limit: None,
-                     is_shell: false,
-                     status: status.into(),
-                     scheduling: Vec::new() }
+                     is_shell:      false,
+                     status:        status.into(),
+                     scheduling:    Vec::new(), }
 }
 
 #[test]
@@ -32,10 +32,11 @@ fn the_name_then_the_state_then_the_status_line() {
 fn the_state_is_worded_as_the_dot_words_it() {
     let mut waiting = tooltip(AgentState::Input, "");
     waiting.input_reason = Some("Allow `rm -rf build`?".into());
-    let expected = crate::app_state::state_tooltip(AgentState::Input,
-                                                   None,
-                                                   Some("Allow `rm -rf build`?"),
-                                                   None);
+    let expected =
+        crate::app_state::state_tooltip(crate::app_state::ShownState::Live(AgentState::Input),
+                                        None,
+                                        Some("Allow `rm -rf build`?"),
+                                        None);
     assert_eq!(compact_tooltip(&waiting), format!("Builder\n{expected}"));
 }
 

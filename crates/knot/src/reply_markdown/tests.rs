@@ -141,3 +141,44 @@ fn a_span_line_indented_three_spaces_is_set_apart() {
     assert_eq!(own_line_code_spans("text\n   `rule`\nmore"),
                "text\n\n   `rule`\n\nmore");
 }
+
+/// #579: a line that starts with a backtick and ends inside a multi-byte
+/// char cut that char when the closing run was sliced off by byte count,
+/// which aborted the app on the render path. Each is returned unchanged.
+#[test]
+fn a_line_ending_in_a_multi_byte_char_does_not_panic() {
+    for line in ["`a é", "`😀", "``é", "`─", "— `x`", "`x`—", "   `★", "```é", "~~~😀", "`é` é"]
+    {
+        for source in [line.to_owned(), format!("text\n{line}\nmore\n")] {
+            assert!(matches!(own_line_code_spans(&source), std::borrow::Cow::Borrowed(_)),
+                    "{source:?} changed to {:?}",
+                    own_line_code_spans(&source));
+        }
+    }
+}
+
+/// Non-ASCII inside a span still makes it a span of its own.
+#[test]
+fn a_span_holding_multi_byte_chars_is_set_apart() {
+    assert_eq!(own_line_code_spans("text\n`é`\nmore"),
+               "text\n\n`é`\n\nmore");
+    assert_eq!(own_line_code_spans("text\n``😀 ` ★``\nmore"),
+               "text\n\n``😀 ` ★``\n\nmore");
+}
+
+proptest::proptest! {
+    /// No reply text panics the render path, whatever it holds (#579).
+    #[test]
+    fn any_text_is_handled_without_panicking(text in "(\\PC|[`~ \t\n\r]){0,64}") {
+        let _ = own_line_code_spans(&text);
+    }
+
+    /// Lines built around backtick runs and multi-byte chars, the shapes the
+    /// span and fence checks slice, are handled without panicking.
+    #[test]
+    fn backtick_lines_are_handled_without_panicking(
+        lines in proptest::collection::vec("[ \t]{0,5}[`~]{0,4}[a é😀─`~]{0,6}[`~]{0,4}[ é]{0,2}", 1..8)
+    ) {
+        let _ = own_line_code_spans(&lines.join("\n"));
+    }
+}
