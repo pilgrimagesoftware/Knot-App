@@ -203,9 +203,12 @@ replayed old manifest.
    renaming it re-runs the identifier, version and code-signature checks from step 4 (the expected version
    is passed by the parent and must be strictly newer than its own). Any failure leaves both bundles
    untouched. The helper waits for the parent to exit
-   (30 s cap), renames `Knot.app` to `.Knot.app.previous`, renames the staged bundle into place, starts
-   it with `open`, and deletes the previous bundle. If the second rename fails, it renames the previous
-   bundle back and starts that. The old binary is the helper, so the argument contract never crosses
+   (30 s cap), then exchanges the staged bundle and `Knot.app` in one `renamex_np(RENAME_SWAP)` call,
+   so there's never a moment with no `Knot.app` and nothing to roll back: the old bundle ends up in the
+   staging folder, which is deleted. It starts the new copy with `open`. On a volume without swap support
+   (`ENOTSUP`: HFS+, some network and FAT volumes) it falls back to two renames: `Knot.app` to
+   `.Knot.app.previous`, then the staged bundle into place, deleting the previous bundle afterwards. If
+   the second rename fails, it renames the previous bundle back and starts that. The old binary is the helper, so the argument contract never crosses
    versions. The running executable's inode survives the rename on macOS. The helper writes its outcome
    to `update-result.json` in Knot's data folder. On the next launch Knot reads it, logs it, and shows a
    failure if there was one.

@@ -6,10 +6,15 @@
 //! (not a symlink) named `.<bundle>.update-*` directly beside the running
 //! bundle, owned by this user and closed to everyone else. The identifier,
 //! version and signature checks run again after Knot has exited, right
-//! before the first rename. Every refusal leaves both bundles untouched.
+//! before the swap. Every refusal leaves both bundles untouched.
+//!
+//! The swap is one `renamex_np(RENAME_SWAP)`, so there's no moment with no
+//! `Knot.app`. On a volume without swap support (not APFS) it falls back to
+//! two renames, rolling the first back if the second fails.
 
-use std::ffi::OsString;
+use std::ffi::{CString, OsString};
 use std::io;
+use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -89,14 +94,14 @@ fn malformed() -> UpdateError {
 /// [`UpdateError::BadStaging`] for an untrusted staging folder;
 /// [`UpdateError::BundleMismatch`] or [`UpdateError::CodeSignature`] if the
 /// staged bundle no longer passes; [`UpdateError::StillRunning`] if Knot
-/// didn't exit in time; [`UpdateError::Io`] if a rename failed (after
-/// rolling back).
+/// didn't exit in time; [`UpdateError::Io`] if the swap or a rename failed
+/// (after rolling back).
 pub fn finish(args: &FinishArgs, running: &Path, running_version: &Version) -> Result<()> {
     let wait = Wait { limit: FINISH_WAIT,
                       poll:  FINISH_POLL, };
-    finish_with(args, running, running_version, wait, &mut |from, to| {
-        std::fs::rename(from, to)
-    })
+    let moves = Moves { swap:   &mut swap,
+                        rename: &mut |from, to| std::fs::rename(from, to), };
+    finish_with(args, running, running_version, wait, moves)
 }
 
 /// How long to wait for the quitting copy, and how often to look.
@@ -106,10 +111,18 @@ pub(crate) struct Wait {
     pub(crate) poll:  Duration,
 }
 
-type Rename<'a> = &'a mut dyn FnMut(&Path, &Path) -> io::Result<()>;
+type Move<'a> = &'a mut dyn FnMut(&Path, &Path) -> io::Result<()>;
+
+/// The filesystem moves the swap is made of; tests substitute failing ones.
+pub(crate) struct Moves<'a> {
+    /// Exchanges two paths atomically ([`swap`]).
+    pub(crate) swap:   Move<'a>,
+    /// `rename(2)`, for the fallback.
+    pub(crate) rename: Move<'a>,
+}
 
 pub(crate) fn finish_with(args: &FinishArgs, running: &Path, running_version: &Version,
-                          wait: Wait, rename: Rename<'_>)
+                          wait: Wait, moves: Moves<'_>)
                           -> Result<()> {
     let (parent, name) = staging::split(running)?;
     let staged = trusted_bundle(&args.staging, parent, name)?;
@@ -126,16 +139,39 @@ pub(crate) fn finish_with(args: &FinishArgs, running: &Path, running_version: &V
     previous.push(PREVIOUS_SUFFIX);
     let previous = parent.join(previous);
     remove_leftover(&previous)?;
-    rename(running, &previous)?;
-    if let Err(error) = rename(&staged, running) {
-        rename(&previous, running)?;
-        return Err(error.into());
+    match (moves.swap)(&staged, running) {
+        // The old bundle is now inside the staging folder, removed below.
+        Ok(()) => {}
+        Err(error) if error.raw_os_error() == Some(libc::ENOTSUP) => {
+            let rename = moves.rename;
+            rename(running, &previous)?;
+            if let Err(error) = rename(&staged, running) {
+                rename(&previous, running)?;
+                return Err(error.into());
+            }
+        }
+        Err(error) => return Err(error.into()),
     }
     // Best effort: the new copy is in place either way, and a leftover is
     // removed by the next update.
     drop(std::fs::remove_dir_all(&previous));
     drop(std::fs::remove_dir_all(&args.staging));
     Ok(())
+}
+
+/// Exchanges `a` and `b` in one step: each path names what the other did.
+/// Fails with `ENOTSUP` on a volume that can't swap.
+fn swap(a: &Path, b: &Path) -> io::Result<()> {
+    let a = CString::new(a.as_os_str().as_bytes())?;
+    let b = CString::new(b.as_os_str().as_bytes())?;
+    // SAFETY: both pointers are NUL-terminated strings owned by `a` and `b`,
+    // which outlive the call; `renamex_np` only reads them.
+    if unsafe { libc::renamex_np(a.as_ptr(), b.as_ptr(), libc::RENAME_SWAP) } == 0 {
+        Ok(())
+    }
+    else {
+        Err(io::Error::last_os_error())
+    }
 }
 
 /// The bundle inside `staging`, if `staging` is one this user's Knot made
