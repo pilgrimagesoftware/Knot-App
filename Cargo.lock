@@ -4571,6 +4571,7 @@ dependencies = [
  "libc",
  "minisign-verify",
  "parking_lot 0.13.0",
+ "plist",
  "proptest",
  "semver",
  "serde",

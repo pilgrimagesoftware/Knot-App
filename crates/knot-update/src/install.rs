@@ -5,8 +5,19 @@
 //! runner; the bundle checks and the helper need `codesign` and exist on
 //! macOS only. Linux and Windows only announce updates (D8).
 
+#[cfg(target_os = "macos")]
+pub mod bundle;
+#[cfg(target_os = "macos")]
+pub mod prepare;
 pub mod staging;
 pub mod unpack;
 
+#[cfg(all(test, target_os = "macos"))]
+mod test_bundle;
+
+#[cfg(target_os = "macos")]
+pub use bundle::{Expected, check};
+#[cfg(target_os = "macos")]
+pub use prepare::{Prepared, prepare};
 pub use staging::Staging;
 pub use unpack::unpack;
