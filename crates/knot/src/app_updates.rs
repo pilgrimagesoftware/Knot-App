@@ -15,6 +15,8 @@ mod check;
 mod log;
 mod state;
 
+#[cfg(test)]
+pub(crate) use check::start_checking_for_test;
 pub(crate) use check::{Trigger, check_now, install, skip_version};
 pub(crate) use state::{AppUpdates, UpdateState};
 

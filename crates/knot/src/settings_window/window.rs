@@ -131,6 +131,8 @@ pub(crate) fn open_settings_window(handle: &Rc<RefCell<Option<AnyWindowHandle>>>
                                                       crate::adapter_updates::init(cx);
                                                       cx.observe_global::<crate::adapter_updates::AdapterUpdates>(|_, cx| cx.notify())
                                                   },
+                                                  _app_updates_observation:
+                                                      cx.observe_global::<crate::app_updates::AppUpdates>(|_, cx| cx.notify()),
                                                   runtime:
                                                       crate::window_runtime::WindowRuntime::new()
                                                           .expect("failed to start settings window runtime") }
@@ -265,6 +267,9 @@ pub(crate) struct SettingsWindow {
     /// Repaints the window when an adapter check lands, from the
     /// background or another window (#367).
     pub(super) _adapter_updates_observation:          gpui_kit::Subscription,
+    /// Repaints the General tab's Check Now when an update check starts or
+    /// ends (#9).
+    pub(super) _app_updates_observation:              gpui_kit::Subscription,
     pub(super) adapter_update:
         std::collections::BTreeMap<String, super::panes::coding_adapter::AdapterUpdateState>,
     /// Runs the Coding tab's adapter check and install. Both spawn `npm`

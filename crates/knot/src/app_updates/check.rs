@@ -202,3 +202,11 @@ fn persist(cx: &App, change: impl FnMut(&mut knot_core::Settings)) {
         log::line(format_args!("saving the update settings failed: {error}"));
     }
 }
+
+/// Puts the updater in the middle of a check, for other modules' tests of
+/// what a running check disables.
+#[cfg(test)]
+pub(crate) fn start_checking_for_test(cx: &mut App) {
+    init(cx, Version::new(1, 46, 1), None);
+    set_state(cx, UpdateState::Checking);
+}
