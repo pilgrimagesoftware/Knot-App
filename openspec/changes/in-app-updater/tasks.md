@@ -63,7 +63,7 @@
 ## 3. App: checks, announcements, settings, menu
 
 - [ ] 3.1 `crates/knot/src/app_updates.rs` global with the D10 state enum, scheduler (first-check delay, 24 h interval, constants in `consts/integrations.rs`), results through `repaint_poll_tick`; verify tests with a fake feed: check after the delay, failure retried next interval, no request while the setting is off
-- [ ] 3.2 Persisted settings `auto_check_updates` (default true), `skipped_update_version`, `announced_update_version`; verify settings-persistence tests for defaults, round-trip, and a pre-existing store without the keys
+- [x] 3.2 Persisted settings `auto_check_updates` (default true), `skipped_update_version`, `announced_update_version`; verify settings-persistence tests for defaults, round-trip, and a pre-existing store without the keys
 - [ ] 3.3 Announce-once notification, skip logic, and security override (a security update is announced even when skipped); verify tests for every `app-updates` scenario under "announced once", "skip", and "security updates"
 - [ ] 3.4 Knot > Check for Updates… after About Knot (macOS), disabled while busy; verify the app-menu tests for placement, no key equivalent, and disabled state
 - [ ] 3.5 Settings General → Updates section (switch + Check Now) after Notifications; update the existing "four sections" test to five; verify the settings-ui tests

@@ -107,6 +107,15 @@ pub struct Settings {
     #[serde(rename = "sourceBaseFolderInitialized")]
     pub source_folder_detected:         bool,
     pub desktop_notifications_enabled:  bool,
+    /// Check the release feed shortly after launch and then daily. On by
+    /// default. See `openspec/changes/in-app-updater` (`app-updates`).
+    pub auto_check_updates:             bool,
+    /// The Knot version the user chose Skip This Version for: no longer
+    /// announced unless it is a security update.
+    pub skipped_update_version:         Option<String>,
+    /// The newest Knot version already announced, so a version is announced
+    /// once across restarts.
+    pub announced_update_version:       Option<String>,
     pub markdown_font_size:             i32,
     pub agent_commands:                 BTreeMap<String, String>,
     pub agent_options:                  BTreeMap<String, String>,
@@ -205,6 +214,9 @@ impl Default for Settings {
                source_base_folder:             String::new(),
                source_folder_detected:         false,
                desktop_notifications_enabled:  true,
+               auto_check_updates:             true,
+               skipped_update_version:         None,
+               announced_update_version:       None,
                markdown_font_size:             MARKDOWN_FONT_SIZE_DEFAULT,
                agent_commands:                 BTreeMap::new(),
                agent_options:                  BTreeMap::new(),
