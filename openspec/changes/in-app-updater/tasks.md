@@ -79,7 +79,7 @@
 - [x] 4.4 Install and Restart through the normal quit path (quit warning honoured; cancel leaves everything untouched); verify a test that cancelling the quit warning leaves staging and the bundle unchanged
 - [x] 4.5 `--finish-update <staging> --wait-pid <pid>` helper mode handled before the UI starts: accept only a canonical `<bundle parent>/.Knot.app.update-*` path owned by the user and not a symlink, re-run 4.3's checks right before renaming, wait (30 s cap), two renames with rollback, `open`, delete the previous bundle, write `update-result.json`; next launch reads and reports it; verify tests on temp bundles for success, failure of the second rename (rollback), the parent never exiting (timeout, no swap), a path outside the bundle parent, a symlinked staging dir, and a staged bundle altered after verification (all refused, nothing renamed)
 - [ ] 4.6 Verify on a real install that an in-app update leaves no `com.apple.quarantine` attribute (`xattr -l`) and the new version launches without a Gatekeeper prompt; record the result in the PR
-- [ ] 4.7 Docs: `docs/site/latest/install.md` and README gain "Updating" (in-app, Homebrew → `brew upgrade --cask knot-ai`, Linux/Windows → release page) and the ad-hoc TCC re-prompt caveat; verify the docs build and links resolve
+- [x] 4.7 Docs: `docs/site/latest/install.md` and README gain "Updating" (in-app, Homebrew → `brew upgrade --cask knot-ai`, Linux/Windows → release page) and the ad-hoc TCC re-prompt caveat; verify the docs build and links resolve
 
 ## 5. End-to-end
 

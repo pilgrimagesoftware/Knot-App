@@ -51,6 +51,26 @@ codesign --force --deep --sign - "/Applications/Knot.app"
 
 Run these commands only for a Knot app you downloaded from the project's release page. If Gatekeeper still blocks the app, confirm its path and repeat the commands against that path.
 
+## Updating
+
+Knot checks for a new release about a minute after launch and then once a day. To check yourself, choose **Knot > Check for Updates…**, or **Check Now** under **Settings > General > Updates**. Turn off **Automatically check for updates** there to stop the daily check; a check you start yourself still runs.
+
+A new version is announced once, with a desktop notification if notifications are on. **Skip This Version** stops the announcements for that version. Security updates are always announced, can't be skipped, and list the advisories that affect your version. Every check is recorded in Knot's log.
+
+Every update is verified before Knot offers it: the release feed is signed, and the download must match the size and SHA-256 digest the feed lists. Until a release publishes a signed feed, Knot reports that no update information is published yet.
+
+How Knot updates depends on how you installed it:
+
+| Installed from | How to update |
+|---|---|
+| Release download, macOS | Choose **Install Update**. Knot downloads and verifies the new version beside `Knot.app`, then offers **Install and Restart**. Knot quits as usual (including the warning about agents that are still working), replaces `Knot.app`, and opens the new version. |
+| Homebrew | Run `brew upgrade --cask knot-ai`. The update window shows the command with a button that copies it. Knot doesn't replace a Homebrew install itself. |
+| Linux or Windows archive | Choose **Download…** to open the release page, then download and extract the new archive as in [Download a release](#download-a-release). |
+
+On macOS, Knot can only replace itself if you can write to the folder that holds `Knot.app` and to `Knot.app` itself. If you can't, it downloads nothing and offers the release page instead. If any step fails, the copy you're running stays as it was.
+
+An in-app update doesn't add the quarantine attribute, so the [quarantine steps](#macos-quarantine-and-signing) aren't needed again. Release builds are ad-hoc signed, though, and macOS ties privacy permissions such as Local Network access to the exact build of an ad-hoc signed app. After each update macOS may ask for those permissions again. Allow them as you did the first time.
+
 ## Build from source
 
 Source builds are supported on macOS, Ubuntu and Windows. Install the Rust version in `rust-toolchain.toml`, Git 2.30 or newer, a supported GPUI-Kit desktop environment, and at least one coding CLI such as Claude Code, Codex, Gemini CLI, GitHub Copilot, or OpenCode.
