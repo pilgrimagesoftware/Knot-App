@@ -32,6 +32,15 @@ pub(crate) const ADAPTER_UPDATE_CHECK_INTERVAL: Duration = Duration::from_secs(2
 /// agent id, so a click only brings Knot forward.
 pub(crate) const ADAPTER_UPDATE_NOTIFICATION_TAG_PREFIX: &str = "adapter-update:";
 
+/// How long after launch Knot first checks its own release feed
+/// (`openspec/changes/in-app-updater`, D10).
+pub(crate) const APP_UPDATE_FIRST_CHECK_DELAY: Duration = Duration::from_secs(60);
+/// How often Knot checks its release feed after that.
+pub(crate) const APP_UPDATE_CHECK_INTERVAL: Duration = Duration::from_secs(24 * 60 * 60);
+/// The tag of the "Knot update available" notification. Not an agent id,
+/// so a click only brings Knot forward.
+pub(crate) const APP_UPDATE_NOTIFICATION_TAG: &str = "app-update";
+
 /// The longest Knot-Library new-file address handed to the browser (#43).
 /// GitHub refuses a much longer one, so past this the file goes to the
 /// clipboard and the page opens empty.

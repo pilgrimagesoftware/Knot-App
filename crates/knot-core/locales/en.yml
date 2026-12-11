@@ -1107,6 +1107,11 @@ pull_requests:
 adapter_updates:
   notification_title: "Knot - Adapter update"
   notification_body: "%{adapter} %{version} is available. Update it in Settings > Coding."
+app_updates:
+  notification_title: "Knot update available"
+  notification_body: "Knot %{version} is available. Choose Check for Updates… to install it."
+  notification_security_title: "Knot security update"
+  notification_security_body: "Knot %{version} fixes a security issue in your version. Choose Check for Updates… to install it."
 mcp_server:
   failure_title: "Knot - MCP server"
   failure_body: "The MCP server is not running. Agents cannot reach Knot until it recovers."

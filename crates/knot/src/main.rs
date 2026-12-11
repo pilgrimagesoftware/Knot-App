@@ -16,6 +16,7 @@ mod app_bootstrap;
 mod app_log;
 mod app_state;
 mod app_support;
+mod app_updates;
 mod appearance;
 mod autopilot_decision_sheet;
 mod broadcast_sheet;
