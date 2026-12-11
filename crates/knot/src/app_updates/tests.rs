@@ -18,6 +18,7 @@ use super::state::{AppUpdates, Checker, UpdateState};
 use crate::consts::{APP_UPDATE_CHECK_INTERVAL, APP_UPDATE_FIRST_CHECK_DELAY};
 
 mod install;
+mod logging;
 
 const MANIFEST: &[u8] = include_bytes!("../../../knot-update/tests/fixtures/latest.json");
 const GHSA: &str = "GHSA-2c4v-9wx8-q3mp";

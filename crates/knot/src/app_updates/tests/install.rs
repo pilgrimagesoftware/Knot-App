@@ -10,6 +10,7 @@ use gpui_kit::{
 use knot_agents::{AgentState, AgentStore, CreateOptions};
 
 use super::*;
+use crate::app_updates::log::take_for_test;
 use crate::app_updates::replace::{install_and_restart, prepare_install};
 use crate::app_updates::state::{Installer, Staged};
 use crate::quit_guard::QuitGuard;
@@ -82,6 +83,8 @@ fn install_stages_the_offer_and_is_busy_meanwhile(cx: &mut TestAppContext) {
     assert!(cx.update(|cx| cx.global::<AppUpdates>().busy()));
     cx.run_until_parked();
     assert!(matches!(state(cx), UpdateState::Ready { staged, .. } if staged.version == v("1.47.0")));
+    assert!(take_for_test().iter()
+                           .any(|line| line.starts_with("1.47.0 is staged")));
     assert!(!cx.update(|cx| cx.global::<AppUpdates>().may_check()),
             "a check would forget the staged update");
 }
@@ -92,6 +95,8 @@ fn a_refused_install_reports_why(cx: &mut TestAppContext) {
     let _harness = offering(cx, FakeInstaller::new(Err(refused)));
     prepare(cx);
     assert!(matches!(state(cx), UpdateState::InstallFailed(reason) if reason.contains("/Applications")));
+    assert!(take_for_test().iter()
+                           .any(|line| line.starts_with("the install failed")));
 }
 
 #[gpui_kit::test]
@@ -102,6 +107,7 @@ fn restarting_with_nothing_working_starts_the_helper(cx: &mut TestAppContext) {
     prepare(cx);
     cx.update(install_and_restart);
     assert_eq!(installer.launched.lock().len(), 1);
+    assert!(take_for_test().contains(&"restarting into 1.47.0".to_owned()));
 }
 
 #[gpui_kit::test]
@@ -114,6 +120,8 @@ fn a_helper_that_wont_start_keeps_knot_running(cx: &mut TestAppContext) {
     prepare(cx);
     cx.update(install_and_restart);
     assert!(matches!(state(cx), UpdateState::InstallFailed(_)));
+    assert!(take_for_test().iter()
+                           .any(|line| line.contains("didn't start")));
 }
 
 struct Blank;
