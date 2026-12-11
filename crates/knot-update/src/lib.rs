@@ -17,6 +17,7 @@
 
 pub mod consts;
 pub mod decision;
+pub mod download;
 pub mod error;
 pub mod feed;
 pub mod http;
@@ -29,6 +30,7 @@ pub mod transport;
 mod test_support;
 
 pub use decision::{Decision, Offer, decide};
+pub use download::download;
 pub use error::{NetworkError, Result, UpdateError};
 pub use feed::{CheckOutcome, Checked, Feed, FeedUrls, NotPublished};
 pub use http::HttpTransport;
