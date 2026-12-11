@@ -8,7 +8,10 @@
 #[cfg(target_os = "macos")]
 pub mod bundle;
 #[cfg(target_os = "macos")]
+pub mod finish;
+#[cfg(target_os = "macos")]
 pub mod prepare;
+pub mod report;
 pub mod staging;
 pub mod unpack;
 
@@ -18,6 +21,9 @@ mod test_bundle;
 #[cfg(target_os = "macos")]
 pub use bundle::{Expected, check};
 #[cfg(target_os = "macos")]
+pub use finish::{FinishArgs, finish};
+#[cfg(target_os = "macos")]
 pub use prepare::{Prepared, prepare};
+pub use report::Report;
 pub use staging::Staging;
 pub use unpack::unpack;
