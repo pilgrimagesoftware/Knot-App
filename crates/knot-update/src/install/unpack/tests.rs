@@ -13,6 +13,12 @@ enum Entry<'a> {
     Dir(&'a str),
     Link(&'a str, &'a str),
     Fifo(&'a str),
+    /// A hardlink to an absolute path.
+    Hardlink(&'a str, &'a str),
+    /// A file or folder whose header grants everyone write access.
+    Open(&'a str, EntryType),
+    /// A file whose header declares `u64` bytes but carries no body.
+    Huge(&'a str, u64),
 }
 
 fn header(name: &str, kind: EntryType, size: u64) -> tar::Header {
@@ -43,6 +49,17 @@ fn archive(entries: &[Entry<'_>]) -> (tempfile::TempDir, PathBuf, PathBuf) {
                 (header, &[])
             }
             Entry::Fifo(name) => (header(name, EntryType::Fifo, 0), &[]),
+            Entry::Hardlink(name, target) => {
+                let mut header = header(name, EntryType::Link, 0);
+                header.as_old_mut().linkname[..target.len()].copy_from_slice(target.as_bytes());
+                (header, &[])
+            }
+            Entry::Open(name, kind) => {
+                let mut header = header(name, kind, 0);
+                header.set_mode(0o777);
+                (header, &[])
+            }
+            Entry::Huge(name, size) => (header(name, EntryType::Regular, size), &[]),
         };
         header.set_cksum();
         builder.append(&header, data).expect("append");
@@ -111,6 +128,42 @@ fn refuses_a_link_out_of_the_bundle() {
 #[test]
 fn refuses_special_files() {
     assert_refused(&[Entry::Dir("Knot.app/"), Entry::Fifo("Knot.app/pipe")]);
+}
+
+#[test]
+fn refuses_a_hardlink_even_inside_the_bundle() {
+    assert_refused(&[Entry::Dir("Knot.app/"),
+                     Entry::Hardlink("Knot.app/h", "/etc/passwd")]);
+    assert_refused(&[Entry::Dir("Knot.app/"),
+                     Entry::File("Knot.app/a", b"a"),
+                     Entry::Hardlink("Knot.app/h", "Knot.app/a")]);
+}
+
+#[test]
+fn refuses_an_entry_declaring_more_than_the_cap() {
+    // Refused from the header alone: there's no body to read.
+    let (root, result) = unpack_entries(&[Entry::Dir("Knot.app/"),
+                                          Entry::Huge("Knot.app/big", MAX_UNPACKED_BYTES + 1)]);
+
+    assert!(matches!(result, Err(UpdateError::BadArchive(_))),
+            "{result:?}");
+    assert!(!root.path().join("dest/Knot.app/big").exists());
+}
+
+#[test]
+fn nothing_unpacked_is_writable_by_others() {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let (_root, result) = unpack_entries(&[Entry::Open("Knot.app/", EntryType::Directory),
+                                           Entry::Open("Knot.app/file", EntryType::Regular)]);
+    let bundle = result.expect("unpacked");
+
+    for path in [bundle.clone(), bundle.join("file")] {
+        let mode = std::fs::metadata(&path).expect("metadata")
+                                           .permissions()
+                                           .mode();
+        assert_eq!(mode & 0o777, 0o755, "{}", path.display());
+    }
 }
 
 #[test]

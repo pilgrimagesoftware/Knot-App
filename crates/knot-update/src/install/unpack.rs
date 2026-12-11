@@ -16,11 +16,15 @@ use tar::EntryType;
 use crate::consts::MAX_UNPACKED_BYTES;
 use crate::error::{Result, UpdateError};
 
+/// Group and world write permission, cleared on every unpacked entry.
+const WRITE_BY_OTHERS: u32 = 0o022;
+
 /// Unpacks `archive` into `dest` and returns the bundle's path there.
 ///
 /// Every entry must sit under `bundle` (`Knot.app/...`) and be a file,
 /// folder or symlink; a symlink must point inside the bundle. Archives
-/// expanding past [`MAX_UNPACKED_BYTES`] are refused.
+/// expanding past [`MAX_UNPACKED_BYTES`] are refused. No entry is left
+/// writable by group or others.
 ///
 /// # Errors
 ///
@@ -51,6 +55,10 @@ pub fn unpack(archive: &Path, dest: &Path, bundle: &OsStr) -> Result<PathBuf> {
             return Err(UpdateError::BadArchive(format!("it unpacks to more than \
                                                         {MAX_UNPACKED_BYTES} bytes")));
         }
+        // Group and world write bits are dropped: once swapped in, the
+        // bundle must be writable only by its owner, whatever the archive
+        // says (the staging folder's 0700 only covers it until then).
+        entry.set_mask(WRITE_BY_OTHERS);
         if !entry.unpack_in(dest).map_err(bad)? {
             return Err(refused(&path, "it would land outside the staging folder"));
         }
@@ -76,6 +84,12 @@ fn check_path(path: &Path, bundle: &OsStr) -> Result<()> {
 
 /// A relative target that, resolved from the link's folder, stays inside the
 /// bundle.
+///
+/// The check is lexical: it doesn't follow a target through another link
+/// earlier in the archive (#595). That gap is backstopped by `unpack_in`,
+/// which won't write through a link it created, by the archive's signed
+/// digest, and by `codesign --strict`, which rejects a bundle whose links
+/// leave it.
 fn check_link(link: &Path, target: &Path) -> Result<()> {
     // Depth below the bundle of the folder holding the link: `Knot.app/a/l`
     // is at depth 1 (`a`).
