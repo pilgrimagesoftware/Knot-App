@@ -5,9 +5,13 @@
 //! [`MAX_REDIRECTS`] (design D2). Release assets redirect from
 //! `github.com` to `objects.githubusercontent.com`.
 
+use std::time::Duration;
+
 use semver::Version;
 
-use crate::consts::{CONNECT_TIMEOUT, MAX_REDIRECTS, REQUEST_TIMEOUT, RESPONSE_TIMEOUT};
+use crate::consts::{
+    CONNECT_TIMEOUT, DOWNLOAD_TIMEOUT, FEED_TIMEOUT, MAX_REDIRECTS, RESPONSE_TIMEOUT,
+};
 use crate::error::{NetworkError, Result};
 use crate::transport::{Body, Transport};
 
@@ -24,20 +28,28 @@ pub struct HttpTransport {
 }
 
 impl HttpTransport {
-    /// A transport for the running app, `app_version` in its user agent.
+    /// A transport for the feed's manifest and signature, `app_version` in
+    /// its user agent. Each request is cut off after [`FEED_TIMEOUT`].
     #[must_use]
-    pub fn new(app_version: &Version) -> Self {
-        Self::with_schemes(app_version, Schemes::HttpsOnly)
+    pub fn feed(app_version: &Version) -> Self {
+        Self::build(app_version, Schemes::HttpsOnly, FEED_TIMEOUT)
     }
 
-    fn with_schemes(app_version: &Version, schemes: Schemes) -> Self {
+    /// A transport for the app archive, `app_version` in its user agent.
+    /// Each request is cut off after [`DOWNLOAD_TIMEOUT`].
+    #[must_use]
+    pub fn download(app_version: &Version) -> Self {
+        Self::build(app_version, Schemes::HttpsOnly, DOWNLOAD_TIMEOUT)
+    }
+
+    fn build(app_version: &Version, schemes: Schemes, timeout: Duration) -> Self {
         let config = ureq::Agent::config_builder().max_redirects(0)
                                                   .http_status_as_error(false)
                                                   .https_only(schemes == Schemes::HttpsOnly)
                                                   .user_agent(format!("Knot/{app_version}"))
                                                   .timeout_connect(Some(CONNECT_TIMEOUT))
                                                   .timeout_recv_response(Some(RESPONSE_TIMEOUT))
-                                                  .timeout_global(Some(REQUEST_TIMEOUT))
+                                                  .timeout_global(Some(timeout))
                                                   .build();
         Self { agent: config.into(),
                schemes }

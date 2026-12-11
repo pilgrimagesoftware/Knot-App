@@ -5,12 +5,14 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Duration;
 
 use parking_lot::Mutex;
 use semver::Version;
 
 use super::HttpTransport;
 use super::redirect::{self, Schemes};
+use crate::consts::DOWNLOAD_TIMEOUT;
 use crate::error::{NetworkError, UpdateError};
 use crate::transport::Transport;
 
@@ -20,6 +22,9 @@ enum Reply {
     Ok(&'static str),
     Status(u16),
     Redirect(String),
+    /// Sends the head and part of the body, then stalls with the
+    /// connection open.
+    Stall,
 }
 
 /// Serves `route(path)` on a loopback port; counts requests and keeps the
@@ -70,13 +75,18 @@ fn serve(stream: TcpStream, route: &impl Fn(&str) -> Reply, last: &Mutex<String>
     }
     let path = request.split_whitespace().nth(1).unwrap_or("/").to_owned();
     *last.lock() = request;
-    let response = match route(&path) {
+    let reply = route(&path);
+    let stall = matches!(reply, Reply::Stall);
+    let response = match reply {
         Reply::Ok(body) => {
             format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
                     body.len())
         }
         Reply::Status(code) => {
             format!("HTTP/1.1 {code} X\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+        }
+        Reply::Stall => {
+            "HTTP/1.1 200 OK\r\nContent-Length: 1000\r\nConnection: close\r\n\r\npartial".to_owned()
         }
         Reply::Redirect(location) => {
             format!("HTTP/1.1 302 Found\r\nLocation: {location}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
@@ -85,10 +95,16 @@ fn serve(stream: TcpStream, route: &impl Fn(&str) -> Reply, last: &Mutex<String>
     let mut stream = reader.into_inner();
     stream.write_all(response.as_bytes())
           .expect("write response");
+    if stall {
+        // Hold the socket open with the body unfinished.
+        std::thread::sleep(STALL);
+    }
 }
 
 fn transport() -> HttpTransport {
-    HttpTransport::with_schemes(&Version::new(1, 47, 0), Schemes::LoopbackHttp)
+    HttpTransport::build(&Version::new(1, 47, 0),
+                         Schemes::LoopbackHttp,
+                         DOWNLOAD_TIMEOUT)
 }
 
 fn read(body: crate::transport::Body) -> String {
@@ -213,10 +229,12 @@ fn redirect_without_location_fails() {
 #[test]
 fn the_real_transport_refuses_plain_http_even_on_loopback() {
     let server = Server::start(|_| Reply::Ok("manifest"));
-    let transport = HttpTransport::new(&Version::new(1, 47, 0));
-
-    assert!(matches!(transport.open(&server.url("/latest.json")),
-                     Err(UpdateError::Network(NetworkError::InsecureUrl(_)))));
+    for transport in [HttpTransport::feed(&Version::new(1, 47, 0)),
+                      HttpTransport::download(&Version::new(1, 47, 0))]
+    {
+        assert!(matches!(transport.open(&server.url("/latest.json")),
+                         Err(UpdateError::Network(NetworkError::InsecureUrl(_)))));
+    }
     assert_eq!(server.requests(), 0);
 }
 
@@ -246,4 +264,26 @@ fn resolve_keeps_the_origin_for_an_absolute_path_and_refuses_relative_forms() {
     for bad in ["latest.json", "//evil.example/x", ""] {
         assert!(redirect::resolve(current, bad).is_err(), "{bad:?}");
     }
+}
+
+/// How long a stalled reply holds its connection: past the short timeout the
+/// stall test sets, and short enough not to keep the server thread long.
+const STALL: Duration = Duration::from_secs(3);
+
+#[test]
+fn a_stalled_body_is_cut_off_at_the_request_timeout() {
+    let server = Server::start(|_| Reply::Stall);
+    let transport = HttpTransport::build(&Version::new(1, 47, 0),
+                                         Schemes::LoopbackHttp,
+                                         Duration::from_millis(300));
+    let started = std::time::Instant::now();
+
+    let mut body = transport.open(&server.url("/latest.json"))
+                            .expect("head arrives")
+                            .expect("found");
+    let mut text = String::new();
+
+    assert!(body.read_to_string(&mut text).is_err());
+    assert!(started.elapsed() < STALL,
+            "cut off by the timeout, not the server");
 }
