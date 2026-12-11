@@ -31,8 +31,7 @@ pub enum UpdateError {
     #[error("the update feed has no signature")]
     MissingSignature,
 
-    /// The signature doesn't verify, is malformed, or isn't prehashed
-    /// Ed25519.
+    /// The signature doesn't verify, is malformed, or isn't SLH-DSA.
     #[error("the update feed's signature doesn't verify")]
     BadSignature,
 
@@ -40,7 +39,7 @@ pub enum UpdateError {
     #[error("the update feed is signed by an unknown key")]
     UnknownKey,
 
-    /// A built-in public key doesn't parse as a minisign Ed25519 key.
+    /// A built-in public key doesn't parse as a minisign SLH-DSA key.
     #[error("a built-in update key is invalid")]
     InvalidKey,
 

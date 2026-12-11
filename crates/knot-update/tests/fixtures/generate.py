@@ -4,26 +4,35 @@
 # ///
 """Regenerates the minisign test fixtures for `knot-update`.
 
-Run from this directory: `uv run generate.py`. Writes the same bytes every
-time: the keys come from fixed seeds and Ed25519 signing is deterministic.
+Run from this directory: `uv run generate.py`. Needs minisign 2 on PATH
+(`brew install minisign`), the version the release workflow pins.
 
-These keys are TEST KEYS ONLY. Their secret halves are the seeds below, so
-anything they sign proves nothing. The release keys (tasks.md 0.1) are
-generated offline with `minisign -G` and never appear in the repository.
+Release signatures are SLH-DSA-SHA2-128s (minisign 2, algorithm `SL`), the
+only kind the updater accepts (design D3). Those fixtures come from
+`minisign` itself, with key pairs made fresh in a temporary folder on every
+run and deleted after, so each run writes new keys and signatures: commit
+every output file together. No secret key is kept.
+
+The Ed25519 fixtures exist to be refused. They come from fixed seeds below,
+so they're TEST KEYS ONLY and anything they sign proves nothing. The release
+keys (tasks.md 0.1) are generated offline and never appear in the repository.
 
 Format (minisign, https://jedisct1.github.io/minisign/):
-- public key: base64("Ed" || key_id[8] || ed25519_pk[32])
+- public key: base64(alg[2] || key_id[8] || pk), `SL` with a 32-byte
+  SLH-DSA key, `Ed` with a 32-byte Ed25519 key
 - signature file, four lines:
   untrusted comment: ...
-  base64(alg[2] || key_id[8] || sig[64])   alg "ED" = prehashed (BLAKE2b-512
-                                            of the file), "Ed" = legacy (raw)
+  base64(alg[2] || key_id[8] || sig)       `SL` (7856-byte SLH-DSA sig),
+                                            `ED` prehashed Ed25519, `Ed` legacy
   trusted comment: <text>
-  base64(ed25519(sig[64] || <text>))       the global signature
+  base64(global signature over sig || <text>)
 """
 
 import base64
 import hashlib
 import json
+import subprocess
+import tempfile
 from pathlib import Path
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -36,6 +45,24 @@ def key(seed: int, key_id: bytes):
     secret = Ed25519PrivateKey.from_private_bytes(bytes([seed]) * 32)
     public = secret.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
     return secret, key_id, base64.b64encode(b"Ed" + key_id + public).decode()
+
+
+TRUSTED_COMMENT = "timestamp:0\tfile:latest.json"
+UNTRUSTED_COMMENT = "knot-update test key - not a release key"
+
+
+def slh_dsa_key(work: Path, name: str) -> tuple[Path, str]:
+    """A fresh minisign 2 SLH-DSA key pair: (secret key file, public key)."""
+    secret, public = work / f"{name}.key", work / f"{name}.pub"
+    subprocess.run(["minisign", "-G", "-W", "-s", secret, "-p", public],
+                   check=True, capture_output=True)
+    return secret, public.read_text().splitlines()[1]
+
+
+def slh_dsa_sign(secret: Path, data_file: Path, out: Path) -> None:
+    subprocess.run(["minisign", "-S", "-s", secret, "-m", data_file, "-x", out,
+                    "-c", UNTRUSTED_COMMENT, "-t", TRUSTED_COMMENT],
+                   check=True, capture_output=True)
 
 
 def sign(secret, key_id: bytes, data: bytes, prehashed: bool = True) -> str:
@@ -80,16 +107,22 @@ MANIFEST = {
 
 
 def main() -> None:
-    trusted, trusted_id, trusted_pub = key(0x11, bytes.fromhex("1111111111111111"))
-    other, other_id, other_pub = key(0x22, bytes.fromhex("2222222222222222"))
     manifest = (json.dumps(MANIFEST, indent=2) + "\n").encode()
-
-    (HERE / "test-key.pub").write_text(trusted_pub + "\n")
-    (HERE / "other-key.pub").write_text(other_pub + "\n")
     (HERE / "latest.json").write_bytes(manifest)
-    (HERE / "latest.json.minisig").write_text(sign(trusted, trusted_id, manifest))
-    (HERE / "latest.json.other-key.minisig").write_text(sign(other, other_id, manifest))
-    (HERE / "latest.json.legacy.minisig").write_text(sign(trusted, trusted_id, manifest, prehashed=False))
+
+    with tempfile.TemporaryDirectory() as work:
+        work = Path(work)
+        for name, out in [("test-key", "latest.json.minisig"),
+                          ("other-key", "latest.json.other-key.minisig")]:
+            secret, public = slh_dsa_key(work, name)
+            (HERE / f"{name}.pub").write_text(public + "\n")
+            slh_dsa_sign(secret, HERE / "latest.json", HERE / out)
+
+    # Ed25519, all refused: the key, and its prehashed and legacy signatures.
+    ed, ed_id, ed_pub = key(0x11, bytes.fromhex("1111111111111111"))
+    (HERE / "ed25519-key.pub").write_text(ed_pub + "\n")
+    (HERE / "latest.json.ed25519.minisig").write_text(sign(ed, ed_id, manifest))
+    (HERE / "latest.json.legacy.minisig").write_text(sign(ed, ed_id, manifest, prehashed=False))
 
 
 if __name__ == "__main__":

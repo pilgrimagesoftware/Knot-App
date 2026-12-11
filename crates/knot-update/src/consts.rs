@@ -16,11 +16,11 @@ pub const FEED_SIGNATURE_URL: &str =
 /// The minisign public keys a manifest may be signed with: primary, then
 /// backup (design D4). Base64, as the second line of a `minisign.pub` file.
 ///
-/// TODO(tasks.md 0.1, 2.3): empty until the maintainer generates the release
-/// keypairs. With no key, [`crate::Feed::check`] reports that no update
-/// information is published and makes no request. Tests use the keys under
-/// `tests/fixtures`, which must never be added here.
-pub const PUBLIC_KEYS: &[&str] = &[];
+/// SLH-DSA keys (minisign 2, `SL`), IDs `3EB65D747982B246` (primary) and
+/// `594D5BE8295D73F6` (backup), published on issue #9. Tests use the keys
+/// under `tests/fixtures`, which must never be added here.
+pub const PUBLIC_KEYS: &[&str] = &["U0xGsoJ5dF22Pu8pLKCIvWGOJaAkp74jFJDb1ICmmjcREO3TQRSaGC4V",
+                                   "U0z2c10p6FtNWaz3VWbNEGRmjq0jIBnvQPaJEgY/A4/2d4iNHza7hsTv"];
 
 /// The newest manifest schema this build understands. A newer one is a
 /// failed check (`release-update-feed`: "Unknown schema version").
@@ -29,9 +29,9 @@ pub const SUPPORTED_SCHEMA: u64 = 1;
 /// The largest manifest read, enforced while reading.
 pub const MAX_MANIFEST_BYTES: u64 = 64 * 1024;
 
-/// The largest signature file read. A minisign Ed25519 signature with its
-/// comments is a few hundred bytes.
-pub const MAX_SIGNATURE_BYTES: u64 = 4 * 1024;
+/// The largest signature file read. A minisign SLH-DSA signature with its
+/// comments is about 10.6 KB (a 7856-byte signature, base64-encoded).
+pub const MAX_SIGNATURE_BYTES: u64 = 16 * 1024;
 
 /// The largest artifact a manifest may describe. The macOS archive is about
 /// 60 MiB.
@@ -97,10 +97,11 @@ pub const CODESIGN: &str = "/usr/bin/codesign";
 /// (`GHSA-xxxx-xxxx-xxxx`).
 pub(crate) const GHSA_ALPHABET: &str = "23456789cfghjmpqrvwx";
 
-/// The only signature algorithm accepted: minisign's prehashed Ed25519
-/// (`minisign -S` since 0.8). Legacy `Ed` signatures are refused (D3).
-pub(crate) const SIGNATURE_ALGORITHM: &[u8; 2] = b"ED";
+/// The only signature algorithm accepted: SLH-DSA-SHA2-128s, what minisign 2
+/// writes by default. Ed25519 signatures, prehashed (`ED`) or legacy (`Ed`),
+/// are refused (D3).
+pub(crate) const SIGNATURE_ALGORITHM: &[u8; 2] = b"SL";
 
-/// The only public key algorithm accepted: Ed25519. The crate's post-quantum
-/// keys (`SL`) are not used (D3).
-pub(crate) const KEY_ALGORITHM: &[u8; 2] = b"Ed";
+/// The only public key algorithm accepted: SLH-DSA-SHA2-128s. Ed25519 keys
+/// (`Ed`) are refused (D3).
+pub(crate) const KEY_ALGORITHM: &[u8; 2] = b"SL";
