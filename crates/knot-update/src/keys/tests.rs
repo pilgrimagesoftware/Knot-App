@@ -3,6 +3,8 @@ use crate::consts::PUBLIC_KEYS;
 use crate::error::UpdateError;
 use crate::test_support::{MANIFEST, OTHER_KEY, SIGNATURE, TEST_KEY};
 
+const ED25519_KEY: &str = include_str!("../../tests/fixtures/ed25519-key.pub").trim_ascii_end();
+const ED25519_SIGNATURE: &str = include_str!("../../tests/fixtures/latest.json.ed25519.minisig");
 const LEGACY_SIGNATURE: &str = include_str!("../../tests/fixtures/latest.json.legacy.minisig");
 const OTHER_SIGNATURE: &str = include_str!("../../tests/fixtures/latest.json.other-key.minisig");
 
@@ -38,9 +40,11 @@ fn other_key_is_unknown() {
 }
 
 #[test]
-fn legacy_signature_is_bad_even_from_a_trusted_key() {
-    assert!(matches!(trusted().verify(MANIFEST, LEGACY_SIGNATURE),
-                     Err(UpdateError::BadSignature)));
+fn ed25519_signatures_are_bad() {
+    for signature in [ED25519_SIGNATURE, LEGACY_SIGNATURE] {
+        assert!(matches!(trusted().verify(MANIFEST, signature),
+                         Err(UpdateError::BadSignature)));
+    }
 }
 
 #[test]
@@ -74,11 +78,8 @@ fn no_keys_trusts_nothing() {
 }
 
 #[test]
-fn non_ed25519_or_garbage_keys_are_invalid() {
-    // A post-quantum (`SL`) key header with an Ed25519-sized body: refused by
-    // the tag check whatever the crate would make of it.
-    let slh_dsa = "U0wREREREREREdBKsjJ0K7SrOhNovUYV5ObQIkq3GgFrr4UgozLJd4c3";
-    for bad in [slh_dsa, "not base64", ""] {
+fn ed25519_or_garbage_keys_are_invalid() {
+    for bad in [ED25519_KEY, "not base64", ""] {
         assert!(matches!(TrustedKeys::from_base64(&[bad]),
                          Err(UpdateError::InvalidKey)),
                 "{bad}");
@@ -87,10 +88,11 @@ fn non_ed25519_or_garbage_keys_are_invalid() {
 
 #[test]
 fn builtin_keys_parse() {
-    // Stays meaningful once task 2.3 fills `PUBLIC_KEYS`: every built-in key
-    // must be a minisign Ed25519 key, and the test keys must never be among
-    // them.
-    assert!(TrustedKeys::builtin().is_ok());
+    // Every built-in key must be a minisign SLH-DSA key, and the test keys
+    // must never be among them.
+    let builtin = TrustedKeys::builtin().expect("built-in keys parse");
+    assert_eq!(PUBLIC_KEYS.len(), 2, "a primary and a backup key");
+    assert!(!builtin.is_empty());
     assert!(!PUBLIC_KEYS.contains(&TEST_KEY));
     assert!(!PUBLIC_KEYS.contains(&OTHER_KEY));
 }

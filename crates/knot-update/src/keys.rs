@@ -1,10 +1,10 @@
 //! The public keys a manifest may be signed with, and signature checks
 //! against them (design D3).
 //!
-//! Only Ed25519 keys and prehashed Ed25519 signatures (`ED`, what
-//! `minisign -S` writes since 0.8) are accepted. Both algorithm tags are
-//! checked here as well as inside `minisign-verify`, so a key or signature of
-//! another kind is refused before it reaches the verifier.
+//! Only SLH-DSA-SHA2-128s keys and signatures (`SL`, what minisign 2 writes)
+//! are accepted; Ed25519 is refused. Both algorithm tags are checked here as
+//! well as inside `minisign-verify`, so a key or signature of another kind is
+//! refused before it reaches the verifier.
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
@@ -19,8 +19,7 @@ use crate::error::{Result, UpdateError};
 pub struct TrustedKeys(Vec<PublicKey>);
 
 impl TrustedKeys {
-    /// The keys built into this build, [`PUBLIC_KEYS`]. Empty until the
-    /// release keys exist (tasks.md 0.1).
+    /// The keys built into this build, [`PUBLIC_KEYS`].
     ///
     /// # Errors
     ///
@@ -34,7 +33,7 @@ impl TrustedKeys {
     ///
     /// # Errors
     ///
-    /// [`UpdateError::InvalidKey`] for a key that isn't minisign Ed25519.
+    /// [`UpdateError::InvalidKey`] for a key that isn't minisign SLH-DSA.
     pub fn from_base64(keys: &[&str]) -> Result<Self> {
         keys.iter()
             .map(|key| parse_key(key))
@@ -53,8 +52,8 @@ impl TrustedKeys {
     /// # Errors
     ///
     /// [`UpdateError::UnknownKey`] when no trusted key made the signature;
-    /// [`UpdateError::BadSignature`] when it is malformed, not prehashed
-    /// Ed25519, or doesn't verify.
+    /// [`UpdateError::BadSignature`] when it is malformed, not SLH-DSA, or
+    /// doesn't verify.
     pub fn verify(&self, data: &[u8], signature: &str) -> Result<()> {
         if algorithm(signature.lines().nth(1).unwrap_or_default()) != Some(*SIGNATURE_ALGORITHM) {
             return Err(UpdateError::BadSignature);

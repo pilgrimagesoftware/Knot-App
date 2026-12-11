@@ -102,7 +102,7 @@ has no such asset and the request returns 404. Knot treats that as "no update in
 rather than an error: a scheduled check logs it at info level and an on-demand check says so plainly. A
 404 never shows as a failure. A feed that exists and fails verification is still a failure.
 
-### D3. Signatures: minisign (ed25519) with `minisign-verify`
+### D3. Signatures: minisign 2 (SLH-DSA) with `minisign-verify`
 
 The whole manifest file is signed. Because the manifest carries each artifact's SHA-256 and size,
 one signature covers everything Knot will run.
@@ -110,17 +110,19 @@ one signature covers everything Knot will run.
 - `minisign-verify` is MIT, has no dependencies and is verify-only, so the signing code never ships in
   the app. Minisign's file format and CLI (`minisign`, `rsign2`) are standard, so CI signs with a
   stock tool and anyone can verify a release by hand with the published public key.
-- The verifier only accepts Ed25519 public keys whose key IDs are built into `knot-update`'s
-  `consts.rs`. The crate's post-quantum support isn't used. Only prehashed signatures (`ED`, what
-  `minisign -S` writes since 0.8) are accepted: `verify(..., allow_legacy = false)`. Legacy
-  non-prehashed signatures (`Ed`) are rejected.
+- The verifier only accepts SLH-DSA-SHA2-128s public keys and signatures (algorithm `SL`, what
+  minisign 2 writes by default) whose key IDs are built into `knot-update`'s `consts.rs`. Ed25519 keys
+  (`Ed`) and signatures, prehashed (`ED`) or legacy (`Ed`), are rejected; the algorithm tag is checked
+  before the verifier sees the key or signature. SLH-DSA is post-quantum and its security rests only on
+  SHA-2, at the cost of size: a signature is 7856 bytes, about 10.6 KB as a `.minisig` file, so the
+  feed reads up to 16 KiB of signature (maintainer decision, 2026-12-11, replacing Ed25519).
 - We considered raw `ed25519-dalek`, but we would have to invent a signature file format, and
   maintainers couldn't verify one with a standard tool.
 
 ### D4. Key custody and rotation
 
-- **Two keypairs**, both generated offline by the maintainer with `minisign -G`: *primary* and
-  *backup*. Both public keys are built into the binary.
+- **Two keypairs**, both generated offline by the maintainer with minisign 2's `minisign -G` (SLH-DSA
+  by default): *primary* (key ID `3EB65D747982B246`) and *backup* (`594D5BE8295D73F6`). Both public keys are built into the binary.
 - **Primary secret key and password** are stored in Akeyless, not in GitHub, as one static secret
   (D12) readable only by an Akeyless role whose JWT auth method is bound to GitHub OIDC claims for this
   repository, the `release` environment and a tag ref. No GitHub secret ever holds them, so no workflow
@@ -260,10 +262,11 @@ open the release page, and their manifest entries still exist so a later change 
      `crates/knot-update/src/consts.rs` into an artifact file, so the signing job doesn't need to build
      anything to self-check.
   2. `feed-sign` (environment `release`, `id-token: write`, `contents: read`, nothing else): downloads
-     the artifacts, installs minisign from a pinned release URL and checks its SHA-256 against a constant in
+     the artifacts, installs minisign 2 (SLH-DSA signing needs 2.0 or later) from a pinned release URL and checks its SHA-256 against a constant in
      the workflow, fetches the signing key with the pinned Akeyless action (`export-secrets-to-environment:
      false`; the value is masked with `::add-mask::`), writes it to `$RUNNER_TEMP` under `umask 077`, signs
-     with `minisign -S -t "knot <version>"`, verifies with `minisign -V` against the extracted public
+     with `minisign -S -x latest.json.minisig -t "knot <version>"` (minisign 2 would otherwise name the
+     file `.minisig2`), verifies with `minisign -V` against the extracted public
      key, and uploads `latest.json.minisig` as an artifact. An `if: always()` step deletes the key file.
      No code other than checkout/artifact actions, the Akeyless action and the pinned signer runs while the
      key is present. The job fails if the Akeyless fetch returns nothing. There is no fallback to a
