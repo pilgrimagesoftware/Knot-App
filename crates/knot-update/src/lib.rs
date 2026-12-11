@@ -1,0 +1,21 @@
+//! Knot's in-app updater core: reads the release feed, verifies it, decides
+//! whether a newer release is on offer, and downloads its artifact.
+//!
+//! Contract: `openspec/changes/in-app-updater/` (specs `app-updates` and
+//! `release-update-feed`, design D1-D5 and D11).
+//!
+//! The trust chain is one minisign signature over the whole manifest
+//! ([`TrustedKeys`]). The manifest pins every artifact's size and SHA-256,
+//! so a verified manifest covers everything Knot will run. Nothing in a
+//! manifest is parsed before its signature verifies.
+//!
+//! Runtime-agnostic and synchronous: every call blocks, so run it on a
+//! background executor. The crate writes no log of its own: what a caller
+//! should log comes back as data ([`Rejected`], [`Checked::stale`]).
+//!
+//! The UI and the macOS install live in `crates/knot`.
+
+pub mod consts;
+pub mod error;
+
+pub use error::{NetworkError, Result, UpdateError};
