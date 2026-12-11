@@ -58,3 +58,11 @@ pub const FEED_STALE_AFTER: time::Duration = time::Duration::days(60);
 /// The characters of a GitHub Security Advisory ID's groups
 /// (`GHSA-xxxx-xxxx-xxxx`).
 pub(crate) const GHSA_ALPHABET: &str = "23456789cfghjmpqrvwx";
+
+/// The only signature algorithm accepted: minisign's prehashed Ed25519
+/// (`minisign -S` since 0.8). Legacy `Ed` signatures are refused (D3).
+pub(crate) const SIGNATURE_ALGORITHM: &[u8; 2] = b"ED";
+
+/// The only public key algorithm accepted: Ed25519. The crate's post-quantum
+/// keys (`SL`) are not used (D3).
+pub(crate) const KEY_ALGORITHM: &[u8; 2] = b"Ed";

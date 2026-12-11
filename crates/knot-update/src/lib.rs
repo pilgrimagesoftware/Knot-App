@@ -17,9 +17,14 @@
 
 pub mod consts;
 pub mod error;
+pub mod keys;
 pub mod manifest;
 pub mod platform;
 
+#[cfg(test)]
+mod test_support;
+
 pub use error::{NetworkError, Result, UpdateError};
+pub use keys::TrustedKeys;
 pub use manifest::{Advisory, AdvisoryId, Artifact, Manifest, Rejected};
 pub use semver::Version;
