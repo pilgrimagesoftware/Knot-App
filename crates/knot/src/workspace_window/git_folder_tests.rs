@@ -25,6 +25,13 @@ use crate::workspace_window::WorkspaceWindow;
 
 const INERT_AGENT_TYPE: &str = "git-folder-test-inert";
 
+/// How long a wait may go with no read in flight before it fails.
+const QUIET_WAIT: Duration = Duration::from_secs(10);
+
+/// The most any one wait may take: the quiet budget plus one `git` call
+/// running to the runner's kill.
+const HARD_WAIT: Duration = QUIET_WAIT.saturating_add(knot_git::consts::DEFAULT_TIMEOUT);
+
 /// A repository with one committed file, changed in the working tree when
 /// `dirty`.
 fn repository(dirty: bool) -> TempDir {
@@ -95,16 +102,33 @@ impl Fixture {
         self.window.run_until_parked();
     }
 
-    /// Draws frames until `done` holds of the view, or fails after a few
-    /// seconds. The reads run on a blocking pool, not on the test executor.
+    /// Draws frames until `done` holds of the view. The reads run on a
+    /// blocking pool, not on the test executor.
+    ///
+    /// Past [`QUIET_WAIT`] it fails on the first frame with no read in
+    /// flight - the answer landed and was wrong, or was lost - but not while
+    /// one is still running: a loaded machine can take longer than that over
+    /// three `git` calls (#566). Every `git` call is killed at the runner's
+    /// timeout, so [`HARD_WAIT`] still bounds a wait that keeps seeing work
+    /// in flight.
     fn draw_until(&mut self, what: &str, done: impl Fn(&WorkspaceWindow) -> bool) {
-        let deadline = Instant::now() + Duration::from_secs(10);
+        let agent = self.agent;
+        let started = Instant::now();
         loop {
             self.frame();
-            if self.view.read_with(&self.window, |view, _| done(view)) {
+            let (finished, busy) = self.view.read_with(&self.window, |view, _| {
+                                                (done(view),
+                                                 view.diff_stats.is_in_flight(&agent)
+                                                 || view.git.git_status.is_in_flight(&agent))
+                                            });
+            if finished {
                 return;
             }
-            assert!(Instant::now() < deadline, "timed out waiting for {what}");
+            let waited = started.elapsed();
+            assert!(busy || waited < QUIET_WAIT,
+                    "timed out waiting for {what}: nothing in flight after {waited:?}");
+            assert!(waited < HARD_WAIT,
+                    "timed out waiting for {what}: still in flight after {HARD_WAIT:?}");
             std::thread::sleep(Duration::from_millis(20));
         }
     }

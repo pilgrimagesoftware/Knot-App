@@ -187,7 +187,7 @@ fn the_view_menu_carries_the_navigation_shortcuts(cx: &mut TestAppContext) {
           assert_bound(cx, "cmd-alt-p", &TogglePullRequests);
           assert_bound(cx, "cmd-l", &FocusAgentInput);
           assert_bound(cx, "ctrl-cmd-down", &JumpToBottom);
-          // Fixed, and cross-platform: ⌥⌘C on macOS, Ctrl+Alt+C elsewhere.
+          // Fixed, and cross-platform: ⌥⌘C on macOS, Ctrl+Shift+T elsewhere.
           assert_bound(cx,
                        crate::consts::COLLAPSE_ALL_CHORD,
                        &crate::app_bootstrap::CollapseAllToolCalls);

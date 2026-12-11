@@ -254,10 +254,12 @@ A non-shell agent's pane is a conversation panel: the messages you and the agent
 stream, each tool call as its own card - with an icon for the tool and, for a file edit, an
 added/removed line diff - and the shell commands you run from the prompt. A completed tool call
 collapses to its header, while failed and running calls stay open and any call can be opened or
-closed by hand. View > Collapse All Tool Calls (Option-Cmd+C; Ctrl+Alt+C on Linux and Windows) closes
+closed by hand. View > Collapse All Tool Calls (Option-Cmd+C; Ctrl+Shift+T on Linux and Windows) closes
 them all at once: every open card goes back to its header, running and failed ones included, and
 with Collapse tool calls on in Settings every run you opened goes back to its summary line. It
 changes only what is open; nothing in the conversation is removed, and you can open any call again.
+On Linux and Windows, Ctrl+Shift+T does nothing while a terminal pane has focus: the terminal reads it
+as Ctrl+T. Use the menu item there.
 
 When the agent hands work to a subagent, what the subagent does stays inside the card of the call
 that launched it, so a subagent working beside the agent never cuts into the agent's own reply.
@@ -355,9 +357,11 @@ long as the agent's session: restarting the agent, or Knot, starts with none.
 ### Recalling a prompt
 
 Sent a prompt with a typo, or with half of what you meant to say? While its turn is running, the
-prompt shows a recall button. Click it, or choose Edit > Recall Prompt (Option-Cmd+Z; Ctrl+Alt+Z on
+prompt shows a recall button. Click it, or choose Edit > Recall Prompt (Option-Cmd+Z; Ctrl+Shift+R on
 Linux and Windows), and Knot stops the turn the way the stop control does and puts the prompt back in
-the input box, with its attached files, for you to fix and send again.
+the input box, with its attached files, for you to fix and send again. On Linux and Windows,
+Ctrl+Shift+R works when the input box or the conversation has focus. In a terminal pane, the terminal
+reads it as Ctrl+R, its history search.
 
 - **What you were typing stays.** If the input box already holds a new draft, the recalled prompt goes
   in front of it, with a blank line between.
