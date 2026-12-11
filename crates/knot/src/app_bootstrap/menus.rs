@@ -23,6 +23,10 @@ pub(crate) fn set_app_menus(snapshot: &MenuBarSnapshot, cx: &mut App) {
     cx.set_menus([
         Menu::new("Knot").items([
             MenuItem::action("About Knot", AboutKnot),
+            // Directly after About, as in the Swift reference, with no key
+            // equivalent: neither the platform nor the reference has one.
+            MenuItem::action(knot_core::l10n::t("menu.app.check_for_updates"), CheckForUpdates)
+                .disabled(snapshot.updates_busy),
             MenuItem::separator(),
             MenuItem::action("Settings…", OpenSettings),
             MenuItem::action(knot_core::l10n::t("menu.window.personas"), OpenPersonas),

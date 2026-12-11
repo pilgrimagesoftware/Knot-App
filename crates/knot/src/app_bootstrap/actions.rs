@@ -28,6 +28,11 @@ actions!(knot_app,
 // window while a conversation is shown, like Jump to Bottom.
 actions!(knot_app, [CollapseAllToolCalls]);
 
+// Knot > Check for Updates… (#9): an on-demand check of Knot's own release
+// feed, whatever the automatic-check setting. App-wide, so it works with no
+// window open.
+actions!(knot_app, [CheckForUpdates]);
+
 // Edit > Recall Prompt (#561): stops the selected agent's running turn and
 // puts its prompt back in the composer, or takes the newest queued prompt
 // back out of the queue. Fixed, like Collapse All Tool Calls; enabled by the

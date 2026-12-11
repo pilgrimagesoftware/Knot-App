@@ -85,10 +85,8 @@ pub(crate) fn check_now(cx: &mut App, trigger: Trigger) {
         return;
     }
     let running = updates.running.clone();
-    cx.update_global::<AppUpdates, _>(|updates, _| {
-          updates.state = UpdateState::Checking;
-          updates.last_trigger = trigger;
-      });
+    cx.update_global::<AppUpdates, _>(|updates, _| updates.last_trigger = trigger);
+    set_state(cx, UpdateState::Checking);
     let task = cx.background_executor()
                  .spawn(async move { checker.check(&running) });
     cx.spawn(async move |cx| {
@@ -143,7 +141,15 @@ pub(super) fn record(cx: &mut App, trigger: Trigger, outcome: knot_update::Resul
             UpdateState::Failed(Arc::new(error))
         }
     };
+    set_state(cx, state);
+}
+
+/// Moves to `state`, and keeps Check for Updates… disabled exactly while
+/// the updater is busy. Windows observe the global to repaint.
+fn set_state(cx: &mut App, state: UpdateState) {
     cx.update_global::<AppUpdates, _>(|updates, _| updates.state = state);
+    let busy = cx.global::<AppUpdates>().busy();
+    crate::menu_bar::refresh_menu_bar_updates(busy, cx);
 }
 
 /// Marks `offer` announced, and raises the notification for a scheduled

@@ -551,6 +551,9 @@ keymap:
 
 menu:
   agents: "Agents"
+  # The Knot (application) menu's own items.
+  app:
+    check_for_updates: "Check for Updates…"
   # The Edit menu's own items, beside the text actions gpui supplies.
   edit:
     find_file: "Find File…"

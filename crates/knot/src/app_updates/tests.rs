@@ -333,3 +333,23 @@ fn the_notification_copy_resolves() {
         assert!(body.contains("9.9.9"), "{key}: {body}");
     }
 }
+
+// Menu (task 3.4).
+
+#[gpui_kit::test]
+fn check_for_updates_is_disabled_exactly_while_a_check_runs(cx: &mut TestAppContext) {
+    let _harness = app(cx, |_| {});
+    let busy = |cx: &mut gpui_kit::App| {
+        cx.global::<crate::menu_bar::MenuBarState>()
+          .snapshot
+          .updates_busy
+    };
+    cx.update(|cx| {
+          cx.set_global(crate::menu_bar::MenuBarState::default());
+          check::check_now(cx, Trigger::User);
+          assert!(busy(cx), "disabled while checking");
+      });
+    cx.run_until_parked();
+
+    assert!(!cx.update(busy), "enabled again once the check ends");
+}

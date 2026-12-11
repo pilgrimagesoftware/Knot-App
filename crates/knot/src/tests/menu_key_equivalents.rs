@@ -225,3 +225,60 @@ fn knot_help_is_enabled_and_opens_the_help_page(cx: &mut TestAppContext) {
     assert_eq!(cx.opened_url().as_deref(),
                Some(crate::consts::KNOT_HELP_URL));
 }
+
+/// Knot > Check for Updates… (#9) sits directly after About Knot, has no
+/// key equivalent, and is disabled while a check runs (`app-menu`).
+#[gpui_kit::test]
+fn check_for_updates_follows_about_with_no_shortcut(cx: &mut TestAppContext) {
+    app_with_bindings(cx);
+    cx.update(|cx| {
+          crate::app_bootstrap::set_app_menus(&crate::menu_bar::MenuBarSnapshot::default(), cx);
+          let menus = cx.get_menus().unwrap_or_default();
+          let knot = menus.iter()
+                          .find(|menu| menu.name == "Knot")
+                          .expect("the Knot menu");
+          let names: Vec<&str> =
+              knot.items
+                  .iter()
+                  .filter_map(|item| match item {
+                      gpui_kit::OwnedMenuItem::Action { name, .. } => Some(name.as_str()),
+                      _ => None,
+                  })
+                  .collect();
+          let check = knot_core::l10n::t("menu.app.check_for_updates");
+          assert_eq!(names.get(1).copied(), Some(check.as_str()), "{names:?}");
+          assert_eq!(names.first().copied(), Some("About Knot"));
+          assert!(cx.key_bindings()
+                    .borrow()
+                    .bindings_for_action(&crate::app_bootstrap::CheckForUpdates)
+                    .next()
+                    .is_none(),
+                  "Check for Updates… was given a key equivalent");
+      });
+}
+
+#[gpui_kit::test]
+fn check_for_updates_is_disabled_while_a_check_runs(cx: &mut TestAppContext) {
+    app_with_bindings(cx);
+    let disabled = |busy: bool, cx: &mut gpui_kit::App| {
+        let snapshot = crate::menu_bar::MenuBarSnapshot { updates_busy: busy,
+                                                          ..Default::default() };
+        crate::app_bootstrap::set_app_menus(&snapshot, cx);
+        let check = knot_core::l10n::t("menu.app.check_for_updates");
+        cx.get_menus()
+          .unwrap_or_default()
+          .iter()
+          .flat_map(|menu| menu.items.iter())
+          .find_map(|item| match item {
+              gpui_kit::OwnedMenuItem::Action { name, disabled, .. } if *name == check => {
+                  Some(*disabled)
+              }
+              _ => None,
+          })
+          .expect("the item is in the bar")
+    };
+    cx.update(|cx| {
+          assert!(disabled(true, cx));
+          assert!(!disabled(false, cx));
+      });
+}
