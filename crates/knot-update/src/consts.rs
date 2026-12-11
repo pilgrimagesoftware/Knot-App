@@ -47,9 +47,14 @@ pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 /// How long to wait for a response's status and headers.
 pub const RESPONSE_TIMEOUT: Duration = Duration::from_secs(30);
 
-/// The longest any one request may take, body included. Sized for the app
-/// archive on a slow link.
-pub const REQUEST_TIMEOUT: Duration = Duration::from_mins(30);
+/// The longest an archive download may take, body included. Sized for the
+/// app archive on a slow link.
+pub const DOWNLOAD_TIMEOUT: Duration = Duration::from_mins(30);
+
+/// The longest a feed request (manifest or signature) may take, body
+/// included. Both are a few KiB, so a feed that trickles is cut off long
+/// before [`DOWNLOAD_TIMEOUT`] would.
+pub const FEED_TIMEOUT: Duration = Duration::from_mins(1);
 
 /// A verified manifest older than this is reported stale (design, Risks:
 /// a feed can be frozen on an old release without breaking its signature).
