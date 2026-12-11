@@ -9,4 +9,7 @@ mod content;
 mod pane;
 mod window;
 
-pub(crate) use window::{check_and_show, open};
+pub(crate) use window::check_and_show;
+// Only the macOS install reports a failed update at launch.
+#[cfg(target_os = "macos")]
+pub(crate) use window::open;
