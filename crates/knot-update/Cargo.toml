@@ -17,6 +17,10 @@ thiserror.workspace = true
 time.workspace = true
 ureq.workspace = true
 
+# The macOS install (D6): staging, unpacking and the replace helper.
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
 [dev-dependencies]
 parking_lot.workspace = true
 proptest.workspace = true
