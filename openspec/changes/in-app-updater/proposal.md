@@ -86,7 +86,8 @@ Anything else Sparkle did came from its defaults.
   in Akeyless, fetched over GitHub OIDC only by tag runs in a `release` environment; a ruleset restricts
   `v*` tags. A Knot-only CI app (`knot-ci`), keyed only in Akeyless, replaces the shared PSW CI app for
   every Knot-App write, following the sweetrpg pilot (`pilgrimagesoftware/github-actions` `rust-*`
-  workflows, tagging moves to `push` on `main`); psw-ci is removed from Knot-App.
+  workflows, tagging moves to `push` on `main`, Prepare Release is dispatched on `main`); psw-ci is
+  removed from Knot-App.
 - `packaging/homebrew/knot-ai.rb.in`: no change. The cask must not declare `auto_updates`.
 - Docs: `docs/site/latest/install.md` and README (updating, Homebrew), `CONTRIBUTING.md` (key
   custody, rotation, what to do if a release can't be signed).

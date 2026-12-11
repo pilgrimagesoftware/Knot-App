@@ -127,7 +127,7 @@ one signature covers everything Knot will run.
   can read them except through that OIDC exchange. An offline copy goes in the maintainer's password
   manager.
 - **Who can reach the key:** a job in environment `release` running on a `v*` tag ref. The environment's
-  deployment policy (develop, main, tag `v*`) decides which refs can enter it. The Akeyless role's bound
+  deployment policy (`main` and tag `v*` only) decides which refs can enter it. The Akeyless role's bound
   claims (`ref_type` = `tag`) narrow the signing key to tag runs. A **ruleset on `refs/tags/v*`**
   (create, update and delete restricted; bypass = the `knot-ci` app and the maintainer) decides who can
   produce such a ref, because the deployment policy matches tag *names* and would otherwise accept a `v*`
@@ -142,14 +142,19 @@ one signature covers everything Knot will run.
   installation no longer includes Knot-App. Without that, its key (bound only to `repository_owner`, and
   still an org secret) would reach Knot-App through a direct `develop` push or a release PR it opens and
   merges itself, and the next push to `main` would tag and sign.
-- **What still reaches `release`, and who reviews it.** Runs on `develop` and `main` enter `release`
-  and can fetch the `knot-ci` key. `main` takes PRs only with one approving review, stale approvals
-  dismissed (set 2026-12-10). Release and hotfix PRs are opened by `knot-ci`, so the maintainer can
-  approve them; a PR the maintainer's own account opens merges only through the admin bypass. `develop`
-  merges with no approval, so `.github/` is code-owned by the maintainer and the `develop` ruleset
-  requires code-owner review: a workflow that runs in `release` changes only with the maintainer's
-  approval. Jobs that hold a `knot-ci` token run no project or dependency code (D12), so a compromised
+- **What still reaches `release`, and who reviews it (option (a), maintainer decision 2026-12-11).** Only
+  `main` and `v*` tags enter `release`; `develop` doesn't. `develop` merges with no approval, and two
+  third-party apps installed on every org repo can open and merge PRs there (one can edit workflows), so
+  a workflow that reached `develop` must never run in `release`. Prepare Release is dispatched on `main`
+  and reads `develop` only in a job outside the environment (D12). `main` takes PRs only with one approving
+  review, stale approvals dismissed (set 2026-12-10). Release and hotfix PRs are opened by `knot-ci`, so the
+  maintainer can approve them; a PR the maintainer's own account opens merges only through the admin
+  bypass. Jobs that hold a `knot-ci` token run no project or dependency code (D12), so a compromised
   crate can't read the token from the runner's memory.
+- **Assumption: Knot-App is public on the org's Free plan.** On Free, environment deployment policies
+  and rulesets are enforced only on public repositories. Every control above depends on them. Making
+  Knot-App private, or changing the org's plan, needs this design re-checked first (CONTRIBUTING notes it,
+  task 2.6).
 - **The backup secret key** never goes into CI. It's offline only.
 - **Rotation after a compromise:** the maintainer signs the next release with the backup key. That release
   removes the compromised public key and adds a new backup. Installed copies trust the backup key, so the
@@ -333,12 +338,20 @@ What Knot ports, and where:
   Knot-App then bumps its pins from `7d27c46a` to the merged SHA. Callers of a job with `id-token: write`
   must grant it too, so `prepare-release.yml` and `tag-release.yml` add `id-token: write` (`release.yml`
   already has it).
+- **Prepare Release runs on `main`.** It's dispatched on `main`, so its token job runs main's reviewed
+  workflow file. A first job, outside the environment, checks out `develop`, runs `cargo set-version`
+  and `git-cliff`, and uploads the changed files with the `develop` SHA. The token job, in `release`,
+  treats that artifact as data: it refuses any path outside the allow-list (`Cargo.toml` files,
+  `Cargo.lock`, `CHANGELOG.md`), creates `release/x.y.z` at the `develop` SHA, commits the files with
+  GraphQL `createCommitOnBranch`, and opens the PR with auto-merge. It never checks out `develop`.
 - **Token jobs run no project code.** Same-job code can read the runner's memory (the tj-actions
   incident), so no job holding a `knot-ci` token builds or runs project or dependency code, before or
-  after minting. Prepare Release splits in two: a job without the environment runs `cargo set-version`
-  and `git-cliff` and uploads a `git bundle`; the token job fetches it, then uses only `git` and `gh` to
-  push `release/x.y.z` and open the PR with auto-merge. Tag and merge-back jobs already use only `git`
-  and `gh`.
+  after minting.
+- **Commits through the API.** `main` has `required_signatures`, and a `git commit` in a workflow is
+  unsigned. So every `knot-ci` write goes through the API, which GitHub signs as `knot-ci[bot]`: the
+  release commit (`createCommitOnBranch`), the tag (`git/refs`), the merge-back
+  (`POST /repos/{owner}/{repo}/merges`; a conflict fails the job and the maintainer merges by hand) and
+  the cask commit in `homebrew-tap`.
 - **Tagging moves to `push`.** Knot-App's `tag-release.yml` triggers on `pull_request: closed` to
   `main`. The pilot found that `release` refuses `refs/pull/N/merge`. So, as in the pilot,
   `tag-release.yml` triggers on `push` to `main`, and `rust-tag-release.yaml` finds the merged
@@ -348,16 +361,18 @@ What Knot ports, and where:
   same pattern and commits as `knot-ci[bot]`. The new `feed-sign` job (D9) uses the pattern with a
   **second Akeyless item** (the minisign key and password) and a **second role**, and mints no GitHub
   token.
-- **Environment.** Knot-App's `release` environment: deployment policy = branches `develop`, `main`,
-  tag `v*` (prepare runs from `develop`, tagging on `main`, release and signing on the tag). No required
-  reviewer, no environment secrets.
+- **Environment.** Knot-App's `release` environment: deployment policy = branch `main`, tag `v*`
+  (prepare and tagging on `main`, release, merge-back and signing on the tag). No required reviewer, no
+  environment secrets.
 - **No fallback for Knot.** `knot-ci` is new, so its key never exists as a GitHub secret, and Knot-App
   stops referencing `PSW_CI_*` in the same PR (task 2.8). The signing key has no fallback either.
-- **psw-ci leaves.** Each release run uses the workflow files at its own ref (`develop` for Prepare
-  Release, the release PR's head on `main` for tagging, the tag for `release.yml`), so once 2.8 is on
-  `develop` no release run needs psw-ci. The maintainer then removes it from the `develop` bypass and
-  from Knot-App's installation (task 2.9), before the next Prepare Release. `feed-sign` isn't enabled
-  before that.
+- **psw-ci leaves.** Each release run uses the workflow files at its own ref, so once 2.8 is on `develop`
+  no release run needs psw-ci. The maintainer then removes it from the `develop` bypass and from
+  Knot-App's installation (task 2.9). `feed-sign` isn't enabled before that.
+- **Bootstrap, once.** Prepare Release on `main` runs main's file, and `main` gets the new one only with
+  the first release that carries 2.8. That one release is prepared by hand by the maintainer (same
+  commands, signed commit, `release/x.y.z`, PR merged through the admin bypass). Its push to `main` and
+  its tag already run the new `tag-release.yml` and `release.yml` on `knot-ci`.
 - **Residual: `homebrew-tap`.** psw-ci stays installed on `homebrew-tap` for other casks, so it can still
   rewrite Knot's cask there: a changed `url` and `sha256` would send `brew install`/`brew upgrade` users
   to another download. It doesn't reach the updater, its signing key or the tag bypass, and is tracked
@@ -380,8 +395,10 @@ Akeyless setup (task 0.3). The updater client code may merge earlier. With no fe
   ref; `v*` tags restricted by ruleset; signing job runs no project code (D9); backup key offline;
   rotation in D4.
 - [A Knot-App write token reaches the tag bypass] → The bypass is `knot-ci`, reachable only from Knot-App's
-  `release` environment; `main` needs an approval, and workflow changes on `develop` need the maintainer's
-  code-owner approval (D4).
+  `release` environment, which admits only `main` (one approval) and `v*` tags (ruleset), never `develop`
+  (D4).
+- [Knot-App goes private or the org changes plan] → Environment policies and rulesets may stop being
+  enforced; the design must be re-checked first (D4 assumption).
 - [psw-ci can still rewrite Knot's Homebrew cask, redirecting brew installs] → Outside the updater and
   its key; tracked in #590 (D12).
 - [Feed gap: "latest" points to the new release before `latest.json` is uploaded] → The check fails,
@@ -407,5 +424,5 @@ Akeyless setup (task 0.3). The updater client code may merge earlier. With no fe
 ## Open Questions
 
 None. Resolved 2026-12-10 by the maintainer: no required reviewer on `release` (D4 gives the reasoning);
-the `v*` tag ruleset bypass is a Knot-only `knot-ci` app plus the maintainer, psw-ci leaves Knot-App, and PRs to `main` need one approval (Option 1+); advisories use the cumulative
+the `v*` tag ruleset bypass is a Knot-only `knot-ci` app plus the maintainer, psw-ci leaves Knot-App, and PRs to `main` need one approval (Option 1+); `release` admits only `main` and `v*` (option (a), 2026-12-11); advisories use the cumulative
 `{id, fixed_in}` model (D2).

@@ -80,7 +80,7 @@ temporary file SHALL be deleted when the job ends, whether the job succeeded or 
 
 #### Scenario: Branch run can't fetch the key
 
-- **GIVEN** a workflow running in the `release` environment on `develop` or `main`
+- **GIVEN** a workflow running in the `release` environment on `main`
 - **WHEN** it requests the updater signing key
 - **THEN** the secret store refuses it, because the ref isn't a tag
 
@@ -126,12 +126,19 @@ of its rulesets, and no Knot-App workflow SHALL reference such an app's key.
 - **WHEN** it tries to read or write `pilgrimagesoftware/Knot-App`
 - **THEN** GitHub refuses it, because the app isn't installed on Knot-App
 
-### Requirement: Release-path changes need the maintainer's approval
+### Requirement: Only reviewed refs enter the release environment
 
-A pull request to `main` SHALL need one approving review, with stale approvals dismissed on push.
-A pull request to `develop` that changes `.github/` SHALL need the maintainer's approval as code owner,
-because workflows on `develop` run in the `release` environment. Release and hotfix pull requests SHALL
-be opened by the Knot CI app so that the maintainer can approve them.
+The `release` environment SHALL admit only `main` and `v*` tags. `develop` SHALL NOT be in its
+deployment policy, so no workflow file that reached `develop` without review can reach a release
+credential. Prepare Release SHALL be dispatched on `main`; it reads `develop` only in a job outside the
+environment. A pull request to `main` SHALL need one approving review, with stale approvals dismissed on
+push. Release and hotfix pull requests SHALL be opened by the Knot CI app so that the maintainer can
+approve them.
+
+#### Scenario: Release job on develop
+
+- **WHEN** a workflow on `develop` runs a job that names environment `release`
+- **THEN** GitHub refuses to start the job, and neither Akeyless item is requested
 
 #### Scenario: Release branch changed after approval
 
@@ -139,21 +146,34 @@ be opened by the Knot CI app so that the maintainer can approve them.
 - **WHEN** a new commit is pushed to its branch
 - **THEN** the approval is dismissed and the pull request can't merge until it is approved again
 
-#### Scenario: Workflow change on develop
+### Requirement: CI app commits are signed
 
-- **WHEN** a pull request to `develop` edits a file under `.github/workflows/`
-- **THEN** it can't merge without the maintainer's approving review
+Every commit, tag and merge the Knot CI app makes SHALL be created through the GitHub API, so GitHub
+signs it as the app and it satisfies `main`'s required-signatures rule. The Prepare Release token job
+SHALL commit only an allow-listed set of files (`Cargo.toml` files, `Cargo.lock`, `CHANGELOG.md`)
+received from the job without the environment.
+
+#### Scenario: Release commit
+
+- **WHEN** Prepare Release opens a release pull request
+- **THEN** its commit is authored by the Knot CI app and GitHub shows it as verified
+
+#### Scenario: Unexpected file in the handover
+
+- **GIVEN** the handover artifact holds a file outside the allow-list
+- **WHEN** the token job runs
+- **THEN** it fails before creating the branch
 
 ### Requirement: Jobs holding a CI app token run no project code
 
 A job that mints a Knot CI app token SHALL NOT build or run project or dependency code, before or after
 minting. Version bumps and changelog generation SHALL run in an earlier job without the environment and
-hand their result over as an artifact.
+hand their result over as an artifact, which the token job treats as data only.
 
 #### Scenario: Prepare Release token job
 
 - **WHEN** the Prepare Release token job's steps are listed
-- **THEN** none of them runs `cargo`, `make` or an installed tool other than `git` and `gh`
+- **THEN** none of them runs `cargo`, `make`, `git commit` or `git push`, or checks out `develop`; they use only `gh` and the API
 
 ### Requirement: The signer checks what it signs
 
