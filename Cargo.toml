@@ -64,6 +64,11 @@ semver = "1.0.28"
 # signing code ships in the app and a release can be checked by hand with the
 # stock `minisign` CLI. Only prehashed Ed25519 signatures are accepted.
 minisign-verify = "0.3.2"
+# In-app updater, macOS install (D6 step 3): the app archive is a tar.gz.
+# flate2 is already in the lock file; tar (alexcrichton, MIT/Apache) is new.
+# Entries are checked by `knot_update::install::unpack` before `unpack_in`.
+flate2 = "1.1.11"
+tar = "0.4.46"
 ureq = { version = "3.4.2", default-features = false, features = ["rustls"] }
 # No lock poisoning: `lock()` hands back the guard, so there is no `unwrap()`
 # to forget and no two-policy split between panicking and silently skipping.

@@ -1,0 +1,127 @@
+//! Archives are built here byte by byte, because `tar::Builder` refuses to
+//! write the hostile names these tests need.
+
+use std::io::Write;
+
+use flate2::Compression;
+use flate2::write::GzEncoder;
+
+use super::*;
+
+enum Entry<'a> {
+    File(&'a str, &'a [u8]),
+    Dir(&'a str),
+    Link(&'a str, &'a str),
+    Fifo(&'a str),
+}
+
+fn header(name: &str, kind: EntryType, size: u64) -> tar::Header {
+    let mut header = tar::Header::new_old();
+    let raw = header.as_old_mut();
+    raw.name[..name.len()].copy_from_slice(name.as_bytes());
+    header.set_entry_type(kind);
+    header.set_size(size);
+    header.set_mode(0o755);
+    header
+}
+
+/// A tar.gz of `entries` in a fresh temp folder, plus an empty `dest`.
+fn archive(entries: &[Entry<'_>]) -> (tempfile::TempDir, PathBuf, PathBuf) {
+    let root = tempfile::tempdir().expect("temp dir");
+    let path = root.path().join("update.tar.gz");
+    let dest = root.path().join("dest");
+    std::fs::create_dir(&dest).expect("dest");
+    let gz = GzEncoder::new(File::create(&path).expect("archive"), Compression::fast());
+    let mut builder = tar::Builder::new(gz);
+    for entry in entries {
+        let (mut header, data): (_, &[u8]) = match *entry {
+            Entry::File(name, data) => (header(name, EntryType::Regular, data.len() as u64), data),
+            Entry::Dir(name) => (header(name, EntryType::Directory, 0), &[]),
+            Entry::Link(name, target) => {
+                let mut header = header(name, EntryType::Symlink, 0);
+                header.as_old_mut().linkname[..target.len()].copy_from_slice(target.as_bytes());
+                (header, &[])
+            }
+            Entry::Fifo(name) => (header(name, EntryType::Fifo, 0), &[]),
+        };
+        header.set_cksum();
+        builder.append(&header, data).expect("append");
+    }
+    builder.into_inner()
+           .expect("tar")
+           .finish()
+           .expect("gz")
+           .flush()
+           .expect("flush");
+    (root, path, dest)
+}
+
+fn unpack_entries(entries: &[Entry<'_>]) -> (tempfile::TempDir, Result<PathBuf>) {
+    let (root, path, dest) = archive(entries);
+    let result = unpack(&path, &dest, OsStr::new("Knot.app"));
+    (root, result)
+}
+
+fn assert_refused(entries: &[Entry<'_>]) {
+    let (root, result) = unpack_entries(entries);
+    assert!(matches!(result, Err(UpdateError::BadArchive(_))),
+            "{result:?}");
+    assert!(!root.path().join("escaped").exists(),
+            "an entry escaped the staging folder");
+}
+
+#[test]
+fn unpacks_a_bundle_with_internal_links() {
+    let (_root, result) = unpack_entries(&[Entry::Dir("Knot.app/"),
+                                           Entry::Dir("Knot.app/Contents/"),
+                                           Entry::File("Knot.app/Contents/Info.plist", b"plist"),
+                                           Entry::Dir("Knot.app/Contents/Versions/"),
+                                           Entry::Dir("Knot.app/Contents/Versions/A/"),
+                                           Entry::Link("Knot.app/Contents/Versions/Current", "A"),
+                                           Entry::Link("Knot.app/Contents/Up",
+                                                       "../Contents/Versions")]);
+    let bundle = result.expect("unpacked");
+    assert_eq!(std::fs::read(bundle.join("Contents/Info.plist")).expect("plist"),
+               b"plist");
+    assert!(bundle.join("Contents/Versions/Current").is_symlink());
+}
+
+#[test]
+fn refuses_an_absolute_path() {
+    assert_refused(&[Entry::File("/tmp/escaped", b"x")]);
+}
+
+#[test]
+fn refuses_parent_components() {
+    assert_refused(&[Entry::File("Knot.app/../../escaped", b"x")]);
+}
+
+#[test]
+fn refuses_entries_outside_the_bundle() {
+    assert_refused(&[Entry::Dir("Knot.app/"), Entry::File("Other.app/x", b"x")]);
+}
+
+#[test]
+fn refuses_a_link_out_of_the_bundle() {
+    assert_refused(&[Entry::Dir("Knot.app/"),
+                     Entry::Link("Knot.app/out", "../escaped")]);
+    assert_refused(&[Entry::Dir("Knot.app/"), Entry::Link("Knot.app/out", "/etc")]);
+}
+
+#[test]
+fn refuses_special_files() {
+    assert_refused(&[Entry::Dir("Knot.app/"), Entry::Fifo("Knot.app/pipe")]);
+}
+
+#[test]
+fn refuses_an_archive_with_no_bundle() {
+    assert_refused(&[]);
+}
+
+#[test]
+fn link_depth_is_measured_from_the_links_folder() {
+    let link = Path::new("Knot.app/Contents/l");
+    assert!(check_link(link, Path::new("..")).is_ok());
+    assert!(check_link(link, Path::new("../..")).is_err());
+    assert!(check_link(link, Path::new("a/../../b")).is_ok());
+}

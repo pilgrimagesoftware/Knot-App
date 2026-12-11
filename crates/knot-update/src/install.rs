@@ -6,5 +6,7 @@
 //! macOS only. Linux and Windows only announce updates (D8).
 
 pub mod staging;
+pub mod unpack;
 
 pub use staging::Staging;
+pub use unpack::unpack;

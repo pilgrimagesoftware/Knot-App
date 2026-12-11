@@ -19,7 +19,9 @@ ureq.workspace = true
 
 # The macOS install (D6): staging, unpacking and the replace helper.
 [target.'cfg(unix)'.dependencies]
+flate2.workspace = true
 libc = "0.2"
+tar.workspace = true
 
 [dev-dependencies]
 parking_lot.workspace = true
