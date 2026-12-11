@@ -16,6 +16,7 @@
 //! The UI and the macOS install live in `crates/knot`.
 
 pub mod consts;
+pub mod decision;
 pub mod error;
 pub mod keys;
 pub mod manifest;
@@ -24,6 +25,7 @@ pub mod platform;
 #[cfg(test)]
 mod test_support;
 
+pub use decision::{Decision, Offer, decide};
 pub use error::{NetworkError, Result, UpdateError};
 pub use keys::TrustedKeys;
 pub use manifest::{Advisory, AdvisoryId, Artifact, Manifest, Rejected};
