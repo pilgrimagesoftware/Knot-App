@@ -4552,6 +4552,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "knot-update"
+version = "1.46.1"
+dependencies = [
+ "base64 0.23.1",
+ "minisign-verify",
+ "parking_lot 0.13.0",
+ "proptest",
+ "semver",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "tempfile",
+ "thiserror 2.0.21",
+ "time",
+ "ureq",
+]
+
+[[package]]
 name = "knot-watch"
 version = "1.46.1"
 dependencies = [
@@ -4906,6 +4924,12 @@ dependencies = [
  "mime",
  "unicase",
 ]
+
+[[package]]
+name = "minisign-verify"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "beec7eed7f5c4e28fcd0d431e33deda1cc005573e05cf652d00039e7a8877075"
 
 [[package]]
 name = "miniz_oxide"
@@ -7212,7 +7236,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b8050abb251097357e24aff63ba2c52a6309ecb7d23a5474023df960a02694d8"
 dependencies = [
  "annotate-snippets",
- "base64 0.22.1",
+ "base64 0.23.1",
  "encoding_rs_io",
  "granit-parser",
  "nohash-hasher",
