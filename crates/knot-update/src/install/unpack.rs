@@ -8,6 +8,7 @@
 
 use std::ffi::OsStr;
 use std::fs::File;
+use std::io::Read;
 use std::path::{Component, Path, PathBuf};
 
 use flate2::read::GzDecoder;
@@ -31,7 +32,16 @@ const WRITE_BY_OTHERS: u32 = 0o022;
 /// [`UpdateError::BadArchive`] for a refused entry, an oversized archive, or
 /// one with no bundle; [`UpdateError::Io`] for a read or write failure.
 pub fn unpack(archive: &Path, dest: &Path, bundle: &OsStr) -> Result<PathBuf> {
-    let mut tar = tar::Archive::new(GzDecoder::new(File::open(archive)?));
+    unpack_from(File::open(archive)?, dest, bundle)
+}
+
+/// [`unpack`], reading the tar.gz from `archive`.
+///
+/// # Errors
+///
+/// As [`unpack`].
+pub fn unpack_from(archive: impl Read, dest: &Path, bundle: &OsStr) -> Result<PathBuf> {
+    let mut tar = tar::Archive::new(GzDecoder::new(archive));
     tar.set_overwrite(false);
     tar.set_preserve_permissions(false);
     tar.set_unpack_xattrs(false);

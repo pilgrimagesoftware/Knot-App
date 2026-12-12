@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use gpui_kit::Global;
-use knot_update::{Artifact, CheckOutcome, Checked, Feed, Transport, UpdateError, Version};
+use knot_update::{CheckOutcome, Checked, Feed, Transport, UpdateError, Version};
 use time::OffsetDateTime;
 
 use super::check::Trigger;
@@ -24,8 +24,9 @@ impl<T: Transport> Checker for Feed<T> {
 /// Installs in place (macOS, not Homebrew; design D6). The real one is
 /// `replace::BundleInstaller`; tests record what they're asked.
 pub(crate) trait Installer: Send + Sync {
-    /// Stages, downloads, unpacks and checks `version`. Blocks.
-    fn prepare(&self, artifact: &Artifact, version: &Version) -> knot_update::Result<Staged>;
+    /// Stages the release `checked` offers, with its signed manifest, and
+    /// checks it. Blocks.
+    fn prepare(&self, checked: &Checked) -> knot_update::Result<Staged>;
     /// Starts the replace helper for `staged`, detached, to run once Knot
     /// has quit.
     fn launch_helper(&self, staged: &Staged) -> std::io::Result<()>;

@@ -1,12 +1,18 @@
 use super::*;
 use crate::install::Staging;
-use crate::install::test_bundle::{IDENTIFIER, signed_bundle, tamper};
+use crate::install::test_bundle::{IDENTIFIER, archive, artifact, signed_bundle, tamper};
 
-/// A running 1.46.1 and a 1.47.0 staged beside it, as `prepare` leaves them.
+mod signed_record;
+
+const URL: &str = "https://dl.test/Knot.app.tar.gz";
+
+/// A running 1.46.1, and 1.47.0's archive staged beside it as `prepare`
+/// leaves it. `artifact` is what the signed record says that archive is.
 struct Setup {
-    root:    tempfile::TempDir,
-    running: PathBuf,
-    args:    FinishArgs,
+    root:     tempfile::TempDir,
+    running:  PathBuf,
+    args:     FinishArgs,
+    artifact: Artifact,
 }
 
 fn exited_pid() -> i32 {
@@ -18,26 +24,40 @@ fn exited_pid() -> i32 {
 }
 
 fn setup() -> Setup {
+    let release = tempfile::tempdir().expect("release");
+    setup_with(&signed_bundle(release.path(), "Knot.app", IDENTIFIER, "1.47.0"))
+}
+
+/// Stages `release`'s archive, recorded as the signed 1.47.0.
+fn setup_with(release: &Path) -> Setup {
     let root = tempfile::tempdir().expect("temp dir");
     let running = signed_bundle(root.path(), "Knot.app", IDENTIFIER, "1.46.1");
     let version = Version::new(1, 47, 0);
     let staging = Staging::create(&running, &version).expect("staging");
-    signed_bundle(staging.dir(), "Knot.app", IDENTIFIER, "1.47.0");
+    let body = archive(release);
+    std::fs::write(staging.archive(), &body).expect("archive");
     let args = FinishArgs { staging: staging.keep(),
                             wait_pid: exited_pid(),
                             version };
     Setup { root,
             running,
-            args }
+            args,
+            artifact: artifact(URL, &body) }
 }
 
 const FAST: Wait = Wait { limit: Duration::from_millis(300),
                           poll:  Duration::from_millis(20), };
 
 fn run_with(setup: &Setup, moves: Moves<'_>) -> Result<()> {
+    let signed = |_: &Path, _: &Version| Ok(setup.artifact.clone());
+    run_signed(setup, &signed, moves)
+}
+
+fn run_signed(setup: &Setup, signed: SignedArtifact<'_>, moves: Moves<'_>) -> Result<()> {
     finish_with(&setup.args,
-                &setup.running,
-                &Version::new(1, 46, 1),
+                Running { bundle:  &setup.running,
+                          version: &Version::new(1, 46, 1), },
+                signed,
                 FAST,
                 moves)
 }
@@ -125,6 +145,36 @@ fn a_failed_second_rename_rolls_back() {
 }
 
 #[test]
+fn a_failed_rollback_reports_both_errors_and_where_the_old_copy_is() {
+    let setup = setup();
+    let mut calls = 0;
+    let result = run_with(&setup,
+                          Moves { swap:   &mut unsupported_swap,
+                                  rename: &mut |from, to| {
+                                      calls += 1;
+                                      if calls == 1 {
+                                          return std::fs::rename(from, to);
+                                      }
+                                      Err(io::Error::other(format!("rename {calls} failed")))
+                                  }, });
+    let previous = setup.root.path().join(".Knot.app.previous");
+    match result {
+        Err(UpdateError::RollbackFailed { error,
+                                          rollback,
+                                          previous: reported,
+                                          running, }) => {
+            assert_eq!(error.to_string(), "rename 2 failed");
+            assert_eq!(rollback.to_string(), "rename 3 failed");
+            assert_eq!(reported, previous);
+            assert_eq!(running, setup.running);
+        }
+        other => panic!("expected RollbackFailed, got {other:?}"),
+    }
+    assert!(previous.join("Contents/Info.plist").is_file(),
+            "the old copy is where the report says");
+}
+
+#[test]
 fn a_parent_that_never_exits_times_out() {
     let mut setup = setup();
     setup.args.wait_pid = i32::try_from(std::process::id()).expect("pid");
@@ -186,13 +236,63 @@ fn refuses_a_folder_beside_the_bundle_that_isnt_a_staging_folder() {
 }
 
 #[test]
-fn refuses_a_bundle_altered_after_verification() {
+fn refuses_an_archive_altered_after_verification() {
     let setup = setup();
-    tamper(&setup.args.staging.join("Knot.app"));
+    let other = tempfile::tempdir().expect("other");
+    let altered = signed_bundle(other.path(), "Knot.app", IDENTIFIER, "1.47.0");
+    tamper(&altered);
+    std::fs::write(setup.args.staging.join(crate::consts::STAGED_ARCHIVE),
+                   archive(&altered)).expect("replace archive");
+    let result = run(&setup);
+    assert!(matches!(result,
+                     Err(UpdateError::DigestMismatch | UpdateError::SizeMismatch { .. })),
+            "{result:?}");
+    assert_untouched(&setup);
+}
+
+#[test]
+fn refuses_a_signed_archive_whose_bundle_fails_its_code_signature() {
+    let release = tempfile::tempdir().expect("release");
+    let broken = signed_bundle(release.path(), "Knot.app", IDENTIFIER, "1.47.0");
+    tamper(&broken);
+    let setup = setup_with(&broken);
     let result = run(&setup);
     assert!(matches!(result, Err(UpdateError::CodeSignature(_))),
             "{result:?}");
     assert_untouched(&setup);
+}
+
+#[test]
+fn installs_the_signed_archive_not_a_bundle_left_in_the_staging_folder() {
+    let setup = setup();
+    signed_bundle(&setup.args.staging, "Knot.app", IDENTIFIER, "1.48.0");
+    run(&setup).expect("finished");
+    assert_eq!(installed_version(&setup), "1.47.0");
+}
+
+#[test]
+fn refuses_a_staging_folder_already_holding_an_unpacked_update() {
+    let setup = setup();
+    let unpacked = setup.args.staging.join(crate::consts::UNPACKED_DIR);
+    std::fs::create_dir(&unpacked).expect("unpacked");
+    signed_bundle(&unpacked, "Knot.app", IDENTIFIER, "1.47.0");
+    assert_refused_as(&setup, "it already holds an unpacked update");
+}
+
+#[test]
+fn cleans_up_the_canonical_staging_folder() {
+    let mut setup = setup();
+    // The same folder, reached through a linked ancestor: it passes the
+    // checks (they canonicalize), and the cleanup must remove the folder
+    // itself, not the path it was given.
+    let links = tempfile::tempdir().expect("links");
+    let via = links.path().join("via");
+    std::os::unix::fs::symlink(setup.root.path(), &via).expect("symlink");
+    let real = setup.args.staging.clone();
+    setup.args.staging = via.join(real.file_name().expect("name"));
+    run(&setup).expect("finished");
+    assert!(!real.exists());
+    assert!(via.exists(), "the link isn't what's removed");
 }
 
 #[test]

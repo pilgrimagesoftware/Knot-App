@@ -4,9 +4,14 @@
 //! Any local process can start it, and verification may be hours old, so
 //! it trusts nothing it's given. The staging folder must be a real folder
 //! (not a symlink) named `.<bundle>.update-*` directly beside the running
-//! bundle, owned by this user and closed to everyone else. The identifier,
-//! version and signature checks run again after Knot has exited, right
-//! before the swap. Every refusal leaves both bundles untouched.
+//! bundle, owned by this user and closed to everyone else. Inside it, only
+//! the signed record counts ([`super::signed`]): the manifest's signature
+//! is verified again against the built-in keys, its version must be the one
+//! asked for, and the archive is unpacked afresh, hashed against it, into a
+//! folder the helper creates. A bundle already sitting in the folder is
+//! never installed. The identifier, version and code-signature checks then
+//! run on what was unpacked, after Knot has exited, right before the swap.
+//! Every refusal leaves both bundles untouched.
 //!
 //! The swap is one `renamex_np(RENAME_SWAP)`, so there's no moment with no
 //! `Knot.app`. On a volume without swap support (not APFS) it falls back to
@@ -21,12 +26,15 @@ use std::time::{Duration, Instant};
 
 use semver::Version;
 
-use super::{Expected, check, staging};
+use super::{Expected, check, signed, staging};
 use crate::consts::{
     FINISH_POLL, FINISH_UPDATE_ARG, FINISH_WAIT, PREVIOUS_SUFFIX, STAGING_INFIX, VERSION_ARG,
     WAIT_PID_ARG,
 };
 use crate::error::{Result, UpdateError};
+use crate::keys::TrustedKeys;
+use crate::manifest::Artifact;
+use crate::platform;
 
 /// `--finish-update <staging> --wait-pid <pid> --version <version>`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -83,26 +91,52 @@ fn malformed() -> UpdateError {
                                     {VERSION_ARG} <version>"))
 }
 
-/// Replaces `running` (version `running_version`) with the bundle staged
-/// in `args.staging`, once process `args.wait_pid` has exited.
+/// Replaces `running` (version `running_version`) with the release signed
+/// for `args.version`, whose archive is staged in `args.staging`, once
+/// process `args.wait_pid` has exited.
 ///
 /// Doesn't start the new copy: the caller opens `running` whatever the
 /// outcome, which is the new version on success and the old one otherwise.
 ///
 /// # Errors
 ///
-/// [`UpdateError::BadStaging`] for an untrusted staging folder;
-/// [`UpdateError::BundleMismatch`] or [`UpdateError::CodeSignature`] if the
-/// staged bundle no longer passes; [`UpdateError::StillRunning`] if Knot
-/// didn't exit in time; [`UpdateError::Io`] if the swap or a rename failed
-/// (after rolling back).
+/// [`UpdateError::BadStaging`] for an untrusted staging folder, or one
+/// with no signed manifest or archive; [`UpdateError::BadSignature`] or
+/// [`UpdateError::UnknownKey`] if the manifest isn't signed by a built-in
+/// key; [`UpdateError::SizeMismatch`] or [`UpdateError::DigestMismatch`] if
+/// the archive isn't the signed one; [`UpdateError::BundleMismatch`] or
+/// [`UpdateError::CodeSignature`] if the unpacked bundle doesn't pass;
+/// [`UpdateError::StillRunning`] if Knot didn't exit in time;
+/// [`UpdateError::Io`] if the swap or a rename failed (after rolling back),
+/// [`UpdateError::RollbackFailed`] if the rollback failed too.
 pub fn finish(args: &FinishArgs, running: &Path, running_version: &Version) -> Result<()> {
+    let keys = TrustedKeys::builtin()?;
     let wait = Wait { limit: FINISH_WAIT,
                       poll:  FINISH_POLL, };
     let moves = Moves { swap:   &mut swap,
                         rename: &mut |from, to| std::fs::rename(from, to), };
-    finish_with(args, running, running_version, wait, moves)
+    let signed = |staging: &Path, version: &Version| {
+        signed::artifact(staging, &keys, version, platform::current())
+    };
+    finish_with(args,
+                Running { bundle:  running,
+                          version: running_version, },
+                &signed,
+                wait,
+                moves)
 }
+
+/// The copy being replaced.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Running<'a> {
+    pub(crate) bundle:  &'a Path,
+    pub(crate) version: &'a Version,
+}
+
+/// Reads the artifact the staging folder's signed manifest promises for a
+/// version ([`signed::artifact`] with the built-in keys); tests substitute
+/// their own record.
+pub(crate) type SignedArtifact<'a> = &'a dyn Fn(&Path, &Version) -> Result<Artifact>;
 
 /// How long to wait for the quitting copy, and how often to look.
 #[derive(Debug, Clone, Copy)]
@@ -121,33 +155,41 @@ pub(crate) struct Moves<'a> {
     pub(crate) rename: Move<'a>,
 }
 
-pub(crate) fn finish_with(args: &FinishArgs, running: &Path, running_version: &Version,
+pub(crate) fn finish_with(args: &FinishArgs, running: Running<'_>, signed: SignedArtifact<'_>,
                           wait: Wait, moves: Moves<'_>)
                           -> Result<()> {
-    let (parent, name) = staging::split(running)?;
-    let staged = trusted_bundle(&args.staging, parent, name)?;
-    if args.version <= *running_version {
-        return Err(UpdateError::BundleMismatch(format!("{} is not newer than {running_version}",
-                                                       args.version)));
+    let (parent, name) = staging::split(running.bundle)?;
+    let staging = trusted_staging(&args.staging, parent, name)?;
+    if args.version <= *running.version {
+        return Err(UpdateError::BundleMismatch(format!("{} is not newer than {}",
+                                                       args.version, running.version)));
     }
+    let artifact = signed(&staging, &args.version)?;
     wait_for_exit(args.wait_pid, wait)?;
+    let staged = signed::unpack_verified(&staging, name, &artifact)?;
     check(&staged,
-          &Expected::for_update(running, args.version.clone())?)?;
+          &Expected::for_update(running.bundle, args.version.clone())?)?;
 
     let mut previous = OsString::from(".");
     previous.push(name);
     previous.push(PREVIOUS_SUFFIX);
     let previous = parent.join(previous);
     remove_leftover(&previous)?;
-    match (moves.swap)(&staged, running) {
+    match (moves.swap)(&staged, running.bundle) {
         // The old bundle is now inside the staging folder, removed below.
         Ok(()) => {}
         Err(error) if error.raw_os_error() == Some(libc::ENOTSUP) => {
             let rename = moves.rename;
-            rename(running, &previous)?;
-            if let Err(error) = rename(&staged, running) {
-                rename(&previous, running)?;
-                return Err(error.into());
+            rename(running.bundle, &previous)?;
+            if let Err(error) = rename(&staged, running.bundle) {
+                return Err(match rename(&previous, running.bundle) {
+                    Ok(()) => error.into(),
+                    Err(rollback) => UpdateError::RollbackFailed { error,
+                                                                   rollback,
+                                                                   previous,
+                                                                   running: running.bundle
+                                                                                   .to_owned() },
+                });
             }
         }
         Err(error) => return Err(error.into()),
@@ -155,7 +197,7 @@ pub(crate) fn finish_with(args: &FinishArgs, running: &Path, running_version: &V
     // Best effort: the new copy is in place either way, and a leftover is
     // removed by the next update.
     drop(std::fs::remove_dir_all(&previous));
-    drop(std::fs::remove_dir_all(&args.staging));
+    drop(std::fs::remove_dir_all(&staging));
     Ok(())
 }
 
@@ -174,9 +216,10 @@ fn swap(a: &Path, b: &Path) -> io::Result<()> {
     }
 }
 
-/// The bundle inside `staging`, if `staging` is one this user's Knot made
-/// beside `parent`.
-fn trusted_bundle(staging: &Path, parent: &Path, name: &std::ffi::OsStr) -> Result<PathBuf> {
+/// `staging`'s canonical path, if it's a folder this user's Knot made
+/// beside `parent`. Everything after this works on that path, never on the
+/// argument, so a link swapped in later isn't followed.
+fn trusted_staging(staging: &Path, parent: &Path, name: &std::ffi::OsStr) -> Result<PathBuf> {
     let refuse = |reason| UpdateError::BadStaging { path: staging.to_owned(),
                                                     reason };
     let meta = std::fs::symlink_metadata(staging).map_err(|_| refuse("it doesn't exist"))?;
@@ -203,11 +246,7 @@ fn trusted_bundle(staging: &Path, parent: &Path, name: &std::ffi::OsStr) -> Resu
     if !is_staging {
         return Err(refuse("not a staging folder"));
     }
-    let bundle = canonical.join(name);
-    if !std::fs::symlink_metadata(&bundle).is_ok_and(|meta| meta.is_dir()) {
-        return Err(refuse("it holds no bundle"));
-    }
-    Ok(bundle)
+    Ok(canonical)
 }
 
 /// Clears a `.Knot.app.previous` left by an interrupted update, without

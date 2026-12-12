@@ -71,6 +71,15 @@ pub const STAGING_INFIX: &str = ".update-";
 /// The archive's file name inside the staging folder.
 pub const STAGED_ARCHIVE: &str = "update.tar.gz";
 
+/// The verified manifest and its signature, kept in the staging folder so
+/// the replace helper can verify the archive again itself (D6 step 6).
+pub const STAGED_MANIFEST: &str = "latest.json";
+pub const STAGED_SIGNATURE: &str = "latest.json.minisig";
+
+/// The folder, inside the staging folder, an archive is unpacked into. It's
+/// created fresh each time (mode 0700) and refused if anything is there.
+pub const UNPACKED_DIR: &str = "unpacked";
+
 /// Where the replace helper moves the old bundle while the new one goes in:
 /// `.Knot.app.previous` beside it.
 pub const PREVIOUS_SUFFIX: &str = ".previous";

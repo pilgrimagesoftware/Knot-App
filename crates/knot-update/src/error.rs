@@ -85,6 +85,17 @@ pub enum UpdateError {
         reason: &'static str,
     },
 
+    /// The fallback's second rename failed, and so did moving the old
+    /// bundle back: there's no `Knot.app` until `previous` is renamed to it.
+    #[error("installing the update failed ({error}), and so did putting the old copy back \
+             ({rollback}); it's at {}: rename it to {}", previous.display(), running.display())]
+    RollbackFailed {
+        error:    std::io::Error,
+        rollback: std::io::Error,
+        previous: PathBuf,
+        running:  PathBuf,
+    },
+
     /// The quitting copy didn't exit in time, so nothing was replaced.
     #[error("Knot didn't quit in time; the update wasn't installed")]
     StillRunning,

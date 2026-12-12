@@ -31,7 +31,7 @@ impl FakeInstaller {
 }
 
 impl Installer for FakeInstaller {
-    fn prepare(&self, _: &knot_update::Artifact, _: &Version) -> knot_update::Result<Staged> {
+    fn prepare(&self, _: &knot_update::Checked) -> knot_update::Result<Staged> {
         self.prepared.lock().take().expect("prepared once")
     }
 

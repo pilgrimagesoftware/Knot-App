@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use gpui_kit::App;
 use knot_update::install::{FinishArgs, Report, finish, prepare, remove_leftovers};
-use knot_update::{Artifact, HttpTransport, UpdateError, Version};
+use knot_update::{Checked, HttpTransport, UpdateError, Version};
 
 use super::super::check::set_state;
 use super::super::install_method::running_bundle;
@@ -23,8 +23,8 @@ struct BundleInstaller {
 }
 
 impl Installer for BundleInstaller {
-    fn prepare(&self, artifact: &Artifact, version: &Version) -> knot_update::Result<Staged> {
-        let prepared = prepare(&self.transport, artifact, &self.bundle, version)?;
+    fn prepare(&self, checked: &Checked) -> knot_update::Result<Staged> {
+        let prepared = prepare(&self.transport, checked, &self.bundle)?;
         Ok(Staged { staging: prepared.staging,
                     version: prepared.version, })
     }

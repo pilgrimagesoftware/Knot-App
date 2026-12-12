@@ -30,9 +30,9 @@ pub(crate) fn prepare_install(cx: &mut App) {
     let version = checked.manifest.version.clone();
     log::line(format_args!("downloading {version} to install"));
     set_state(cx, UpdateState::Preparing(checked.clone()));
-    let artifact = checked.artifact.clone();
+    let offer = checked.clone();
     let task = cx.background_executor()
-                 .spawn(async move { installer.prepare(&artifact, &version) });
+                 .spawn(async move { installer.prepare(&offer) });
     cx.spawn(async move |cx| {
           let prepared = task.await;
           cx.update(|cx| {

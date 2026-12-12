@@ -7,7 +7,9 @@ use crate::consts::MAX_MANIFEST_BYTES;
 use crate::decision::Decision;
 use crate::error::UpdateError;
 use crate::keys::TrustedKeys;
-use crate::test_support::{FakeTransport, MANIFEST, MANIFEST_URL, SIGNATURE_URL, TEST_KEY};
+use crate::test_support::{
+    FakeTransport, MANIFEST, MANIFEST_URL, SIGNATURE, SIGNATURE_URL, TEST_KEY,
+};
 
 /// The fixture's `pub_date`.
 const PUBLISHED: OffsetDateTime = datetime!(2026-12-15 17:00 UTC);
@@ -45,6 +47,16 @@ fn verified_newer_manifest_is_offered() {
     assert!(offer.is_security());
     assert_eq!(checked.artifact.size, 11);
     assert!(!checked.stale);
+}
+
+#[test]
+fn keeps_the_bytes_it_verified_for_the_replace_helper() {
+    let feed = feed(FakeTransport::signed_fixture());
+
+    let checked = checked(feed.check(&running("1.46.1"), PUBLISHED));
+
+    assert_eq!(checked.signed.manifest, MANIFEST);
+    assert_eq!(checked.signed.signature, SIGNATURE);
 }
 
 #[test]
