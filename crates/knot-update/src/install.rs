@@ -12,6 +12,8 @@ pub mod finish;
 #[cfg(target_os = "macos")]
 pub mod prepare;
 pub mod report;
+#[cfg(target_os = "macos")]
+mod signed;
 pub mod staging;
 pub mod unpack;
 

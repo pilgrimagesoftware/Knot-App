@@ -7,7 +7,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use gpui_kit::TestAppContext;
 use knot_update::{
-    Advisory, AdvisoryId, CheckOutcome, Checked, Manifest, NetworkError, UpdateError, Version,
+    Advisory, AdvisoryId, CheckOutcome, Checked, Manifest, NetworkError, SignedFeed, UpdateError,
+    Version,
 };
 use parking_lot::Mutex;
 use tempfile::TempDir;
@@ -44,7 +45,14 @@ fn checked(running: &str, offered: &str, advisories: &[(&str, &str)]) -> CheckOu
     CheckOutcome::Checked(Box::new(Checked { manifest,
                                              artifact,
                                              decision,
-                                             stale: false }))
+                                             stale: false,
+                                             signed: signed() }))
+}
+
+/// The record a check keeps for the replace helper; nothing here reads it.
+fn signed() -> SignedFeed {
+    SignedFeed { manifest:  MANIFEST.to_vec(),
+                 signature: String::new(), }
 }
 
 fn failure() -> knot_update::Result<CheckOutcome> {

@@ -35,7 +35,7 @@ mod test_support;
 pub use decision::{Decision, Offer, decide};
 pub use download::download;
 pub use error::{NetworkError, Result, UpdateError};
-pub use feed::{CheckOutcome, Checked, Feed, FeedUrls, NotPublished};
+pub use feed::{CheckOutcome, Checked, Feed, FeedUrls, NotPublished, SignedFeed};
 pub use http::HttpTransport;
 pub use keys::TrustedKeys;
 pub use manifest::{Advisory, AdvisoryId, Artifact, Manifest, Rejected};

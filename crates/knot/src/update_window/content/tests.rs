@@ -3,7 +3,9 @@
 
 use std::sync::Arc;
 
-use knot_update::{Advisory, AdvisoryId, Checked, Manifest, NetworkError, UpdateError, Version};
+use knot_update::{
+    Advisory, AdvisoryId, Checked, Manifest, NetworkError, SignedFeed, UpdateError, Version,
+};
 
 use super::{Choice, Content, content};
 use crate::app_updates::{AppUpdates, InstallMethod, UpdateState};
@@ -30,7 +32,9 @@ fn available(running: &str, advisories: &[(&str, &str)]) -> UpdateState {
     UpdateState::Available(Arc::new(Checked { manifest,
                                               artifact,
                                               decision,
-                                              stale: false }))
+                                              stale: false,
+                                              signed: SignedFeed { manifest:  MANIFEST.to_vec(),
+                                                                   signature: String::new(), } }))
 }
 
 fn shown(state: UpdateState, install: InstallMethod, requested: bool) -> Content {

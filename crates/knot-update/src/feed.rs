@@ -57,6 +57,16 @@ pub struct Checked {
     /// `pub_date` is older than [`FEED_STALE_AFTER`]: log a warning naming
     /// the date, since a frozen feed still verifies.
     pub stale:    bool,
+    /// The manifest and signature exactly as verified, so the replace
+    /// helper can verify them again itself (D6 step 6).
+    pub signed:   SignedFeed,
+}
+
+/// A manifest's bytes and its `.minisig` text, as fetched and verified.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SignedFeed {
+    pub manifest:  Vec<u8>,
+    pub signature: String,
 }
 
 /// The release feed, read through `T`.
@@ -111,14 +121,17 @@ impl<T: Transport> Feed<T> {
         let signature = String::from_utf8(signature).map_err(|_| UpdateError::BadSignature)?;
         self.keys.verify(&manifest, &signature)?;
 
-        let manifest = Manifest::parse(&manifest)?;
+        let signed = SignedFeed { manifest,
+                                  signature };
+        let manifest = Manifest::parse(&signed.manifest)?;
         let artifact = self.artifact(&manifest)?.clone();
         let decision = decide(running, &manifest);
         let stale = now - manifest.pub_date > FEED_STALE_AFTER;
         Ok(CheckOutcome::Checked(Box::new(Checked { manifest,
                                                     artifact,
                                                     decision,
-                                                    stale })))
+                                                    stale,
+                                                    signed })))
     }
 
     fn artifact<'m>(&self, manifest: &'m Manifest) -> Result<&'m Artifact> {

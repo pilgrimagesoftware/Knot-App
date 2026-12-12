@@ -187,7 +187,9 @@ replayed old manifest.
    (`mkdir` mode 0700, failing if anything already exists there). An existing path, including a symlink,
    is refused, never reused or followed: another local user or process could have planted it. Stream to
    disk while hashing, enforce `size`, then compare the SHA-256.
-3. **Unpack** the tar.gz into staging (reject absolute paths, `..`, and entries outside `Knot.app/`).
+3. **Unpack** the tar.gz into a new 0700 `unpacked/` folder in staging (reject absolute paths, `..`, and
+   entries outside `Knot.app/`), check it (step 4), then delete it. What stays in staging is the signed
+   record the helper needs: `latest.json`, `latest.json.minisig` and the archive.
 4. **Check the bundle.** `CFBundleIdentifier` must equal the running one. `CFBundleShortVersionString`
    must equal the manifest's `version`. `codesign --verify --deep --strict` must pass (through
    `SecStaticCodeCheckValidity` from `security-framework` if its binding exposes it, otherwise
@@ -201,16 +203,25 @@ replayed old manifest.
    `<current_exe> --finish-update <staging> --wait-pid <pid>`. Verification in step 4 can come hours
    before the swap (the `Ready` state), and any local process can invoke the helper, so the helper
    trusts nothing it's given. It accepts only a staging path whose canonical form is
-   `<running bundle's parent>/.Knot.app.update-*`, owned by the user, not a symlink. Right before
-   renaming it re-runs the identifier, version and code-signature checks from step 4 (the expected version
-   is passed by the parent and must be strictly newer than its own). Any failure leaves both bundles
-   untouched. The helper waits for the parent to exit
+   `<running bundle's parent>/.Knot.app.update-*`, owned by the user, mode 0700, not a symlink, and works
+   on that canonical path from then on (cleanup included). Inside it, only the signed record counts: the
+   helper verifies `latest.json.minisig` against the built-in keys again, requires the manifest's
+   `version` to be the one it was passed (strictly newer than its own), and after the parent exits it
+   unpacks the archive itself into a fresh 0700 `unpacked/` folder it creates (refusing one that exists),
+   hashing the bytes as it reads them and refusing the result unless size and SHA-256 match the manifest.
+   A bundle merely present in staging is never installed, so a same-user process can't use the helper to
+   swap in an ad-hoc bundle with Knot's identifier: without a release key it can't produce the record.
+   Then it re-runs the identifier, version and code-signature checks from step 4 on what it unpacked.
+   Any failure leaves both bundles untouched. That costs one more unpack (~60 MiB) at quit, and removes
+   the gap between verification in step 4 and the swap. The helper waits for the parent to exit
    (30 s cap), then exchanges the staged bundle and `Knot.app` in one `renamex_np(RENAME_SWAP)` call,
    so there's never a moment with no `Knot.app` and nothing to roll back: the old bundle ends up in the
    staging folder, which is deleted. It starts the new copy with `open`. On a volume without swap support
    (`ENOTSUP`: HFS+, some network and FAT volumes) it falls back to two renames: `Knot.app` to
    `.Knot.app.previous`, then the staged bundle into place, deleting the previous bundle afterwards. If
-   the second rename fails, it renames the previous bundle back and starts that. The old binary is the helper, so the argument contract never crosses
+   the second rename fails, it renames the previous bundle back and starts that. If that rollback fails
+   too, the report gives both errors and names `.Knot.app.previous`, the old bundle, so it can be renamed
+   back by hand. The old binary is the helper, so the argument contract never crosses
    versions. The running executable's inode survives the rename on macOS. The helper writes its outcome
    to `update-result.json` in Knot's data folder. On the next launch Knot reads it, logs it, and shows a
    failure if there was one.
