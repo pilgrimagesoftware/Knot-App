@@ -51,28 +51,50 @@ pub(crate) const CHANGES_COUNT_OPENSPEC_CHANGES: CountNouns = CountNouns { long:
 /// rule of thumb for English text and code.
 pub(crate) const CHARS_PER_TOKEN: usize = 4;
 
-/// Collapses every tool call in the conversation. Spelled per platform:
-/// `KeyBinding::new` no longer resolves `secondary-`.
-pub(crate) const COLLAPSE_ALL_CHORD: &str = if cfg!(target_os = "macos") {
-    "cmd-alt-c"
+/// A fixed chord spelled per platform: `KeyBinding::new` no longer resolves
+/// `secondary-`. Both spellings stay readable on every host, so a test can
+/// check the one the host does not compile in.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct PlatformChord {
+    pub(crate) macos: &'static str,
+    /// Linux and Windows. Never Ctrl+Alt with a printable key: Windows
+    /// delivers `AltGr` as Ctrl+Alt, so on an `AltGr` layout the chord fires
+    /// when the user types a character (#568).
+    pub(crate) other: &'static str,
 }
-else {
-    "ctrl-alt-c"
-};
+
+impl PlatformChord {
+    /// The spelling this build binds.
+    pub(crate) const fn host(self) -> &'static str {
+        if cfg!(target_os = "macos") {
+            self.macos
+        }
+        else {
+            self.other
+        }
+    }
+}
+
+/// Collapses every tool call in the conversation. Off macOS not Ctrl+Shift+C,
+/// the terminal's copy: T for tool calls.
+pub(crate) const COLLAPSE_ALL: PlatformChord = PlatformChord { macos: "cmd-alt-c",
+                                                               other: "ctrl-shift-t", };
 /// Recalls the selected agent's latest prompt (#561): ⌥⌘Z, "undo send",
 /// beside the Edit menu's Undo and Redo. Not ⌥⌘R, one key from Restart
-/// Agent's ⌘R. Spelled per platform for the reason given on
-/// [`COLLAPSE_ALL_CHORD`].
-pub(crate) const RECALL_PROMPT_CHORD: &str = if cfg!(target_os = "macos") {
-    "cmd-alt-z"
-}
-else {
-    "ctrl-alt-z"
-};
+/// Agent's ⌘R. Off macOS R for Recall, not Ctrl+Shift+Z: that is Redo in
+/// most Linux and many Windows apps, and pressing it out of habit would stop
+/// the running turn.
+pub(crate) const RECALL_PROMPT: PlatformChord = PlatformChord { macos: "cmd-alt-z",
+                                                                other: "ctrl-shift-r", };
 /// Submits a question card.
-pub(crate) const QUESTION_SUBMIT_CHORD: &str = if cfg!(target_os = "macos") {
-    "cmd-enter"
-}
-else {
-    "ctrl-enter"
-};
+pub(crate) const QUESTION_SUBMIT: PlatformChord = PlatformChord { macos: "cmd-enter",
+                                                                  other: "ctrl-enter", };
+/// Every [`PlatformChord`], for the tests that check both spellings. A test
+/// counts the definitions in the source, so one left out fails it.
+#[cfg(test)]
+pub(crate) const PLATFORM_CHORDS: [PlatformChord; 3] =
+    [COLLAPSE_ALL, RECALL_PROMPT, QUESTION_SUBMIT];
+
+pub(crate) const COLLAPSE_ALL_CHORD: &str = COLLAPSE_ALL.host();
+pub(crate) const RECALL_PROMPT_CHORD: &str = RECALL_PROMPT.host();
+pub(crate) const QUESTION_SUBMIT_CHORD: &str = QUESTION_SUBMIT.host();

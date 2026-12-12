@@ -7,7 +7,9 @@
 
 rust_i18n::i18n!("locales", fallback = "en");
 
+pub mod adapter_prefix;
 pub mod agent_type;
+pub mod app_data_dir;
 pub mod cache_dir;
 pub mod consts;
 pub mod credential;
@@ -22,6 +24,8 @@ pub mod pull_request_url;
 pub mod schedule;
 pub mod settings;
 
+pub use adapter_prefix::adapter_prefix;
+pub use app_data_dir::app_data_dir;
 pub use cache_dir::cache_dir;
 pub use error::{Error, Result};
 pub use exec_path::{resolve_program, search_path};

@@ -10,6 +10,7 @@ pub(super) mod autopilot;
 pub(super) mod coding;
 pub(super) mod coding_adapter;
 pub(super) mod general;
+pub(super) mod general_updates;
 pub(super) mod keyboard;
 pub(super) mod mcp;
 pub(super) mod mcp_access;

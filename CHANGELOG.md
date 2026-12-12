@@ -1,4 +1,54 @@
 
+## 1.47.0 - 2026-12-12
+
+### Added
+- Scaffold the updater crate
+- Parse the release manifest
+- Verify the manifest signature
+- Decide whether a manifest offers an update
+- Fetch and check the release feed
+- Download and verify an artifact
+- Persist the in-app updater settings
+- Check for Knot updates and announce them once
+- Add Knot > Check for Updates…
+- Add the Updates section to Settings > General
+- Detect a Homebrew-installed Knot
+- Add the update window
+- Stage updates beside the running bundle
+- Unpack the app archive safely
+- Check the staged bundle before install
+- Add the replace helper and its report
+- Install and restart from the update window
+- Accept only SLH-DSA (minisign 2) signatures
+
+
+### Changed
+- Drop adapter_path free functions
+
+
+### Documentation
+- Note the terminal takes Ctrl+Shift+T/R off macOS
+- Explain how Knot updates itself
+
+
+### Fixed
+- Stop Ctrl+Alt chords firing on AltGr characters
+- Show a stopped agent as Not running, not Idle
+- Drop a stopped agent's stale wait reason from its card
+- Stop refresh caches from re-running work that is still in flight
+- Install npm adapters into a Knot-owned prefix
+- Keep #558's tests compiling on Windows
+- Read the install report on macOS only
+- Re-export update_window::open on macOS only
+- Flag only advisories the offer fixes
+- Give feed requests their own short timeout
+- Use the feed and download transports
+- Clear group and world write bits when unpacking
+- Swap the bundle atomically with renamex_np
+- Make the replace helper trust only the signed record
+
+
+
 ## 1.46.1 - 2026-12-10
 
 ### Fixed

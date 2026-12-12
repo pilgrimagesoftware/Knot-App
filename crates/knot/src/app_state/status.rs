@@ -21,22 +21,58 @@ pub(crate) fn state_label(state: knot_agents::AgentState) -> &'static str {
     }
 }
 
-/// What a status surface calls the agent's state: [`state_label`], except
-/// that an agent stopped by its session's usage limit says so instead of
-/// "Error" (#318), with when it lifts when `with_reset` and the provider
-/// said. `limit` is [`knot_agents::Agent::active_session_limit`].
-pub(crate) fn status_label(state: knot_agents::AgentState,
-                           limit: Option<&knot_agents::SessionLimit>, with_reset: bool)
+/// What a status surface shows for an agent: the state it is in while it
+/// runs, or that it is not running at all (#559).
+///
+/// The store keeps an agent's last [`knot_agents::AgentState`] after its
+/// process is gone, so a stopped agent still holds `Idle` and read exactly
+/// like a running idle one. Every status surface takes this rather than the
+/// bare state, so none can show a state without deciding whether the agent
+/// is running; build it with [`ShownState::of`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ShownState {
+    /// No live process behind the agent.
+    NotRunning,
+    /// The agent's state, which it is in now or which explains why it
+    /// stopped.
+    Live(knot_agents::AgentState),
+}
+
+impl ShownState {
+    /// What to show for an agent in `state`, given whether it `is_running`
+    /// by the surface's own measure (the dashboard's live session, the
+    /// sidebar's activation).
+    ///
+    /// A stopped agent in `Error` keeps it: the error, or the usage limit
+    /// behind it (#318), is why it stopped, which "Not running" would hide.
+    pub(crate) fn of(state: knot_agents::AgentState, is_running: bool) -> Self {
+        if is_running || state == knot_agents::AgentState::Error {
+            Self::Live(state)
+        }
+        else {
+            Self::NotRunning
+        }
+    }
+}
+
+/// What a status surface calls the agent's state: [`state_label`], or "Not
+/// running" for an agent with no live process (#559), except that an agent
+/// stopped by its session's usage limit says so instead of "Error" (#318),
+/// with when it lifts when `with_reset` and the provider said. `limit` is
+/// [`knot_agents::Agent::active_session_limit`].
+pub(crate) fn status_label(shown: ShownState, limit: Option<&knot_agents::SessionLimit>,
+                           with_reset: bool)
                            -> String {
-    match (state, limit) {
-        (knot_agents::AgentState::Error, Some(limit)) => {
+    match (shown, limit) {
+        (ShownState::Live(knot_agents::AgentState::Error), Some(limit)) => {
             match limit.resets.as_deref().filter(|_| with_reset) {
                 Some(resets) => knot_core::l10n::t_with("sidebar.status_session_limit_resets",
                                                         &[("resets", resets)]),
                 None => knot_core::l10n::t("sidebar.status_session_limit").to_string(),
             }
         }
-        _ => state_label(state).to_string(),
+        (ShownState::NotRunning, _) => knot_core::l10n::t("sidebar.status_not_running").clone(),
+        (ShownState::Live(state), _) => state_label(state).to_string(),
     }
 }
 
@@ -55,15 +91,20 @@ pub(crate) fn session_limit_resets(limit: &knot_agents::SessionLimit) -> Option<
 ///
 /// An agent waiting on the user says why, when something said (#344):
 /// `input_reason` is [`knot_agents::Agent::input_reason`]. One stopped by a
-/// usage limit says so, and when it lifts (#318).
-pub(crate) fn state_tooltip(state: knot_agents::AgentState,
-                            idle_since: Option<std::time::SystemTime>,
+/// usage limit says so, and when it lifts (#318). One that is not running
+/// says only that (#559): when it last went idle belongs to a run that is
+/// over.
+pub(crate) fn state_tooltip(shown: ShownState, idle_since: Option<std::time::SystemTime>,
                             input_reason: Option<&str>,
                             session_limit: Option<&knot_agents::SessionLimit>)
                             -> String {
-    if let (knot_agents::AgentState::Error, Some(_)) = (state, session_limit) {
-        return status_label(state, session_limit, true);
-    }
+    let state = match shown {
+        ShownState::NotRunning => return status_label(shown, session_limit, true),
+        ShownState::Live(knot_agents::AgentState::Error) if session_limit.is_some() => {
+            return status_label(shown, session_limit, true);
+        }
+        ShownState::Live(state) => state,
+    };
     let label = state_label(state);
     if let (knot_agents::AgentState::Input, Some(reason)) = (state, input_reason) {
         return awaiting_because(label, reason);
@@ -122,16 +163,28 @@ pub(crate) fn diff_stats_row(stats: &knot_git::DiffStats, muted: gpui_kit::Hsla,
                            .child(div().ml_1().child(format!("{files})"))))
 }
 
-/// The status dot's colour: [`state_color`], except that an agent stopped by
+/// The status dot's colour: [`shown_color`], except that an agent stopped by
 /// its session's usage limit gets the palette's stronger `session_limit` red
 /// rather than `error`'s, which reads as peach on dark (#369). `limit` is
 /// [`knot_agents::Agent::active_session_limit`].
-pub(crate) fn status_color(state: knot_agents::AgentState,
-                           limit: Option<&knot_agents::SessionLimit>, palette: &StatusPalette)
+pub(crate) fn status_color(shown: ShownState, limit: Option<&knot_agents::SessionLimit>,
+                           palette: &StatusPalette)
                            -> gpui_kit::Hsla {
-    match (state, limit) {
-        (knot_agents::AgentState::Error, Some(_)) => rgb(palette.session_limit).into(),
-        _ => state_color(state, palette),
+    match (shown, limit) {
+        (ShownState::Live(knot_agents::AgentState::Error), Some(_)) => {
+            rgb(palette.session_limit).into()
+        }
+        _ => shown_color(shown, palette),
+    }
+}
+
+/// The colour of what [`status_label`] says: [`state_color`] for a live
+/// state, and the palette's `stopped` grey for an agent that is not running
+/// (#559), so it never wears a running idle agent's green.
+pub(crate) fn shown_color(shown: ShownState, palette: &StatusPalette) -> gpui_kit::Hsla {
+    match shown {
+        ShownState::NotRunning => rgb(palette.stopped).into(),
+        ShownState::Live(state) => state_color(state, palette),
     }
 }
 

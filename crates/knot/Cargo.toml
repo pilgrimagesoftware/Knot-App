@@ -1,6 +1,6 @@
 [package]
 name = "knot"
-version = "1.46.1"
+version = "1.47.0"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
@@ -29,6 +29,7 @@ knot-processes = { path = "../knot-processes" }
 knot-subagents = { path = "../knot-subagents" }
 knot-tasks = { path = "../knot-tasks" }
 knot-terminal = { path = "../knot-terminal" }
+knot-update = { path = "../knot-update" }
 gpui-terminal.workspace = true
 knot-watch = { path = "../knot-watch" }
 knot-history = { path = "../knot-history" }

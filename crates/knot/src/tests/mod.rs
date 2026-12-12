@@ -59,6 +59,7 @@ mod single_line;
 mod startup;
 mod subagent_repaint;
 mod terminal_font;
+mod update_window;
 mod view_menu;
 mod window_actions;
 mod window_bounds;

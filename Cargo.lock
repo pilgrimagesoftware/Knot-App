@@ -1986,6 +1986,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "filetime"
+version = "0.2.30"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e1255e7a9f1902190d4c10a75f2f7f495d3d3ce13e9ba26e6c48683a0f4dbed7"
+dependencies = [
+ "cfg-if",
+ "libc",
+]
+
+[[package]]
 name = "find-msvc-tools"
 version = "0.1.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4232,7 +4242,7 @@ checksum = "e2db585e1d738fc771bf08a151420d3ed193d9d895a36df7f6f8a9456b911ddc"
 
 [[package]]
 name = "knot"
-version = "1.46.1"
+version = "1.47.0"
 dependencies = [
  "gpui-kit",
  "gpui-terminal",
@@ -4257,6 +4267,7 @@ dependencies = [
  "knot-subagents",
  "knot-tasks",
  "knot-terminal",
+ "knot-update",
  "knot-watch",
  "libc",
  "markdown",
@@ -4282,7 +4293,7 @@ dependencies = [
 
 [[package]]
 name = "knot-acp"
-version = "1.46.1"
+version = "1.47.0"
 dependencies = [
  "knot-core",
  "parking_lot 0.13.0",
@@ -4297,7 +4308,7 @@ dependencies = [
 
 [[package]]
 name = "knot-activity"
-version = "1.46.1"
+version = "1.47.0"
 dependencies = [
  "knot-agents",
  "knot-core",
@@ -4308,7 +4319,7 @@ dependencies = [
 
 [[package]]
 name = "knot-agent-launch"
-version = "1.46.1"
+version = "1.47.0"
 dependencies = [
  "knot-acp",
  "knot-core",
@@ -4322,7 +4333,7 @@ dependencies = [
 
 [[package]]
 name = "knot-agents"
-version = "1.46.1"
+version = "1.47.0"
 dependencies = [
  "jiff",
  "knot-core",
@@ -4334,7 +4345,7 @@ dependencies = [
 
 [[package]]
 name = "knot-autopilot"
-version = "1.46.1"
+version = "1.47.0"
 dependencies = [
  "knot-core",
  "serde",
@@ -4344,7 +4355,7 @@ dependencies = [
 
 [[package]]
 name = "knot-core"
-version = "1.46.1"
+version = "1.47.0"
 dependencies = [
  "arc-swap",
  "croner",
@@ -4362,7 +4373,7 @@ dependencies = [
 
 [[package]]
 name = "knot-discovery"
-version = "1.46.1"
+version = "1.47.0"
 dependencies = [
  "notify",
  "parking_lot 0.13.0",
@@ -4373,7 +4384,7 @@ dependencies = [
 
 [[package]]
 name = "knot-forge"
-version = "1.46.1"
+version = "1.47.0"
 dependencies = [
  "knot-core",
  "serde",
@@ -4385,7 +4396,7 @@ dependencies = [
 
 [[package]]
 name = "knot-git"
-version = "1.46.1"
+version = "1.47.0"
 dependencies = [
  "insta",
  "tempfile",
@@ -4394,7 +4405,7 @@ dependencies = [
 
 [[package]]
 name = "knot-history"
-version = "1.46.1"
+version = "1.47.0"
 dependencies = [
  "directories",
  "parking_lot 0.13.0",
@@ -4408,7 +4419,7 @@ dependencies = [
 
 [[package]]
 name = "knot-library"
-version = "1.46.1"
+version = "1.47.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -4421,7 +4432,7 @@ dependencies = [
 
 [[package]]
 name = "knot-mcp"
-version = "1.46.1"
+version = "1.47.0"
 dependencies = [
  "async-trait",
  "axum",
@@ -4445,7 +4456,7 @@ dependencies = [
 
 [[package]]
 name = "knot-mcp-client"
-version = "1.46.1"
+version = "1.47.0"
 dependencies = [
  "knot-processes",
  "serde",
@@ -4456,7 +4467,7 @@ dependencies = [
 
 [[package]]
 name = "knot-mcp-probe"
-version = "1.46.1"
+version = "1.47.0"
 dependencies = [
  "knot-core",
  "knot-mcp-client",
@@ -4468,7 +4479,7 @@ dependencies = [
 
 [[package]]
 name = "knot-mcp-tools"
-version = "1.46.1"
+version = "1.47.0"
 dependencies = [
  "async-trait",
  "knot-activity",
@@ -4494,7 +4505,7 @@ dependencies = [
 
 [[package]]
 name = "knot-messaging"
-version = "1.46.1"
+version = "1.47.0"
 dependencies = [
  "knot-agents",
  "parking_lot 0.13.0",
@@ -4505,7 +4516,7 @@ dependencies = [
 
 [[package]]
 name = "knot-processes"
-version = "1.46.1"
+version = "1.47.0"
 dependencies = [
  "knot-processes",
  "parking_lot 0.13.0",
@@ -4515,7 +4526,7 @@ dependencies = [
 
 [[package]]
 name = "knot-subagents"
-version = "1.46.1"
+version = "1.47.0"
 dependencies = [
  "serde_json",
  "thiserror 2.0.21",
@@ -4524,7 +4535,7 @@ dependencies = [
 
 [[package]]
 name = "knot-tasks"
-version = "1.46.1"
+version = "1.47.0"
 dependencies = [
  "knot-core",
  "serde",
@@ -4535,7 +4546,7 @@ dependencies = [
 
 [[package]]
 name = "knot-terminal"
-version = "1.46.1"
+version = "1.47.0"
 dependencies = [
  "gpui-terminal",
  "knot-acp",
@@ -4552,8 +4563,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "knot-update"
+version = "1.47.0"
+dependencies = [
+ "base64 0.23.1",
+ "flate2",
+ "libc",
+ "minisign-verify",
+ "parking_lot 0.13.0",
+ "plist",
+ "proptest",
+ "semver",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "tar",
+ "tempfile",
+ "thiserror 2.0.21",
+ "time",
+ "ureq",
+]
+
+[[package]]
 name = "knot-watch"
-version = "1.46.1"
+version = "1.47.0"
 dependencies = [
  "notify",
  "parking_lot 0.13.0",
@@ -4906,6 +4939,12 @@ dependencies = [
  "mime",
  "unicase",
 ]
+
+[[package]]
+name = "minisign-verify"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "beec7eed7f5c4e28fcd0d431e33deda1cc005573e05cf652d00039e7a8877075"
 
 [[package]]
 name = "miniz_oxide"
@@ -7212,7 +7251,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b8050abb251097357e24aff63ba2c52a6309ecb7d23a5474023df960a02694d8"
 dependencies = [
  "annotate-snippets",
- "base64 0.22.1",
+ "base64 0.23.1",
  "encoding_rs_io",
  "granit-parser",
  "nohash-hasher",
@@ -7790,6 +7829,17 @@ dependencies = [
  "core-foundation-sys",
  "libc",
  "objc",
+]
+
+[[package]]
+name = "tar"
+version = "0.4.46"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3f6221d9a6003c78398e3b239969f352578258df48c8eb051caadae0015bc840"
+dependencies = [
+ "filetime",
+ "libc",
+ "xattr",
 ]
 
 [[package]]
@@ -9606,6 +9656,16 @@ name = "x11rb-protocol"
 version = "0.13.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ea6fc2961e4ef194dcbfe56bb845534d0dc8098940c7e5c012a258bfec6701bd"
+
+[[package]]
+name = "xattr"
+version = "1.7.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "963d6fab92d5504b971dc8bd90ca743c2575e590bc8071ea5bc571598667ae08"
+dependencies = [
+ "libc",
+ "rustix",
+]
 
 [[package]]
 name = "xcb"

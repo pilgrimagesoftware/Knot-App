@@ -65,6 +65,7 @@ pub(crate) fn install_actions_and_keys(settings: &knot_core::Settings,
     // `bug_report::register_report_issue_action`.
     register_report_issue_action(cx);
     cx.on_action(knot_help);
+    cx.on_action(|_: &CheckForUpdates, cx| crate::update_window::check_and_show(cx));
     register_focused_window_actions(cx);
     cx.on_action(hide_app);
     cx.on_action(hide_others);
@@ -313,6 +314,7 @@ pub(crate) fn run() {
                                // Adapters are checked for updates unasked,
                                // shortly after launch and daily (#367).
                                crate::adapter_updates::install(cx);
+                               crate::app_updates::install(cx);
                                // Agents start on their schedules, whether or
                                // not their window is open (#404).
                                crate::scheduled_starts::install(Arc::clone(&store),

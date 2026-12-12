@@ -211,7 +211,8 @@ fn the_recall_key_takes_a_queued_prompt_back_without_stopping(cx: &mut TestAppCo
                 });
     fixture.window.run_until_parked();
 
-    fixture.window.simulate_keystrokes("secondary-alt-z");
+    fixture.window
+           .simulate_keystrokes(crate::consts::RECALL_PROMPT_CHORD);
     fixture.window.run_until_parked();
 
     assert_eq!(fixture.composer(), ("second thoughts".to_owned(), true));
@@ -238,7 +239,8 @@ fn a_finished_turn_offers_no_recall(cx: &mut TestAppContext) {
                    .debug_bounds("panel-recall-prompt-0")
                    .is_none());
 
-    fixture.window.simulate_keystrokes("secondary-alt-z");
+    fixture.window
+           .simulate_keystrokes(crate::consts::RECALL_PROMPT_CHORD);
     fixture.window.run_until_parked();
     assert_eq!(fixture.composer().0, "");
     assert!(!fixture.state.lock().is_recalled(0));
@@ -263,7 +265,8 @@ fn a_prompt_sent_from_the_composer_comes_back_as_written(cx: &mut TestAppContext
     assert_eq!(fixture.composer().0, "", "sent");
     assert!(fixture.state.lock().turn_active);
 
-    fixture.window.simulate_keystrokes("secondary-alt-z");
+    fixture.window
+           .simulate_keystrokes(crate::consts::RECALL_PROMPT_CHORD);
     fixture.window.run_until_parked();
 
     assert_eq!(fixture.composer(),
@@ -273,6 +276,35 @@ fn a_prompt_sent_from_the_composer_comes_back_as_written(cx: &mut TestAppContext
                                });
     assert_eq!(attached, Some(vec![notes]));
     assert!(fixture.stopping());
+}
+
+/// Windows delivers `AltGr` as Ctrl+Alt, and `AltGr`+Z is `ż` on Polish
+/// layouts: typing it while a turn runs must not stop the turn (#568). Vacuous
+/// on macOS, where Ctrl+Alt was never the chord; the Linux and Windows CI jobs
+/// fail it with the old binding.
+#[gpui_kit::test]
+fn the_altgr_chord_does_not_recall_the_prompt(cx: &mut TestAppContext) {
+    let mut fixture = window(cx);
+    let agent = fixture.agent;
+    fixture.type_draft("zażółć");
+    fixture.view
+           .update_in(&mut fixture.window, |view, window, cx| {
+               view.send_panel_prompt(agent, window, cx);
+           });
+    fixture.window.run_until_parked();
+    assert!(fixture.state.lock().turn_active);
+
+    fixture.window.simulate_keystrokes("ctrl-alt-z");
+    fixture.window.run_until_parked();
+
+    assert!(!fixture.stopping(), "the turn keeps running");
+    assert_eq!(fixture.composer().0, "", "nothing came back");
+
+    // The prompt was recallable all along: the real chord takes it back.
+    fixture.window
+           .simulate_keystrokes(crate::consts::RECALL_PROMPT_CHORD);
+    fixture.window.run_until_parked();
+    assert_eq!(fixture.composer().0, "zażółć");
 }
 
 /// Prompts Knot sends of its own accord go through the same delivery as the
@@ -307,7 +339,8 @@ fn prompts_knot_sent_itself_cannot_be_recalled(cx: &mut TestAppContext) {
                             .update(&mut fixture.window, |view, _| view.can_recall_prompt(agent));
     assert!(!recallable);
     assert!(!fixture.recall_available());
-    fixture.window.simulate_keystrokes("secondary-alt-z");
+    fixture.window
+           .simulate_keystrokes(crate::consts::RECALL_PROMPT_CHORD);
     fixture.window.run_until_parked();
     assert_eq!(fixture.composer().0, "", "nothing came back");
     assert!(!fixture.stopping(), "and nothing was stopped");

@@ -29,8 +29,9 @@ fn steering_adapter() -> AdapterConfig {
                     args:                      &[
                                                  "-c",
                                                  r#"while IFS= read -r line; do
-                      id=$(echo "$line" | sed -E 's/.*"id":([0-9]+).*/\1/')
-                      method=$(echo "$line" | sed -nE 's/.*"method":"([^"]+)".*/\1/p')
+                      # Parameter expansion, not `sed`: no process per line (#566).
+                      rest=${line#*\"id\":}; id=${rest%%[!0-9]*}
+                      method=; case "$line" in *\"method\":\"*) method=${line#*\"method\":\"}; method=${method%%\"*} ;; esac
                       meta=""
                       [ -n "$KNOT_TEST_STEERS" ] && meta=",\"_meta\":{\"steering\":{\"supported\":true}}"
                       case "$method" in

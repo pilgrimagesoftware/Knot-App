@@ -94,6 +94,15 @@ codesign --force --deep --sign - "/Applications/Knot.app"
 
 Shell agents run your own shell with your dotfiles. If your prompt theme starts a daemon per shell (powerlevel10k's `gitstatusd` does), see the [agent shells reference](docs/site/latest/reference/agent-shells.md) to turn it off in agent terminals.
 
+## Updating
+
+Knot checks for new releases itself (Knot > Check for Updates…). On macOS a copy installed from a
+release download can install the update in place and restart; a Homebrew install is updated with
+`brew upgrade --cask knot-ai`; Linux and Windows open the release page. After an in-app update the
+quarantine steps above aren't needed again, but macOS may ask for Local Network access again,
+because ad-hoc signed builds don't keep privacy permissions across versions. Details:
+[Updating](docs/site/latest/install.md#updating).
+
 ## Architecture
 
 The Rust workspace keeps the UI, terminal runtime, MCP server, messaging, discovery, Git, and persistence concerns in separate crates. Contracts under `openspec/specs/` define the behavior being ported from Swift.

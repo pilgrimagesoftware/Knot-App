@@ -16,6 +16,7 @@ mod app_bootstrap;
 mod app_log;
 mod app_state;
 mod app_support;
+mod app_updates;
 mod appearance;
 mod autopilot_decision_sheet;
 mod broadcast_sheet;
@@ -79,6 +80,7 @@ mod test_repo;
 #[cfg(test)]
 mod tests;
 mod timestamp;
+mod update_window;
 mod view_menu;
 mod window_actions;
 mod window_menu;
@@ -92,6 +94,11 @@ mod workspace_restore;
 mod workspace_window;
 
 fn main() {
+    // The replace helper (#9, design D6) runs before anything else: it must
+    // not open the log Knot is still writing, or start a UI.
+    if app_updates::run_helper_if_asked() {
+        return;
+    }
     // Before anything writes to stderr, so nothing is lost to `/dev/null`.
     app_log::redirect_stderr_to_log();
     // Before anything builds a git runner: a Finder-launched app's PATH

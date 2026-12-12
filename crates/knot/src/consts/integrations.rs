@@ -32,6 +32,27 @@ pub(crate) const ADAPTER_UPDATE_CHECK_INTERVAL: Duration = Duration::from_secs(2
 /// agent id, so a click only brings Knot forward.
 pub(crate) const ADAPTER_UPDATE_NOTIFICATION_TAG_PREFIX: &str = "adapter-update:";
 
+/// How long after launch Knot first checks its own release feed
+/// (`openspec/changes/in-app-updater`, D10).
+pub(crate) const APP_UPDATE_FIRST_CHECK_DELAY: Duration = Duration::from_secs(60);
+/// How often Knot checks its release feed after that.
+pub(crate) const APP_UPDATE_CHECK_INTERVAL: Duration = Duration::from_hours(24);
+/// The tag of the "Knot update available" notification. Not an agent id,
+/// so a click only brings Knot forward.
+pub(crate) const APP_UPDATE_NOTIFICATION_TAG: &str = "app-update";
+/// The page a failed check points to, where every release can be downloaded
+/// by hand.
+pub(crate) const RELEASES_LATEST_URL: &str =
+    "https://github.com/pilgrimagesoftware/Knot-App/releases/latest";
+/// What a Homebrew-installed Knot runs to update (design D7). A constant,
+/// never built from a path or the environment.
+pub(crate) const BREW_UPGRADE_COMMAND: &str = "brew upgrade --cask knot-ai";
+/// Where the cask records an install, under a Homebrew prefix.
+pub(crate) const HOMEBREW_CASKROOM: &str = "Caskroom/knot-ai";
+/// The Homebrew prefixes looked in when `HOMEBREW_PREFIX` isn't set, or
+/// besides it: Apple silicon, then Intel.
+pub(crate) const HOMEBREW_DEFAULT_PREFIXES: [&str; 2] = ["/opt/homebrew", "/usr/local"];
+
 /// The longest Knot-Library new-file address handed to the browser (#43).
 /// GitHub refuses a much longer one, so past this the file goes to the
 /// clipboard and the page opens empty.

@@ -29,6 +29,14 @@ split_commits = false
 # own work and makes the next version 1.10.0, continuing Skwad's line.
 tag_pattern = "^v[0-9]+\\.[0-9]+\\.[0-9]+$"
 
+# eaa216d1 (#593) was marked breaking (`!`), but it only changed the update-feed
+# signature format added earlier in the same unreleased cycle; nothing shipped
+# breaks. Without this, git-cliff bumps 1.46.1 to 2.0.0. Match that one subject
+# only, so later breaking changes still bump the major version.
+commit_preprocessors = [
+  { pattern = '^feat\(knot-update\)!: accept only SLH-DSA \(minisign 2\) signatures', replace = "feat(knot-update): accept only SLH-DSA (minisign 2) signatures" },
+]
+
 # Map commit types to changelog groups, and set which types
 # count toward a "breaking"/major bump.
 commit_parsers = [

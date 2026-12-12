@@ -108,6 +108,10 @@ impl WorkspaceWindow {
         // window's submenus up behind the workspace manager, and only the
         // window holding it may do so - which is what makes the order the
         // two windows happen to poll in stop mattering.
+        // The updater's own flag, kept as it is: a window poll must not
+        // re-enable Check for Updates… while a check runs.
+        let updates_busy = cx.try_global::<crate::app_updates::AppUpdates>()
+                             .is_some_and(crate::app_updates::AppUpdates::busy);
         let (owner, snapshot) = if active {
             let agents = self.selected_agent_menu(cx)
                              .map(|selected| selected.snapshot)
@@ -127,7 +131,8 @@ impl WorkspaceWindow {
             (Some(self.window_handle),
              MenuBarSnapshot { agents,
                                view,
-                               window })
+                               window,
+                               updates_busy })
         }
         else {
             let open = WindowRegistry::open_workspaces(cx);
@@ -137,7 +142,8 @@ impl WorkspaceWindow {
             (None,
              MenuBarSnapshot { agents: AgentMenuSnapshot::default(),
                                view,
-                               window })
+                               window,
+                               updates_busy })
         };
         let state = cx.global::<MenuBarState>();
         if state.owner == owner && state.snapshot == snapshot {
@@ -185,10 +191,15 @@ impl WorkspaceWindow {
 
     pub(in crate::workspace_window) fn selected_agent_header(&self) -> Option<SelectedAgentHeader> {
         let id = self.selected_agent?;
+        // Read before the store lock, so it is never held with a session
+        // slot's: the same measure the dashboard card reads (#559).
+        let running = self.has_session(id);
         let store = self.store.lock();
         let agent = store.agent(id)?;
         let stats = self.diff_stats.get(&id);
-        let state = (!agent.is_shell()).then_some((agent.state, stats));
+        let state = (!agent.is_shell()).then_some((crate::app_state::ShownState::of(agent.state,
+                                                                                    running),
+                                                   stats));
         Some(SelectedAgentHeader { avatar: agent.avatar.clone(),
                                    name: agent.name.clone(),
                                    folder: shorten_path(agent.effective_folder()),

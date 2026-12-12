@@ -9,7 +9,7 @@ compact view except closing them one at a time.
 
 ## What Changes
 
-- **View > Collapse All Tool Calls** (⌥⌘C on macOS, Ctrl+Alt+C elsewhere)
+- **View > Collapse All Tool Calls** (⌥⌘C on macOS, Ctrl+Shift+T elsewhere)
   returns everything in the selected agent's conversation to its collapsed
   form. Every summary run the user opened goes back to its summary line, and
   every tool-call card drawn open collapses to its header, including running

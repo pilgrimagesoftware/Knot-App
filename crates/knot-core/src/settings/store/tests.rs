@@ -4,6 +4,7 @@
 //! `legacy/tests.rs`; everything here is about a store already in the
 //! per-document arrangement.
 
+mod app_updates;
 mod binding;
 mod dismissed_mcp_servers;
 mod personas;
