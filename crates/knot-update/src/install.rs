@@ -27,6 +27,6 @@ pub use bundle::{Expected, check};
 pub use finish::{FinishArgs, finish};
 #[cfg(target_os = "macos")]
 pub use prepare::{Prepared, prepare};
-pub use report::Report;
+pub use report::{Report, UnreadableReport};
 pub use staging::{Staging, remove_leftovers};
 pub use unpack::unpack;
