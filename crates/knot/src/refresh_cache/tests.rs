@@ -4,9 +4,10 @@
 //! The diff-stat and pull-request caches each test their own naming and
 //! cadence on top of this.
 
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use super::RefreshCache;
+use crate::consts::REFRESH_CLAIM_CEILING;
 
 const ALWAYS: Duration = Duration::ZERO;
 const NEVER: Duration = Duration::from_secs(3600);
@@ -316,4 +317,51 @@ fn retain_drops_a_rejected_keys_claim_so_its_late_answer_is_discarded() {
 
     assert_eq!(cache.get(&"a".to_string()), None, "a's answer was dropped");
     assert_eq!(cache.get(&"b".to_string()), Some(2));
+}
+
+/// A claim whose writer never records nor drops - a hung job - holds its key
+/// only until the ceiling (#600). Until then the key stays claimed; after it
+/// a new claim goes out, and the abandoned writer's late answer is dropped
+/// rather than written over the new one.
+#[test]
+fn a_claim_older_than_the_ceiling_is_abandoned_and_its_late_answer_dropped() {
+    let mut cache = cache();
+    let start = Instant::now();
+    let hung = cache.claim_refresh_at("a".to_string(), ALWAYS, start)
+                    .expect("claimed");
+
+    let just_before = start + REFRESH_CLAIM_CEILING.saturating_sub(Duration::from_secs(1));
+    assert!(cache.claim_refresh_at("a".to_string(), ALWAYS, just_before)
+                 .is_none(),
+            "a claim inside the ceiling is still in flight");
+
+    let past = start + REFRESH_CLAIM_CEILING;
+    let fresh = cache.claim_refresh_at("a".to_string(), ALWAYS, past)
+                     .expect("the hung claim is abandoned");
+
+    hung.record(1);
+    assert_eq!(cache.get(&"a".to_string()),
+               None,
+               "the abandoned writer may not record");
+    assert!(cache.is_in_flight(&"a".to_string()),
+            "nor end the claim that replaced it");
+
+    fresh.record(2);
+    assert_eq!(cache.get(&"a".to_string()), Some(2));
+}
+
+/// Dropping an abandoned writer is the other way it ends: that must not
+/// release the claim that replaced it either.
+#[test]
+fn dropping_an_abandoned_writer_leaves_the_new_claim_in_flight() {
+    let mut cache = cache();
+    let start = Instant::now();
+    let hung = cache.claim_refresh_at("a".to_string(), ALWAYS, start)
+                    .expect("claimed");
+    let _fresh = cache.claim_refresh_at("a".to_string(), ALWAYS, start + REFRESH_CLAIM_CEILING)
+                      .expect("the hung claim is abandoned");
+
+    drop(hung);
+
+    assert!(cache.is_in_flight(&"a".to_string()));
 }
