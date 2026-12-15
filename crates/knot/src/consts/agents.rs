@@ -19,6 +19,14 @@ pub(crate) const NEW_AGENT_CHORD: &str = "cmd-t";
 /// that an ordinary ⌘C or ⌘Tab does not flash them (`agent-list-ui`).
 pub(crate) const KEY_HINT_DELAY: Duration = Duration::from_millis(500);
 
+/// How long an idle agent's fresh-context restart waits on a brief it read
+/// and has not answered before going ahead anyway (#618). Idle, nothing
+/// prompts it to answer - the inbox nudge itself waits for the restart - so
+/// a longer hold only stalls it; the restart reopens the brief into the new
+/// conversation, so the brief is not lost. Long enough that a reply racing
+/// the end of a turn still wins.
+pub(crate) const FRESH_CONTEXT_REPLY_GRACE: Duration = Duration::from_mins(5);
+
 /// How many assistant replies keep their parsed Markdown at once, the ones
 /// nearest the reader's position (#246). Far more than a viewport and its
 /// overdraw can hold - a reply is at least a line tall - so a reply on
