@@ -36,24 +36,31 @@ pub fn search_path() -> String {
 /// expanded against `home` (kept literal when `home` is empty, matching how
 /// a child process would see an unset `HOME`); an entry already named is not
 /// duplicated.
+///
+/// Split and joined with the platform's separator (#602): `:` on Unix, `;`
+/// on Windows, where entries such as `C:\Program Files\nodejs` hold a `:`.
+/// An entry `join_paths` cannot write back (one holding the separator, which
+/// a quoted Windows entry can) is dropped rather than losing the whole path.
 #[must_use]
 pub fn search_path_for(process_path: &str, home: &str) -> String {
-    let fallbacks: Vec<String> = EXEC_PATH_FALLBACK_DIRS.iter()
-                                                        .map(|dir| expand_home(dir, home))
-                                                        .collect();
+    let fallbacks = EXEC_PATH_FALLBACK_DIRS.iter()
+                                           .map(|dir| PathBuf::from(expand_home(dir, home)));
 
-    let mut merged: Vec<&str> = Vec::new();
-    for entry in process_path.split(':')
-                             .chain(fallbacks.iter().map(String::as_str))
-    {
-        if entry.is_empty() {
+    let mut merged: Vec<PathBuf> = Vec::new();
+    for entry in std::env::split_paths(process_path).chain(fallbacks) {
+        // Compared as strings, not as paths: `PathBuf`'s equality ignores a
+        // trailing `/`, and the entries are kept exactly as given.
+        let named = merged.iter()
+                          .any(|seen| seen.as_os_str() == entry.as_os_str());
+        if entry.as_os_str().is_empty() || named || std::env::join_paths([&entry]).is_err() {
             continue;
         }
-        if !merged.contains(&entry) {
-            merged.push(entry);
-        }
+        merged.push(entry);
     }
-    merged.join(":")
+    // Cannot fail: every entry was joined on its own above, and the
+    // separator is the only thing `join_paths` refuses.
+    std::env::join_paths(merged).map_or_else(|_| String::new(),
+                                             |joined| joined.to_string_lossy().into_owned())
 }
 
 /// The absolute path `program` resolves to on [`search_path`], or `None`
@@ -79,19 +86,67 @@ pub fn resolve_program(program: &str) -> Option<PathBuf> {
 }
 
 /// [`resolve_program`], against a supplied search path.
+///
+/// On Windows a bare name is tried with each `PATHEXT` extension, as the
+/// shell does, so `npm` finds `npm.cmd` - and not the extensionless `npm`
+/// shell script Node.js installs beside it for Git Bash (#602).
 #[must_use]
 pub fn resolve_program_on(search_path: &str, program: &str) -> Option<PathBuf> {
     if program.is_empty() {
         return None;
     }
-    if program.contains('/') {
+    if program.chars().any(std::path::is_separator) {
         return Some(PathBuf::from(program));
     }
 
-    search_path.split(':')
-               .filter(|dir| !dir.is_empty())
-               .map(|dir| Path::new(dir).join(program))
-               .find(|candidate| is_executable_file(candidate))
+    let names = candidate_names(program);
+    std::env::split_paths(search_path).filter(|dir| !dir.as_os_str().is_empty())
+                                      .find_map(|dir| {
+                                          names.iter()
+                                               .map(|name| dir.join(name))
+                                               .find(|candidate| is_executable_file(candidate))
+                                      })
+}
+
+/// The file names `program` may have on disk: itself, on Unix.
+#[cfg(not(windows))]
+fn candidate_names(program: &str) -> Vec<String> {
+    vec![program.to_owned()]
+}
+
+/// The file names `program` may have on disk, per this process's
+/// `PATHEXT`.
+#[cfg(windows)]
+fn candidate_names(program: &str) -> Vec<String> {
+    pathext_names(program, &std::env::var("PATHEXT").unwrap_or_default())
+}
+
+/// `program` as Windows looks it up: as given when it already ends in one
+/// of `pathext`'s extensions, otherwise with each of them appended, in
+/// order. An empty `pathext` means [`crate::consts::DEFAULT_PATHEXT`]. Pure,
+/// and compiled for Unix tests too.
+#[cfg(any(windows, test))]
+fn pathext_names(program: &str, pathext: &str) -> Vec<String> {
+    let pathext = if pathext.trim().is_empty() {
+        crate::consts::DEFAULT_PATHEXT
+    }
+    else {
+        pathext
+    };
+    let extensions: Vec<String> = pathext.split(';')
+                                         .map(str::trim)
+                                         .filter(|extension| extension.starts_with('.'))
+                                         .map(str::to_ascii_lowercase)
+                                         .collect();
+    let lower = program.to_ascii_lowercase();
+    if extensions.iter()
+                 .any(|extension| lower.ends_with(extension.as_str()))
+    {
+        return vec![program.to_owned()];
+    }
+    extensions.iter()
+              .map(|extension| format!("{program}{extension}"))
+              .collect()
 }
 
 /// Expands a leading `~` against `home`, leaving the entry literal when

@@ -2,7 +2,7 @@
 
 use std::fs;
 
-use super::{resolve_program_on, search_path_for};
+use super::{pathext_names, resolve_program_on, search_path_for};
 
 #[test]
 fn process_entries_come_first_and_keep_their_order() {
@@ -141,4 +141,70 @@ fn write_executable(dir: &std::path::Path, name: &str) {
 #[cfg(not(unix))]
 fn write_executable(dir: &std::path::Path, name: &str) {
     fs::write(dir.join(name), b"").expect("write");
+}
+
+/// #602 must not change Unix: entries still split on `:` only, empty ones
+/// are dropped, and duplicates are matched exactly as written - a trailing
+/// `/` keeps an entry distinct, as the old string compare did.
+#[cfg(unix)]
+#[test]
+fn unix_search_paths_split_and_join_on_colons_as_before() {
+    let path = search_path_for("/a b/bin::/usr/bin/:/a b/bin:/usr/bin", "");
+
+    let entries: Vec<&str> = path.split(':').collect();
+    assert_eq!(&entries[..3], &["/a b/bin", "/usr/bin/", "/usr/bin"]);
+    assert_eq!(entries.iter().filter(|entry| **entry == "/a b/bin").count(),
+               1);
+}
+
+#[test]
+fn a_bare_windows_name_tries_each_pathext_extension_in_order() {
+    assert_eq!(pathext_names("npm", ".COM;.EXE;.BAT;.CMD"),
+               ["npm.com", "npm.exe", "npm.bat", "npm.cmd"]);
+}
+
+#[test]
+fn a_windows_name_already_carrying_an_extension_is_taken_as_given() {
+    assert_eq!(pathext_names("npm.CMD", ".EXE;.CMD"), ["npm.CMD"]);
+}
+
+#[test]
+fn an_unset_pathext_falls_back_to_the_default_list() {
+    assert_eq!(pathext_names("gh", ""),
+               ["gh.com", "gh.exe", "gh.bat", "gh.cmd"]);
+}
+
+/// #602: `C:\Program Files\nodejs` holds a `:`; splitting on it would cut
+/// every Windows entry in two.
+#[cfg(windows)]
+#[test]
+fn windows_entries_keep_their_drive_letters() {
+    let path = search_path_for(r"C:\Program Files\nodejs;C:\Windows\System32",
+                               r"C:\Users\t");
+
+    let entries: Vec<&str> = path.split(';').collect();
+    assert_eq!(&entries[..2],
+               &[r"C:\Program Files\nodejs", r"C:\Windows\System32"]);
+}
+
+/// #602: Node.js installs an extensionless `npm` (a Git Bash script) beside
+/// `npm.cmd`; only the `.cmd` can be spawned.
+#[cfg(windows)]
+#[test]
+fn a_bare_name_resolves_to_its_cmd_shim_on_windows() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    fs::write(dir.path().join("npm"), b"#!/bin/sh\n").expect("write");
+    fs::write(dir.path().join("npm.cmd"), b"@echo off\r\n").expect("write");
+    let path =
+        std::env::join_paths([r"C:\nowhere", &dir.path().display().to_string()]).expect("join")
+                                                                                .to_string_lossy()
+                                                                                .into_owned();
+
+    let resolved = resolve_program_on(&path, "npm").expect("npm.cmd resolves");
+
+    assert!(resolved.to_string_lossy()
+                    .to_ascii_lowercase()
+                    .ends_with("npm.cmd"),
+            "resolved {}",
+            resolved.display());
 }
