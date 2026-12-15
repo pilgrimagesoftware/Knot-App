@@ -33,6 +33,13 @@
 //! a key is forgotten, an answer still on its way is for something no longer
 //! asked about - the folder an agent just left - and is dropped rather than
 //! written over the new one.
+//!
+//! A claim older than [`consts::REFRESH_CLAIM_CEILING`] is treated as
+//! abandoned, and the next claim for its key goes ahead (#600): the writer
+//! is the only thing that ends a claim, and a job that hangs without
+//! dropping it would otherwise freeze the key until Knot restarts. The
+//! abandoned writer's answer, if it ever comes, fails the claim-number check
+//! like any other superseded one.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -41,6 +48,8 @@ use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use parking_lot::Mutex;
+
+use crate::consts;
 
 /// Last known value per key, and when each was last requested.
 pub(crate) struct RefreshCache<K, V> {
@@ -58,14 +67,24 @@ pub(crate) struct RefreshCache<K, V> {
 /// value as one step.
 struct Shared<K, V> {
     values:    BTreeMap<K, V>,
-    in_flight: BTreeMap<K, u64>,
+    in_flight: BTreeMap<K, Claim>,
+}
+
+/// One claim handed out: its number, which decides whether its writer may
+/// record, and when it was handed out, which decides when it is abandoned.
+struct Claim {
+    number: u64,
+    at:     Instant,
 }
 
 impl<K: Ord, V> Shared<K, V> {
     /// Ends `claim` on `key`, returning whether it was still the key's
     /// current claim - false for one that was forgotten or superseded.
     fn release(&mut self, key: &K, claim: u64) -> bool {
-        if self.in_flight.get(key) == Some(&claim) {
+        if self.in_flight
+               .get(key)
+               .is_some_and(|out| out.number == claim)
+        {
             self.in_flight.remove(key);
             true
         }
@@ -96,27 +115,43 @@ impl<K: Ord + Clone, V: Clone + PartialEq> RefreshCache<K, V> {
     /// the common case, since this is asked once per key per frame. Claiming
     /// marks the request immediately, so slow work cannot be asked for twice.
     ///
-    /// The work behind a writer must be bounded: a job that never finishes
-    /// holds its claim, and the key is never refreshed again. The `git` and
-    /// forge runners are, through their timeout and kill.
+    /// The work behind a writer should be bounded - the `git` and forge
+    /// runners are, through their timeout and kill. A claim still out after
+    /// [`consts::REFRESH_CLAIM_CEILING`] is taken as abandoned, and this
+    /// hands out a new one; the old writer can no longer record.
     pub(crate) fn claim_refresh(&mut self, key: K, max_age: Duration)
                                 -> Option<RefreshWriter<K, V>> {
+        self.claim_refresh_at(key, max_age, Instant::now())
+    }
+
+    /// [`Self::claim_refresh`] as of `now`, so a test can age a claim past
+    /// the ceiling without sleeping through it.
+    fn claim_refresh_at(&mut self, key: K, max_age: Duration, now: Instant)
+                        -> Option<RefreshWriter<K, V>> {
         let fresh = self.requested
                         .get(&key)
-                        .is_some_and(|at| at.elapsed() < max_age);
+                        .is_some_and(|at| now.saturating_duration_since(*at) < max_age);
         if fresh {
             return None;
         }
         let claim = self.next_claim;
         {
             let mut shared = self.shared.lock();
-            if shared.in_flight.contains_key(&key) {
+            let live =
+                shared.in_flight
+                      .get(&key)
+                      .is_some_and(|out| {
+                          now.saturating_duration_since(out.at) < consts::REFRESH_CLAIM_CEILING
+                      });
+            if live {
                 return None;
             }
-            shared.in_flight.insert(key.clone(), claim);
+            shared.in_flight.insert(key.clone(),
+                                    Claim { number: claim,
+                                            at:     now, });
         }
         self.next_claim = self.next_claim.wrapping_add(1);
-        self.requested.insert(key.clone(), Instant::now());
+        self.requested.insert(key.clone(), now);
         Some(RefreshWriter { key,
                              claim,
                              shared: Arc::clone(&self.shared),
