@@ -801,9 +801,11 @@ A restart into a fresh conversation that the system starts by itself, such as
 a plan step's `resetContext`, SHALL wait while the agent holds an unanswered
 message, and SHALL go ahead once it no longer does. It SHALL also go ahead,
 reopening the unanswered messages into the new conversation, once the agent
-has been idle for a grace period: an idle agent is prompted by nothing, so a
-reply it has not sent by then never comes, and its inbox nudge waits for the
-restart (#618). An agent that is working or awaiting input SHALL stay held. A
+has been idle, and untouched by the user in its pane, for a grace period: an
+idle agent is prompted by nothing, so a reply it has not sent by then never
+comes, and its inbox nudge waits for the restart (#618). The grace SHALL count
+from the later of the agent's last turn ending and the user's last activity
+in its pane, so a user reading or answering the agent keeps it held. An agent that is working or awaiting input SHALL stay held. A
 restart the user asks for SHALL NOT wait.
 
 #### Scenario: The reset waits for the reply
@@ -820,6 +822,13 @@ restart the user asks for SHALL NOT wait.
   restart due
 - **THEN** once it has been idle for the grace period it is restarted on a new
   conversation, with the brief back in its inbox
+
+#### Scenario: The user in the pane keeps the hold
+
+- **WHEN** the user types, clicks or scrolls in that idle agent's pane before
+  the grace period runs out
+- **THEN** it is not restarted until the grace period has passed again since
+  that activity
 
 #### Scenario: A working agent stays held
 

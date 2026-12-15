@@ -57,18 +57,40 @@ fn a_reply_is_overdue_only_after_the_grace_while_idle() {
     let since = SystemTime::UNIX_EPOCH + Duration::from_secs(1_000_000);
     let at = |after| since + after;
 
-    assert!(!reply_overdue(&agent(AgentState::Idle, Some(since)),
-                           at(FRESH_CONTEXT_REPLY_GRACE) - Duration::from_secs(1)));
-    assert!(reply_overdue(&agent(AgentState::Idle, Some(since)),
-                          at(FRESH_CONTEXT_REPLY_GRACE)));
+    assert!(!reply_overdue_untouched(&agent(AgentState::Idle, Some(since)),
+                                     at(FRESH_CONTEXT_REPLY_GRACE) - Duration::from_secs(1)));
+    assert!(reply_overdue_untouched(&agent(AgentState::Idle, Some(since)),
+                                    at(FRESH_CONTEXT_REPLY_GRACE)));
     for state in [AgentState::Running, AgentState::Input, AgentState::Error] {
-        assert!(!reply_overdue(&agent(state, Some(since)), at(FRESH_CONTEXT_REPLY_GRACE)),
+        assert!(!reply_overdue_untouched(&agent(state, Some(since)),
+                                         at(FRESH_CONTEXT_REPLY_GRACE)),
                 "{state:?}");
     }
-    assert!(!reply_overdue(&agent(AgentState::Idle, None),
-                           at(FRESH_CONTEXT_REPLY_GRACE)),
+    assert!(!reply_overdue_untouched(&agent(AgentState::Idle, None),
+                                     at(FRESH_CONTEXT_REPLY_GRACE)),
             "no recorded turn end: nothing to count from");
-    assert!(!reply_overdue(&agent(AgentState::Idle, Some(since)),
-                           since - Duration::from_secs(1)),
+    assert!(!reply_overdue_untouched(&agent(AgentState::Idle, Some(since)),
+                                     since - Duration::from_secs(1)),
             "a clock that went back counts as no time at all");
+}
+
+/// #618 review: the grace counts from the user's last activity in the pane
+/// when that is later than the turn's end, so a user answering the agent
+/// keeps the #405 hold.
+#[test]
+fn user_activity_restarts_the_grace() {
+    let since = SystemTime::UNIX_EPOCH + Duration::from_secs(1_000_000);
+    let idle = agent(AgentState::Idle, Some(since));
+    let touched = since + FRESH_CONTEXT_REPLY_GRACE - Duration::from_secs(1);
+
+    assert!(!reply_overdue(&idle, Some(touched), since + FRESH_CONTEXT_REPLY_GRACE));
+    assert!(reply_overdue(&idle, Some(touched), touched + FRESH_CONTEXT_REPLY_GRACE));
+    assert!(reply_overdue(&idle,
+                          Some(since - Duration::from_secs(60)),
+                          since + FRESH_CONTEXT_REPLY_GRACE),
+            "activity before the turn ended does not extend it");
+}
+
+fn reply_overdue_untouched(agent: &knot_agents::Agent, now: SystemTime) -> bool {
+    reply_overdue(agent, None, now)
 }

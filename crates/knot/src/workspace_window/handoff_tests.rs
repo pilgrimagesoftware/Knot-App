@@ -269,3 +269,24 @@ fn a_reply_within_the_grace_wins(cx: &mut TestAppContext) {
                     assert_eq!(view.messages.lock().unread_count(agent), 0);
                 });
 }
+
+/// #618 review: the user reading or answering the agent in its pane is the
+/// reply #405 waits for, so activity inside the grace keeps the hold and the
+/// grace counts again from the last activity.
+#[gpui_kit::test]
+fn user_activity_in_the_pane_keeps_the_hold(cx: &mut TestAppContext) {
+    let mut fixture = window_with_agents(2, cx);
+    let (lead, agent) = (fixture.agents[0], fixture.agents[1]);
+    fixture.view.update(&mut fixture.window, |view, cx| {
+                    let idle = report_then_read(view, lead, agent, AgentState::Idle);
+                    let touched = idle + FRESH_CONTEXT_REPLY_GRACE - Duration::from_secs(1);
+                    view.note_user_activity_at(agent, touched);
+
+                    assert!(!view.restart_for_fresh_context_at(idle + FRESH_CONTEXT_REPLY_GRACE,
+                                                               cx),
+                            "the user is in the pane");
+                    assert!(view.restart_for_fresh_context_at(touched + FRESH_CONTEXT_REPLY_GRACE,
+                                                              cx),
+                            "untouched for the grace since: restart");
+                });
+}

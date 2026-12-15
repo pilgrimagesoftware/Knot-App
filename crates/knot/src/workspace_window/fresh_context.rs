@@ -11,9 +11,10 @@
 //!
 //! A brief the agent read and has not answered also holds the restart
 //! (#405), but only for [`FRESH_CONTEXT_REPLY_GRACE`] once the agent is
-//! idle: an idle agent is prompted by nothing, so it never answers, and the
-//! held nudge and the held restart would wait on each other for good
-//! (#618). The restart reopens the brief, so the new conversation has it.
+//! idle and the user has not touched its pane: an idle agent is prompted by
+//! nothing, so it never answers, and the held nudge and the held restart would
+//! wait on each other for good (#618). The restart reopens the brief, so the
+//! new conversation has it.
 
 use std::time::SystemTime;
 
@@ -21,6 +22,7 @@ use gpui_kit::Context;
 use knot_agents::{Agent, AgentState};
 use uuid::Uuid;
 
+use super::idle::{AgentIdle, idle_start};
 use super::{WorkspaceWindow, workspace_agent_ids};
 use crate::consts::FRESH_CONTEXT_REPLY_GRACE;
 
@@ -47,7 +49,11 @@ impl WorkspaceWindow {
                                                                   // A brief read and not answered is work
                                                                   // in hand: wait for the reply (#405),
                                                                   // but not forever (#618).
-                                                                  && (reply_overdue(agent, now)
+                                                                  && (reply_overdue(agent,
+                                                                                    self.agent_idle
+                                                                                        .get(id)
+                                                                                        .and_then(AgentIdle::last_user_activity),
+                                                                                    now)
                                                                       || !messages.has_unanswered(*id, |sender| {
                                                                           store.agent(sender).is_some()
                                                                       }))
@@ -69,13 +75,17 @@ pub(super) fn ready_for_fresh_context(agent: &Agent) -> bool {
     agent.fresh_context_requested && !matches!(agent.state, AgentState::Running | AgentState::Input)
 }
 
-/// Whether `agent` has been idle for [`FRESH_CONTEXT_REPLY_GRACE`] as of
-/// `now`, so a reply it still owes no longer holds its fresh-context restart
-/// (#618). Only [`AgentState::Idle`]: an agent mid-turn may still answer.
-fn reply_overdue(agent: &Agent, now: SystemTime) -> bool {
+/// Whether `agent` has been idle and untouched for
+/// [`FRESH_CONTEXT_REPLY_GRACE`] as of `now`, so a reply it still owes no
+/// longer holds its fresh-context restart (#618). The grace counts from the
+/// later of its last turn ending and `last_user_activity` in its pane: a
+/// user reading or answering its output is the reply #405 waits for. Only
+/// [`AgentState::Idle`]: an agent mid-turn may still answer.
+fn reply_overdue(agent: &Agent, last_user_activity: Option<SystemTime>, now: SystemTime) -> bool {
     agent.state == AgentState::Idle
     && agent.idle_since
-            .and_then(|since| now.duration_since(since).ok())
+            .map(|since| idle_start(since, &[last_user_activity]))
+            .and_then(|start| now.duration_since(start).ok())
             .is_some_and(|idle| idle >= FRESH_CONTEXT_REPLY_GRACE)
 }
 
