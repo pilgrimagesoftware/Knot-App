@@ -12,7 +12,7 @@ use time::format_description::well_known::Rfc3339;
 use super::{ArtifactFile, MakeFeedError};
 use crate::manifest::{Advisory, AdvisoryId};
 
-pub const USAGE: &str = "usage: make-feed --version <x.y.z> --out <latest.json> \
+pub(super) const USAGE: &str = "usage: make-feed --version <x.y.z> --out <latest.json> \
                          (--previous <latest.json> --previous-signature <latest.json.minisig> \
                          | --first-release) --artifact <platform>=<file>... \
                          [--advisory <GHSA-xxxx-xxxx-xxxx>=<fixed-in>...] [--notes-url <url>] \
@@ -20,20 +20,20 @@ pub const USAGE: &str = "usage: make-feed --version <x.y.z> --out <latest.json> 
 
 /// A parsed command line.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Command {
-    pub version:    Version,
-    pub notes_url:  Option<String>,
+pub(super) struct Command {
+    pub(super) version:    Version,
+    pub(super) notes_url:  Option<String>,
     /// Now, to the second, when `None`.
-    pub pub_date:   Option<OffsetDateTime>,
-    pub previous:   PreviousFiles,
-    pub advisories: Vec<Advisory>,
-    pub artifacts:  Vec<ArtifactFile>,
-    pub out:        PathBuf,
+    pub(super) pub_date:   Option<OffsetDateTime>,
+    pub(super) previous:   PreviousFiles,
+    pub(super) advisories: Vec<Advisory>,
+    pub(super) artifacts:  Vec<ArtifactFile>,
+    pub(super) out:        PathBuf,
 }
 
 /// Where the previous manifest is, or that there is none.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum PreviousFiles {
+pub(super) enum PreviousFiles {
     FirstRelease,
     Signed {
         manifest:  PathBuf,
@@ -61,7 +61,7 @@ struct Given {
 ///
 /// [`MakeFeedError::Usage`] for an unknown, repeated, missing or malformed
 /// option, or for both or neither of `--previous` and `--first-release`.
-pub fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Command, MakeFeedError> {
+pub(super) fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Command, MakeFeedError> {
     let mut given = Given::default();
     let mut args = args.into_iter();
     while let Some(flag) = args.next() {

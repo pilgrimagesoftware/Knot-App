@@ -16,7 +16,7 @@ impl Manifest {
     ///
     /// [`UpdateError::Malformed`] if `pub_date` can't be written as RFC 3339
     /// (a year outside 0000-9999).
-    pub fn to_json(&self) -> Result<Vec<u8>> {
+    pub(crate) fn to_json(&self) -> Result<Vec<u8>> {
         let pub_date = self.pub_date
                            .format(&Rfc3339)
                            .map_err(|error| UpdateError::Malformed(format!("pub_date: {error}")))?;

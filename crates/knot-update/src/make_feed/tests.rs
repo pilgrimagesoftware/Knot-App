@@ -6,12 +6,12 @@ use sha2::{Digest, Sha256};
 use time::macros::datetime;
 
 use super::args::{self, PreviousFiles};
-use super::{ArtifactFile, MakeFeedError, Previous, Release, build, run};
+use super::{ArtifactFile, MakeFeedError, Previous, Release, build, carry, run};
 use crate::consts::PLATFORM_KEYS;
 use crate::error::UpdateError;
 use crate::feed::SignedFeed;
 use crate::keys::TrustedKeys;
-use crate::manifest::{Advisory, AdvisoryId, Manifest};
+use crate::manifest::{Advisory, AdvisoryId, Manifest, Rejected};
 use crate::test_support::{MANIFEST, SIGNATURE, TEST_KEY};
 
 const OTHER_KEY_SIGNATURE: &str =
@@ -124,6 +124,25 @@ fn previous_manifest_newer_than_the_release_is_refused() {
 
     assert!(matches!(build(&release, &keys()),
                      Err(MakeFeedError::PreviousNewer { .. })));
+}
+
+#[test]
+fn previous_manifest_with_dropped_entries_is_refused() {
+    let mut previous = Manifest::parse(MANIFEST).expect("parses");
+    previous.rejected = vec![Rejected::AdvisoryId("GHSA-nope".to_owned())];
+
+    assert!(matches!(carry(previous, &version("1.48.0")),
+                     Err(MakeFeedError::PreviousRejected(rejected)) if rejected.len() == 1));
+}
+
+#[test]
+fn carry_refuses_a_newer_previous_and_keeps_an_equal_one() {
+    let previous = Manifest::parse(MANIFEST).expect("parses");
+
+    assert!(matches!(carry(previous.clone(), &version("1.46.9")),
+                     Err(MakeFeedError::PreviousNewer { .. })));
+    assert_eq!(carry(previous, &version("1.47.0")).expect("a re-sign"),
+               [advisory(PRIOR_ADVISORY, "1.46.2")]);
 }
 
 #[test]

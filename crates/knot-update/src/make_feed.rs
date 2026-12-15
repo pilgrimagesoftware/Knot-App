@@ -21,12 +21,12 @@ use semver::Version;
 use sha2::{Digest, Sha256};
 use time::OffsetDateTime;
 
-use crate::consts::{MAX_ARTIFACT_BYTES, PLATFORM_KEYS, RELEASE_ASSETS_PATH, RELEASES_URL};
+use crate::consts::{CHUNK, MAX_ARTIFACT_BYTES, PLATFORM_KEYS, RELEASE_ASSETS_PATH, RELEASES_URL};
 use crate::feed::SignedFeed;
 use crate::keys::TrustedKeys;
 use crate::manifest::{self, Advisory, Artifact, Manifest};
 
-pub mod args;
+mod args;
 mod error;
 mod run;
 
@@ -113,6 +113,11 @@ fn carried_advisories(previous: &Previous, version: &Version, keys: &TrustedKeys
     keys.verify(&signed.manifest, &signed.signature)
         .map_err(MakeFeedError::PreviousSignature)?;
     let previous = Manifest::parse(&signed.manifest).map_err(MakeFeedError::PreviousManifest)?;
+    carry(previous, version)
+}
+
+/// The advisories of a verified previous manifest, if it can be built on.
+fn carry(previous: Manifest, version: &Version) -> Result<Vec<Advisory>, MakeFeedError> {
     // Carrying only the entries that parsed would drop the rest silently.
     if !previous.rejected.is_empty() {
         return Err(MakeFeedError::PreviousRejected(previous.rejected));
@@ -201,7 +206,7 @@ fn is_asset_name(name: &str) -> bool {
 fn digest(file: &ArtifactFile) -> io::Result<(u64, [u8; 32])> {
     let mut reader = File::open(&file.path)?.take(MAX_ARTIFACT_BYTES + 1);
     let mut hasher = Sha256::new();
-    let mut buffer = vec![0u8; 64 * 1024];
+    let mut buffer = vec![0u8; CHUNK];
     let mut size = 0u64;
     loop {
         let read = reader.read(&mut buffer)?;
