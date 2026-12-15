@@ -185,7 +185,7 @@ fn cancelling_the_quit_warning_cancels_the_install(cx: &mut TestAppContext) {
 fn an_unreadable_report_is_shown_as_an_unfinished_update(cx: &mut TestAppContext) {
     let _harness = app(cx, |_| {});
     let dir = TempDir::new().expect("temp dir");
-    std::fs::write(dir.path().join("update-result.json"),
+    std::fs::write(dir.path().join(knot_update::consts::UPDATE_RESULT_FILE),
                    b"{\"version\": \"1.4").expect("write");
     let taken = knot_update::install::Report::take(dir.path()).expect("a report was left");
     cx.update(|cx| show_last_update(cx, taken));
