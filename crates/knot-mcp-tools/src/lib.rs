@@ -73,7 +73,6 @@ pub struct McpToolCatalog {
     messages:              Arc<Mutex<MessageStore>>,
     notifier:              Arc<dyn DeliveryNotifier + Send + Sync>,
     repos:                 watch::Receiver<Vec<RepoInfo>>,
-    bench_agents:          Mutex<Vec<BenchAgent>>,
     settings:              Mutex<Option<SharedSettings>>,
     /// Roster saves, written in the order their snapshots were taken.
     roster_writes:         Arc<blocking_work::RosterWrites>,
@@ -113,7 +112,6 @@ impl McpToolCatalog {
                messages: Arc::new(Mutex::new(MessageStore::new())),
                notifier,
                repos,
-               bench_agents: Mutex::new(Vec::new()),
                settings: Mutex::new(None),
                roster_writes: Arc::default(),
                trackers: Mutex::new(HashMap::new()),
@@ -155,12 +153,21 @@ impl McpToolCatalog {
         self
     }
 
-    /// Refreshes the bench-agent templates `create-agent`'s `benchAgentId`
-    /// resolves against. The catalog has no settings dependency of its own;
-    /// the caller (`crates/knot`) pushes updates in whenever settings
-    /// change.
-    pub fn set_bench_agents(&self, bench_agents: Vec<BenchAgent>) {
-        *self.bench_agents.lock() = bench_agents;
+    /// The bench templates as the settings surface holds them now: what
+    /// `describe-agents` lists and `create-agent`'s `benchAgentId` resolves
+    /// against. Empty when no settings are attached.
+    ///
+    /// Read from the shared surface per call, not held as a copy. The copy
+    /// this replaced was pushed in once, at startup, and nothing pushed again,
+    /// so a template added in the Bench window was invisible to the tools
+    /// until Knot restarted (#591). The Bench window writes the same surface
+    /// this reads, so there is no second write path to keep in step.
+    fn bench_agents(&self) -> Vec<BenchAgent> {
+        let Some(settings) = self.settings.lock().clone()
+        else {
+            return Vec::new();
+        };
+        settings.read().bench_agents.clone()
     }
 
     /// A clone of the current agent list, for `McpServer`'s
