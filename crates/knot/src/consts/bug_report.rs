@@ -4,6 +4,11 @@
 /// wrote to stderr, when that was not a terminal (`app_log`).
 pub(crate) const APP_LOG_FILE_NAME: &str = "knot.log";
 
+/// The replace helper's log, in `knot_core::log_dir()`, appended to by each
+/// install. The helper runs after Knot quits, so it can't use the
+/// application log; it only writes here when its report can't be saved.
+pub(crate) const UPDATE_HELPER_LOG_FILE_NAME: &str = "update-helper.log";
+
 /// The previous run's application log, kept beside the current one.
 pub(crate) const APP_LOG_PREVIOUS_FILE_NAME: &str = "knot.log.1";
 

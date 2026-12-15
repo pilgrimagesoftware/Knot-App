@@ -10,6 +10,7 @@
 use std::sync::Arc;
 
 use gpui_kit::App;
+use knot_update::install::{Report, UnreadableReport};
 
 use super::check::set_state;
 use super::install_method::InstallMethod;
@@ -89,6 +90,31 @@ pub(crate) fn install_and_restart(cx: &mut App) {
 /// shows a failure. Only macOS has a helper to report.
 pub(super) fn report_last_update(cx: &mut App) {
     platform::report_last_update(cx);
+}
+
+/// Logs the last update's report, and shows a failure: the one it names,
+/// or, if the report couldn't be read, that the update didn't finish.
+// Only macOS has a helper to report; the tests run it on every platform.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+pub(super) fn show_last_update(cx: &mut App, taken: Result<Report, UnreadableReport>) {
+    let reason = match taken {
+        Ok(Report { version,
+                    error: None, }) => {
+            log::line(format_args!("updated to {version}"));
+            return;
+        }
+        Ok(Report { version,
+                    error: Some(reason), }) => {
+            log::line(format_args!("the update to {version} didn't install: {reason}"));
+            reason
+        }
+        Err(error) => {
+            log::line(format_args!("the last update didn't finish: {error}"));
+            knot_core::l10n::t("update_window.unfinished")
+        }
+    };
+    set_state(cx, UpdateState::InstallFailed(reason));
+    crate::update_window::open(cx);
 }
 
 /// The installer for this copy, if it can replace itself: macOS, in place,
