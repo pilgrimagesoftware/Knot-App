@@ -50,12 +50,16 @@ already name them, so a registered adapter installed in one of those
 locations SHALL launch even when the app was not launched from a shell.
 `~`-prefixed locations SHALL be resolved against the `HOME` environment
 variable. Install commands run for an adapter that declares an install
-method SHALL run under the same merged search path.
+method SHALL run under the same merged search path. The search path SHALL be
+split and joined with the platform's separator (`;` on Windows, whose entries
+contain `:`), and on Windows a bare command SHALL resolve through `PATHEXT`,
+so `npm` and an adapter's `.cmd` shim are found (#585, #602).
 
 An adapter the system installs SHALL be installed into an npm prefix the
 system owns, in the user's application-data directory, and never into the
 package manager's global prefix, which may be owned by another user (#558).
-That prefix's `bin` directory SHALL come first on the merged search path, so
+That prefix's executables directory - `bin` on Unix, the prefix itself on
+Windows, where npm writes its shims - SHALL come first on the merged search path, so
 an installed or updated adapter is the one launched, while an adapter
 installed elsewhere on the search path SHALL still launch without an
 install. The system SHALL NOT elevate privileges to install. When the
