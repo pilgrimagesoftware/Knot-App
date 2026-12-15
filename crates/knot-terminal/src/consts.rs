@@ -1,5 +1,7 @@
 //! The crate's fixed values, in one place.
 
+use std::time::Duration;
+
 /// Arguments for the user's own shell in an agent terminal: interactive, so
 /// it reads the user's rc files and the agent gets their `PATH`, aliases and
 /// tools - the same environment a terminal they opened themselves would have.
@@ -56,3 +58,19 @@ pub(crate) const SESSION_LIMIT_MAX_LINE: usize = 256;
 /// the reset time or "wrapping up", or a sentence's end.
 pub(crate) const SESSION_LIMIT_SEPARATORS: &[char] =
     &['\u{b7}', '.', ',', '\u{2014}', '-', '(', '!'];
+
+/// Longest an ACP adapter's read-only npm query (`npm view`, `npm list`)
+/// may run before it is killed (#597). Each is one registry request or a
+/// local tree walk; offline or against a stuck registry npm retries for
+/// minutes, and the Check button stays busy all that time.
+pub(crate) const NPM_QUERY_TIMEOUT: Duration = Duration::from_secs(60);
+
+/// Longest an ACP adapter's `npm install` may run before it is killed
+/// (#597): a download and unpack, so far longer than a query, but still
+/// bounded so a stuck install fails rather than hangs.
+pub(crate) const NPM_INSTALL_TIMEOUT: Duration = Duration::from_secs(300);
+
+/// How many of npm's last stderr lines an install or update-check error
+/// keeps (#597). npm's error summary is at the end; its full stderr can be
+/// many KB, and the error is shown to the user.
+pub(crate) const NPM_STDERR_LINES: usize = 20;
