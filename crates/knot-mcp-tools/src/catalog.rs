@@ -382,7 +382,7 @@ impl McpToolCatalog {
             consts::REGISTER_AGENT => agents::register_agent(&mut self.agents.lock(), &arguments),
             consts::LIST_AGENTS => agents::list_agents(&self.agents.lock(), &arguments),
             consts::DESCRIBE_AGENTS => {
-                let bench_agents = self.bench_agents.lock();
+                let bench_agents = self.bench_agents();
                 agents::describe_agents(&self.agents.lock(), &bench_agents, &arguments)
             }
             consts::SEND_MESSAGE => messaging::send_message(&self.agents.lock(),
@@ -418,7 +418,7 @@ impl McpToolCatalog {
                 tasks::plan_tasks(&mut self.agents.lock(), &mut self.graphs.lock(), &arguments)
             }
             consts::DISPATCH_TASK => {
-                let bench_agents = self.bench_agents.lock();
+                let bench_agents = self.bench_agents();
                 tasks::dispatch_task(tasks::DispatchContext { agents:     &mut self.agents.lock(),
                                                               graphs:     &mut self.graphs.lock(),
                                                               messages:   &mut self.messages.lock(),
