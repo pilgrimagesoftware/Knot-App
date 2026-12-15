@@ -126,7 +126,7 @@ async fn a_missing_adapter_installs_into_knots_prefix_and_launches_from_it() {
     let session = start(&env).await.expect("connect after install");
 
     assert_eq!(session.session_id(), "sess-1");
-    let installed = sandbox.prefix().join("bin").join(ADAPTER);
+    let installed = env.bin_dir().expect("a prefix").join(ADAPTER);
     assert_eq!(resolve_program_on(env.search_path(), ADAPTER),
                Some(installed),
                "the adapter should resolve to Knot's prefix");
