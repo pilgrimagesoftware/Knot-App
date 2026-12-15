@@ -94,6 +94,11 @@ pub const FINISH_POLL: Duration = Duration::from_millis(100);
 /// the next launch.
 pub const UPDATE_RESULT_FILE: &str = "update-result.json";
 
+/// Where the report is written before it's renamed to
+/// [`UPDATE_RESULT_FILE`]. Found on its own, it means the helper stopped
+/// mid-write.
+pub const UPDATE_RESULT_TEMP_FILE: &str = "update-result.json.tmp";
+
 /// The command line that starts the replace helper (D6 step 6).
 pub const FINISH_UPDATE_ARG: &str = "--finish-update";
 pub const WAIT_PID_ARG: &str = "--wait-pid";

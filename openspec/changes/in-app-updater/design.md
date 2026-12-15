@@ -223,8 +223,11 @@ replayed old manifest.
    too, the report gives both errors and names `.Knot.app.previous`, the old bundle, so it can be renamed
    back by hand. The old binary is the helper, so the argument contract never crosses
    versions. The running executable's inode survives the rename on macOS. The helper writes its outcome
-   to `update-result.json` in Knot's data folder. On the next launch Knot reads it, logs it, and shows a
-   failure if there was one.
+   to `update-result.json` in Knot's data folder, atomically (a temp file in the same folder, then a
+   rename). On the next launch Knot reads it, logs it, and shows a failure if there was one. A report
+   that's corrupt, unreadable or was never finished is shown as "the last update didn't finish", not
+   treated as no update. If the write fails, the helper still reopens Knot and logs the failure to
+   `update-helper.log` in Knot's log folder (#599).
 
 **Gatekeeper and quarantine:** Knot isn't sandboxed and doesn't set `LSFileQuarantineEnabled`, so
 files it downloads with `ureq` carry no `com.apple.quarantine` attribute, and Gatekeeper doesn't

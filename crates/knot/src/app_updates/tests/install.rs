@@ -11,6 +11,8 @@ use knot_agents::{AgentState, AgentStore, CreateOptions};
 
 use super::*;
 use crate::app_updates::log::take_for_test;
+#[cfg(target_os = "macos")]
+use crate::app_updates::replace::show_last_update;
 use crate::app_updates::replace::{install_and_restart, prepare_install};
 use crate::app_updates::state::{Installer, Staged};
 use crate::quit_guard::QuitGuard;
@@ -175,4 +177,35 @@ fn cancelling_the_quit_warning_cancels_the_install(cx: &mut TestAppContext) {
           crate::quit_guard::request_quit(cx);
       });
     assert_eq!(installer.launched.lock().len(), 0);
+}
+
+// Only macOS has a helper report to show.
+#[cfg(target_os = "macos")]
+#[gpui_kit::test]
+fn an_unreadable_report_is_shown_as_an_unfinished_update(cx: &mut TestAppContext) {
+    let _harness = app(cx, |_| {});
+    let dir = TempDir::new().expect("temp dir");
+    std::fs::write(dir.path().join(knot_update::consts::UPDATE_RESULT_FILE),
+                   b"{\"version\": \"1.4").expect("write");
+    let taken = knot_update::install::Report::take(dir.path()).expect("a report was left");
+    cx.update(|cx| show_last_update(cx, taken));
+    let unfinished = knot_core::l10n::t("update_window.unfinished");
+    assert_ne!(unfinished, "update_window.unfinished", "the key resolves");
+    assert!(matches!(state(cx), UpdateState::InstallFailed(reason) if reason == unfinished));
+    assert!(take_for_test().iter()
+                           .any(|line| line.starts_with("the last update didn't finish")));
+}
+
+// Only macOS has a helper report to show.
+#[cfg(target_os = "macos")]
+#[gpui_kit::test]
+fn a_successful_report_is_only_logged(cx: &mut TestAppContext) {
+    let _harness = app(cx, |_| {});
+    let before = state(cx);
+    let report = knot_update::install::Report { version: v("1.47.0"),
+                                                error:   None, };
+    cx.update(|cx| show_last_update(cx, Ok(report)));
+    assert!(!matches!(state(cx), UpdateState::InstallFailed(_)),
+            "was {before:?}");
+    assert!(take_for_test().contains(&"updated to 1.47.0".to_owned()));
 }
