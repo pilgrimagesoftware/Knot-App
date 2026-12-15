@@ -10,6 +10,7 @@
 use std::sync::Arc;
 
 use gpui_kit::App;
+#[cfg(target_os = "macos")]
 use knot_update::install::{Report, UnreadableReport};
 
 use super::check::set_state;
@@ -94,8 +95,7 @@ pub(super) fn report_last_update(cx: &mut App) {
 
 /// Logs the last update's report, and shows a failure: the one it names,
 /// or, if the report couldn't be read, that the update didn't finish.
-// Only macOS has a helper to report; the tests run it on every platform.
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+#[cfg(target_os = "macos")]
 pub(super) fn show_last_update(cx: &mut App, taken: Result<Report, UnreadableReport>) {
     let reason = match taken {
         Ok(Report { version,

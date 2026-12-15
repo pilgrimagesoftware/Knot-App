@@ -11,7 +11,9 @@ use knot_agents::{AgentState, AgentStore, CreateOptions};
 
 use super::*;
 use crate::app_updates::log::take_for_test;
-use crate::app_updates::replace::{install_and_restart, prepare_install, show_last_update};
+#[cfg(target_os = "macos")]
+use crate::app_updates::replace::show_last_update;
+use crate::app_updates::replace::{install_and_restart, prepare_install};
 use crate::app_updates::state::{Installer, Staged};
 use crate::quit_guard::QuitGuard;
 
@@ -177,6 +179,8 @@ fn cancelling_the_quit_warning_cancels_the_install(cx: &mut TestAppContext) {
     assert_eq!(installer.launched.lock().len(), 0);
 }
 
+// Only macOS has a helper report to show.
+#[cfg(target_os = "macos")]
 #[gpui_kit::test]
 fn an_unreadable_report_is_shown_as_an_unfinished_update(cx: &mut TestAppContext) {
     let _harness = app(cx, |_| {});
@@ -192,6 +196,8 @@ fn an_unreadable_report_is_shown_as_an_unfinished_update(cx: &mut TestAppContext
                            .any(|line| line.starts_with("the last update didn't finish")));
 }
 
+// Only macOS has a helper report to show.
+#[cfg(target_os = "macos")]
 #[gpui_kit::test]
 fn a_successful_report_is_only_logged(cx: &mut TestAppContext) {
     let _harness = app(cx, |_| {});
