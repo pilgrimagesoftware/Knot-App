@@ -12,11 +12,13 @@
 //! adapter installed before #558 still reports a version, and updating it
 //! installs into Knot's prefix, which the search path puts first.
 
+use std::ffi::OsStr;
+
 use knot_acp::{AcpError, Result as AcpResult};
 use knot_agent_launch::{AdapterEnv, InstallMethod};
-use tokio::process::Command;
 
-use super::install::{installer, run_install};
+use super::install::{NpmCall, run_install, stderr_tail};
+use crate::consts::{NPM_QUERY_TIMEOUT, NPM_STDERR_LINES};
 
 /// The result of comparing an adapter's locally installed npm package
 /// version against the latest one published to the registry.
@@ -62,30 +64,28 @@ pub async fn update_adapter(install: InstallMethod) -> AcpResult<()> {
     run_install(install, &AdapterEnv::platform()).await
 }
 
+/// An update-check npm query named `shown` in its errors.
+fn query<'a>(install: InstallMethod, env: &'a AdapterEnv, shown: &'a str) -> NpmCall<'a> {
+    NpmCall { install,
+              env,
+              shown,
+              timeout: NPM_QUERY_TIMEOUT,
+              fail: AcpError::UpdateCheckFailed }
+}
+
 /// `npm view <package> version`'s stdout is the latest published version,
 /// alone on one line.
 async fn npm_view_latest_version(install: InstallMethod, env: &AdapterEnv) -> AcpResult<String> {
     let package = install.package;
-    let output = Command::new(installer(install, env)?)
-        .args(["view", package, "version"])
-        .env("PATH", env.search_path())
-        .output()
-        .await
-        .map_err(|error| {
-            AcpError::UpdateCheckFailed(format!(
-                "failed to run `npm view {package} version`: {error}"
-            ))
-        })?;
+    let shown = format!("npm view {package} version");
+    let npm = query(install, env, &shown);
+    let output = npm.run(["view", package, "version"]).await?;
     if !output.status.success() {
-        return Err(AcpError::UpdateCheckFailed(format!(
-            "`npm view {package} version` exited with {}: {}",
-            output.status,
-            String::from_utf8_lossy(&output.stderr).trim()
-        )));
+        return Err(npm.exited(&output));
     }
     let version = String::from_utf8_lossy(&output.stdout).trim().to_string();
     if version.is_empty() {
-        return Err(AcpError::UpdateCheckFailed(format!("`npm view {package} version` returned no version")));
+        return Err(AcpError::UpdateCheckFailed(format!("`{shown}` returned no version")));
     }
     Ok(version)
 }
@@ -93,33 +93,33 @@ async fn npm_view_latest_version(install: InstallMethod, env: &AdapterEnv) -> Ac
 /// `npm list -g [--prefix <prefix>] <package> --depth=0 --json`'s installed
 /// version, or `None` if the package isn't present under `dependencies` -
 /// `npm list` exits non-zero in that case but still writes valid JSON, so a
-/// non-zero status alone isn't an error; only unparsable output is. With no
-/// `prefix`, npm's own global prefix.
+/// non-zero status alone isn't an error; only unparsable output is, and its
+/// error carries the exit status and stderr, since a broken npm is the
+/// likelier cause than bad JSON. With no `prefix`, npm's own global prefix.
 async fn npm_list_installed_version(install: InstallMethod, env: &AdapterEnv,
-                                    prefix: Option<&std::ffi::OsStr>)
+                                    prefix: Option<&OsStr>)
                                     -> AcpResult<Option<String>> {
     let package = install.package;
-    let mut command = Command::new(installer(install, env)?);
-    command.args(["list", "-g"]);
+    let mut args: Vec<&OsStr> = vec!["list".as_ref(), "-g".as_ref()];
     // Named in the errors, so a failed query of Knot's prefix does not read
     // as one of npm's global prefix.
     let shown = match prefix {
         Some(prefix) => {
-            command.arg("--prefix").arg(prefix);
+            args.extend([OsStr::new("--prefix"), prefix]);
             format!("npm list -g --prefix {} {package} --depth=0 --json",
                     prefix.display())
         }
         None => format!("npm list -g {package} --depth=0 --json"),
     };
-    let output = command
-        .args([package, "--depth=0", "--json"])
-        .env("PATH", env.search_path())
-        .output()
-        .await
-        .map_err(|error| AcpError::UpdateCheckFailed(format!("failed to run `{shown}`: {error}")))?;
+    args.extend([package, "--depth=0", "--json"].map(OsStr::new));
+    let output = query(install, env, &shown).run(args).await?;
     let parsed: serde_json::Value = serde_json::from_slice(&output.stdout).map_err(|error| {
-        AcpError::UpdateCheckFailed(format!("failed to parse `{shown}` output: {error}"))
-    })?;
+                                        AcpError::UpdateCheckFailed(format!(
+            "failed to parse `{shown}` output ({error}); it exited with {}: {}",
+            output.status,
+            stderr_tail(&output.stderr, NPM_STDERR_LINES)
+        ))
+                                    })?;
     Ok(parsed.get("dependencies")
              .and_then(|dependencies| dependencies.get(package))
              .and_then(|entry| entry.get("version"))
@@ -211,5 +211,35 @@ mod tests {
     fn update_available_is_true_when_latest_is_newer() {
         let update_available = version_cmp("1.2.3", "1.3.0") == Ordering::Less;
         assert!(update_available);
+    }
+
+    /// #597: when `npm list`'s stdout isn't JSON, the error says how npm
+    /// exited and what it wrote to stderr, so a broken npm doesn't read as
+    /// a JSON problem.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn unparsable_npm_list_output_reports_the_exit_status_and_stderr() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let dir = tempfile::tempdir().expect("tempdir");
+        let npm = dir.path().join("npm");
+        std::fs::write(&npm,
+                       "#!/bin/sh\necho 'not json'\necho 'npm error cb() never called' >&2\nexit 7\n")
+            .expect("write npm");
+        std::fs::set_permissions(&npm, std::fs::Permissions::from_mode(0o755)).expect("chmod");
+        let env = AdapterEnv::new(None, &format!("{}:/usr/bin:/bin", dir.path().display()));
+        let install = InstallMethod { command: "npm",
+                                      package: "fake-acp-pkg", };
+
+        let error =
+            npm_list_installed_version(install, &env, None).await
+                                                           .expect_err("stdout is not JSON");
+
+        let AcpError::UpdateCheckFailed(message) = &error
+        else {
+            panic!("got {error:?}");
+        };
+        assert!(message.contains("exit status: 7"), "{message}");
+        assert!(message.contains("npm error cb() never called"), "{message}");
     }
 }

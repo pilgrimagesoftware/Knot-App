@@ -27,6 +27,17 @@ pub(crate) const WINDOW_RUNTIME_SHUTDOWN_TIMEOUT: Duration = Duration::from_secs
 /// repaints - see `workspace_window::sessions`.
 pub(crate) const DIFF_STATS_MAX_AGE: Duration = Duration::from_secs(2);
 
+/// How long a refresh claim may stay in flight before the cache treats it as
+/// abandoned and hands out a new one (#600).
+///
+/// A claim normally ends when its writer records or is dropped. A job that
+/// does neither - a runner blocked on a pipe read, a leaked writer, a task
+/// never polled - would otherwise freeze its key until Knot restarts. Ten
+/// times the `git` and forge runners' 30-second timeout, so work that is
+/// merely slow is never started twice; an abandoned claim's late answer is
+/// dropped by the claim-number check.
+pub(crate) const REFRESH_CLAIM_CEILING: Duration = Duration::from_mins(5);
+
 /// How stale the git panel's working-tree status may get before the next
 /// render asks for a fresh one.
 ///
