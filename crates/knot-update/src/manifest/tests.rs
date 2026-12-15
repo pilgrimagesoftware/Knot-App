@@ -184,3 +184,13 @@ proptest! {
         drop(Manifest::parse(text.as_bytes()));
     }
 }
+
+#[test]
+fn written_manifest_parses_back_to_itself() {
+    let manifest = Manifest::parse(FIXTURE).expect("parses");
+
+    let written = manifest.to_json().expect("writes");
+
+    assert_eq!(Manifest::parse(&written).expect("parses again"), manifest);
+    assert_eq!(written.last(), Some(&b'\n'));
+}

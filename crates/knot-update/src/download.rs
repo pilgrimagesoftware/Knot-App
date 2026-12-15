@@ -8,13 +8,10 @@ use std::path::Path;
 
 use sha2::{Digest, Sha256};
 
+use crate::consts::CHUNK;
 use crate::error::{NetworkError, Result, UpdateError};
 use crate::manifest::Artifact;
 use crate::transport::Transport;
-
-/// The read buffer. Large enough that a 60 MiB archive is a few thousand
-/// reads, small enough to stay off the heap's large-allocation path.
-const CHUNK: usize = 64 * 1024;
 
 /// Streams `artifact` into a new file at `dest`, hashing as it writes.
 ///
