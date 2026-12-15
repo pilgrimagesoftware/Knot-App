@@ -81,7 +81,6 @@ pub(crate) fn start_mcp_server(agents: Arc<Mutex<knot_agents::AgentStore>>,
                     .with_autopilot_queue(queues.autopilot)
                     .with_settings(settings),
             );
-                   catalog.set_bench_agents(startup.bench_agents.clone());
 
                    let agents_snapshot: knot_mcp::AgentsSnapshotFn = {
                        let catalog = catalog.clone();

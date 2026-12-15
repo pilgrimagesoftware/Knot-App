@@ -48,15 +48,14 @@ impl McpToolCatalog {
 
     /// The bench templates whose folders are there now, for this call.
     ///
-    /// Copied and filtered, not trimmed in place: a template whose folder is
+    /// Filtered from a copy, not trimmed in place: a template whose folder is
     /// missing for a moment - an unmounted volume, a renamed repository -
-    /// stays on the bench for the next call, and the folder check runs with
-    /// the bench's lock released.
+    /// stays on the bench for the next call.
     fn available_bench(&self) -> Vec<BenchAgent> {
-        let bench = self.bench_agents.lock().clone();
-        bench.into_iter()
-             .filter(|entry| Path::new(&entry.folder).is_dir())
-             .collect()
+        self.bench_agents()
+            .into_iter()
+            .filter(|entry| Path::new(&entry.folder).is_dir())
+            .collect()
     }
 
     /// Saves the roster after a call that changed it, and says so on
