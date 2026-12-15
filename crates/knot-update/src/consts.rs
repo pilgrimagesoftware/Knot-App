@@ -5,6 +5,15 @@ use std::time::Duration;
 /// The release pages every manifest link must stay under (design D2).
 pub const RELEASES_URL: &str = "https://github.com/pilgrimagesoftware/Knot-App/releases/";
 
+/// Where a release's assets are downloaded from, under [`RELEASES_URL`]:
+/// `download/v<version>/<file name>`. `make-feed` builds every artifact URL
+/// this way, and the signing job (tasks.md 2.4) refuses any other.
+pub const RELEASE_ASSETS_PATH: &str = "download/";
+
+/// The `platforms` keys a manifest may carry, one per release build
+/// ([`crate::platform::current`]).
+pub const PLATFORM_KEYS: &[&str] = &["darwin-aarch64", "linux-x86_64", "windows-x86_64"];
+
 /// The feed: GitHub moves `latest/download` to each newly published release.
 pub const FEED_URL: &str =
     "https://github.com/pilgrimagesoftware/Knot-App/releases/latest/download/latest.json";
