@@ -38,8 +38,8 @@ impl AdapterEnv {
     ///
     /// With no prefix (no home directory to put one in), the base search
     /// path alone - adapters already installed still launch; an install
-    /// fails with a reason. The same when the prefix's directory itself
-    /// contains the separator and so cannot be named on a search path.
+    /// fails with a reason. The same when the prefix's directory cannot be
+    /// named on a search path (see `prefixed`).
     #[must_use]
     pub fn new(prefix: Option<PathBuf>, base_search_path: &str) -> Self {
         let search_path = prefix.as_deref()
@@ -82,8 +82,10 @@ fn bin_dir(prefix: &Path) -> PathBuf {
 }
 
 /// `bin` ahead of `base`'s entries, empty ones and `bin` itself dropped.
-/// `None` when `bin` contains the separator, the one entry `join_paths`
-/// refuses: every other entry came out of `split_paths`.
+/// `None` when `join_paths` refuses `bin`: on Unix one holding `:`, on
+/// Windows one holding `"` (std quotes an entry holding `;` instead, so that
+/// one is kept). Every other entry came out of `split_paths`, which never
+/// yields either.
 fn prefixed(bin: &Path, base: &str) -> Option<String> {
     let rest =
         std::env::split_paths(base).filter(|entry| !entry.as_os_str().is_empty() && entry != bin);
@@ -172,12 +174,25 @@ mod tests {
     }
 
     /// A prefix that cannot be put on a search path is left off it rather
-    /// than mangling the entries after it.
+    /// than mangling the entries after it: on Unix one holding `:`, on
+    /// Windows one holding `"`.
     #[test]
-    fn a_prefix_containing_the_separator_is_left_off_the_search_path() {
-        let separator = if cfg!(windows) { ";" } else { ":" };
+    fn a_prefix_join_paths_refuses_is_left_off_the_search_path() {
+        let refused = if cfg!(windows) { "\"" } else { ":" };
         let base = joined(&["/usr/bin", "/bin"]);
-        let env = AdapterEnv::new(Some(PathBuf::from(format!("/odd{separator}dir"))), &base);
+        let env = AdapterEnv::new(Some(PathBuf::from(format!("/odd{refused}dir"))), &base);
         assert_eq!(env.search_path(), base);
+    }
+
+    /// Windows' separator is not refused: std quotes the entry, and
+    /// `split_paths` reads it back whole.
+    #[cfg(windows)]
+    #[test]
+    fn a_windows_prefix_holding_a_semicolon_is_quoted_and_kept() {
+        let env = AdapterEnv::new(Some(PathBuf::from("/odd;dir")),
+                                  &joined(&["/usr/bin", "/bin"]));
+        assert_eq!(env.search_path(), "\"/odd;dir\";/usr/bin;/bin");
+        assert_eq!(std::env::split_paths(env.search_path()).next(),
+                   Some(PathBuf::from("/odd;dir")));
     }
 }

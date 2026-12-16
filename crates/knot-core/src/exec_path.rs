@@ -39,8 +39,10 @@ pub fn search_path() -> String {
 ///
 /// Split and joined with the platform's separator (#602): `:` on Unix, `;`
 /// on Windows, where entries such as `C:\Program Files\nodejs` hold a `:`.
-/// An entry `join_paths` cannot write back (one holding the separator, which
-/// a quoted Windows entry can) is dropped rather than losing the whole path.
+/// An entry `join_paths` cannot write back is dropped rather than losing the
+/// whole path: on Unix one holding `:` (a fallback under an odd `HOME`), on
+/// Windows one holding `"`. std quotes a Windows entry holding `;`, so that
+/// one is kept.
 #[must_use]
 pub fn search_path_for(process_path: &str, home: &str) -> String {
     let fallbacks = EXEC_PATH_FALLBACK_DIRS.iter()
@@ -57,8 +59,8 @@ pub fn search_path_for(process_path: &str, home: &str) -> String {
         }
         merged.push(entry);
     }
-    // Cannot fail: every entry was joined on its own above, and the
-    // separator is the only thing `join_paths` refuses.
+    // Cannot fail: every entry was joined on its own above, and
+    // `join_paths` judges each entry alone (`:` on Unix, `"` on Windows).
     std::env::join_paths(merged).map_or_else(|_| String::new(),
                                              |joined| joined.to_string_lossy().into_owned())
 }

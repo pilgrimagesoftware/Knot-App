@@ -1,28 +1,47 @@
 //! Unit tests for [`super`].
+//!
+//! Search paths are built with [`joined`] and read back with [`split`], so
+//! the same tests hold on Windows (`;`) and Unix (`:`). Splitting on a
+//! literal `:` cut every result in the wrong place on Windows (#602).
 
 use std::fs;
 
 use super::{pathext_names, resolve_program_on, search_path_for};
 
+/// `entries` joined with this platform's separator.
+fn joined(entries: &[&str]) -> String {
+    std::env::join_paths(entries).expect("no refused character in a test entry")
+                                 .to_string_lossy()
+                                 .into_owned()
+}
+
+/// `path`'s entries, split the way a spawned process would read them.
+fn split(path: &str) -> Vec<String> {
+    std::env::split_paths(path).map(|entry| entry.display().to_string())
+                               .collect()
+}
+
 #[test]
 fn process_entries_come_first_and_keep_their_order() {
-    let path = search_path_for("/usr/local/bin:/usr/bin", "/Users/tester");
-    let entries: Vec<&str> = path.split(':').collect();
+    let path = search_path_for(&joined(&["/usr/local/bin", "/usr/bin"]), "/Users/tester");
+    let entries = split(&path);
 
     assert_eq!(&entries[..2],
                &["/usr/local/bin", "/usr/bin"],
                "the process's own PATH entries must keep their order and come first");
-    assert!(entries.contains(&"/opt/homebrew/bin"));
-    assert!(entries.contains(&"/Users/tester/.cargo/bin"));
+    assert!(entries.iter().any(|entry| entry == "/opt/homebrew/bin"));
+    assert!(entries.iter()
+                   .any(|entry| entry == "/Users/tester/.cargo/bin"));
 }
 
 #[test]
 fn a_fallback_already_on_the_process_path_is_not_repeated() {
-    let path = search_path_for("/opt/homebrew/bin:/usr/bin:/bin", "/Users/tester");
-    let entries: Vec<&str> = path.split(':').collect();
+    let path = search_path_for(&joined(&["/opt/homebrew/bin", "/usr/bin", "/bin"]),
+                               "/Users/tester");
+    let entries = split(&path);
 
     assert_eq!(entries.iter()
-                      .filter(|entry| **entry == "/opt/homebrew/bin")
+                      .filter(|entry| *entry == "/opt/homebrew/bin")
                       .count(),
                1,
                "a fallback already named by the process PATH must not be appended again");
@@ -33,13 +52,14 @@ fn a_fallback_already_on_the_process_path_is_not_repeated() {
 #[test]
 fn tilde_fallbacks_expand_against_home() {
     let path = search_path_for("", "/Users/tester");
-    let entries: Vec<&str> = path.split(':').collect();
+    let entries = split(&path);
 
     for expected in ["/Users/tester/.cargo/bin",
                      "/Users/tester/.local/bin",
                      "/Users/tester/.npm-global/bin"]
     {
-        assert!(entries.contains(&expected), "missing {expected} in {path}");
+        assert!(entries.iter().any(|entry| entry == expected),
+                "missing {expected} in {path}");
     }
     assert!(!entries.iter().any(|entry| entry.starts_with('~')),
             "no literal `~` entry may survive into the merged path");
@@ -49,7 +69,7 @@ fn tilde_fallbacks_expand_against_home() {
 fn an_empty_home_keeps_the_fallback_literal() {
     let path = search_path_for("", "");
 
-    assert!(path.split(':').any(|entry| entry == "~/.cargo/bin"),
+    assert!(split(&path).iter().any(|entry| entry == "~/.cargo/bin"),
             "an empty HOME keeps the fallback literal rather than mangling it");
 }
 
@@ -57,7 +77,9 @@ fn an_empty_home_keeps_the_fallback_literal() {
 /// Finder-launched macOS app actually sees.
 #[test]
 fn the_launchd_gui_path_gains_the_standard_install_locations() {
-    let path = search_path_for("/usr/bin:/bin:/usr/sbin:/sbin", "/Users/tester");
+    let path = search_path_for(&joined(&["/usr/bin", "/bin", "/usr/sbin", "/sbin"]),
+                               "/Users/tester");
+    let entries = split(&path);
 
     for expected in ["/opt/homebrew/bin",
                      "/usr/local/bin",
@@ -65,10 +87,10 @@ fn the_launchd_gui_path_gains_the_standard_install_locations() {
                      "/Users/tester/.local/bin",
                      "/Users/tester/.npm-global/bin"]
     {
-        assert!(path.split(':').any(|entry| entry == expected),
+        assert!(entries.iter().any(|entry| entry == expected),
                 "missing {expected} in {path}");
     }
-    assert_eq!(path.split(':').next(),
+    assert_eq!(entries.first().map(String::as_str),
                Some("/usr/bin"),
                "the launchd entries must still come first when present");
 }
