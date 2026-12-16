@@ -799,14 +799,42 @@ conversation SHALL send none.
 
 A restart into a fresh conversation that the system starts by itself, such as
 a plan step's `resetContext`, SHALL wait while the agent holds an unanswered
-message, and SHALL go ahead once it no longer does. A restart the user asks
-for SHALL NOT wait.
+message, and SHALL go ahead once it no longer does. It SHALL also go ahead,
+reopening the unanswered messages into the new conversation, once the agent
+has been idle, and untouched by the user in its pane, for a grace period: an
+idle agent is prompted by nothing, so a reply it has not sent by then never
+comes, and its inbox nudge waits for the restart (#618). The grace SHALL count
+from the later of the agent's last turn ending and the user's last activity
+in its pane, so a user reading or answering the agent keeps it held. An agent that is working or awaiting input SHALL stay held. A
+restart the user asks for SHALL NOT wait.
 
 #### Scenario: The reset waits for the reply
 
 - **WHEN** a `resetContext` restart is due for an idle agent that holds an
   unanswered brief
-- **THEN** it is not restarted until it has answered the brief's sender
+- **THEN** it is not restarted until it has answered the brief's sender, or
+  until it has been idle for the grace period
+
+#### Scenario: An idle agent is not held forever
+
+- **WHEN** an agent sends its report, then reads a brief from the same sender,
+  so the brief counts as unanswered, and goes idle with a `resetContext`
+  restart due
+- **THEN** once it has been idle for the grace period it is restarted on a new
+  conversation, with the brief back in its inbox
+
+#### Scenario: The user in the pane keeps the hold
+
+- **WHEN** the user types, clicks or scrolls in that idle agent's pane before
+  the grace period runs out
+- **THEN** it is not restarted until the grace period has passed again since
+  that activity
+
+#### Scenario: A working agent stays held
+
+- **WHEN** an agent holding an unanswered brief is working or awaiting input
+  when a `resetContext` restart is due
+- **THEN** it is not restarted, however long the turn runs
 
 #### Scenario: A completed task holds no later reset
 

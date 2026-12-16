@@ -4,11 +4,15 @@
 //! The fixture's agents launch nothing, so the handoff note is read where
 //! the next connect would take it, `panel_handoffs`, not off a live turn.
 
+use std::time::{Duration, SystemTime};
+
 use gpui_kit::TestAppContext;
+use knot_agents::AgentState;
 use knot_messaging::Message;
 use uuid::Uuid;
 
 use super::shortcuts_tests::{Fixture, window_with_agents};
+use crate::consts::FRESH_CONTEXT_REPLY_GRACE;
 
 /// `sender` briefs `agent`, and `agent` reads it.
 fn read_brief(fixture: &mut Fixture, sender: Uuid, agent: Uuid) {
@@ -184,5 +188,105 @@ fn the_notice_holds_no_reset_of_the_sender(cx: &mut TestAppContext) {
                     view.messages.lock().mark_read(lead);
                     view.store.lock().request_fresh_context(lead);
                     assert!(view.restart_for_fresh_context(cx));
+                });
+}
+
+/// #618's sequence: `agent` reports to `lead`, reads `lead`'s brief a second
+/// later (so the brief reads as unanswered), and is left in `state` with a
+/// fresh context pending. Returns when it went idle, or now if it did not.
+fn report_then_read(view: &mut super::WorkspaceWindow, lead: Uuid, agent: Uuid,
+                    state: AgentState)
+                    -> SystemTime {
+    {
+        let mut messages = view.messages.lock();
+        messages.add(Message::new(lead, agent, "a PR link"));
+        // Sent a second before the read, as at 18:48:25 / 18:48:26.
+        messages.add(Message { timestamp: SystemTime::now() - Duration::from_secs(1),
+                               ..Message::new(agent, lead, "my report") });
+        messages.mark_read(agent);
+    }
+    let mut store = view.store.lock();
+    store.set_state(agent, AgentState::Running);
+    store.request_fresh_context(agent);
+    store.set_state(agent, state);
+    store.agent(agent)
+         .and_then(|agent| agent.idle_since)
+         .unwrap_or_else(SystemTime::now)
+}
+
+/// #618: with the brief reading as unanswered, the restart waited for a
+/// reply, the inbox nudge waited for the restart, and nothing prompts an
+/// idle agent: it stayed idle for hours. Past the grace the restart goes
+/// ahead and hands the brief to the new conversation.
+#[gpui_kit::test]
+fn an_idle_agent_is_not_held_forever_by_a_brief_read_after_its_reply(cx: &mut TestAppContext) {
+    let mut fixture = window_with_agents(2, cx);
+    let (lead, agent) = (fixture.agents[0], fixture.agents[1]);
+    fixture.view.update(&mut fixture.window, |view, cx| {
+                    let idle = report_then_read(view, lead, agent, AgentState::Idle);
+                    assert!(!view.restart_for_fresh_context_at(idle, cx),
+                            "just idle: the reply may still come");
+
+                    assert!(view.restart_for_fresh_context_at(idle + FRESH_CONTEXT_REPLY_GRACE,
+                                                              cx),
+                            "idle past the grace with only the brief holding it: restart");
+                    assert_eq!(view.messages.lock().unread_count(agent),
+                               1,
+                               "the new conversation gets the brief back");
+                });
+}
+
+/// The grace counts idle time only: an agent mid-turn may still answer, so
+/// the #405 hold stands however long the turn runs.
+#[gpui_kit::test]
+fn a_working_agent_is_still_held_past_the_grace(cx: &mut TestAppContext) {
+    for state in [AgentState::Running, AgentState::Input] {
+        let mut fixture = window_with_agents(2, cx);
+        let (lead, agent) = (fixture.agents[0], fixture.agents[1]);
+        fixture.view.update(&mut fixture.window, |view, cx| {
+                        let since = report_then_read(view, lead, agent, state);
+                        assert!(!view.restart_for_fresh_context_at(since
+                                                                   + Duration::from_hours(24),
+                                                                   cx),
+                                "{state:?}");
+                    });
+    }
+}
+
+/// A reply inside the grace releases the restart at once, and the answered
+/// brief stays read rather than being handed to the new conversation.
+#[gpui_kit::test]
+fn a_reply_within_the_grace_wins(cx: &mut TestAppContext) {
+    let mut fixture = window_with_agents(2, cx);
+    let (lead, agent) = (fixture.agents[0], fixture.agents[1]);
+    fixture.view.update(&mut fixture.window, |view, cx| {
+                    let idle = report_then_read(view, lead, agent, AgentState::Idle);
+                    view.messages
+                        .lock()
+                        .add(Message::new(agent, lead, "answered"));
+
+                    assert!(view.restart_for_fresh_context_at(idle, cx));
+                    assert_eq!(view.messages.lock().unread_count(agent), 0);
+                });
+}
+
+/// #618 review: the user reading or answering the agent in its pane is the
+/// reply #405 waits for, so activity inside the grace keeps the hold and the
+/// grace counts again from the last activity.
+#[gpui_kit::test]
+fn user_activity_in_the_pane_keeps_the_hold(cx: &mut TestAppContext) {
+    let mut fixture = window_with_agents(2, cx);
+    let (lead, agent) = (fixture.agents[0], fixture.agents[1]);
+    fixture.view.update(&mut fixture.window, |view, cx| {
+                    let idle = report_then_read(view, lead, agent, AgentState::Idle);
+                    let touched = idle + FRESH_CONTEXT_REPLY_GRACE - Duration::from_secs(1);
+                    view.note_user_activity_at(agent, touched);
+
+                    assert!(!view.restart_for_fresh_context_at(idle + FRESH_CONTEXT_REPLY_GRACE,
+                                                               cx),
+                            "the user is in the pane");
+                    assert!(view.restart_for_fresh_context_at(touched + FRESH_CONTEXT_REPLY_GRACE,
+                                                              cx),
+                            "untouched for the grace since: restart");
                 });
 }
