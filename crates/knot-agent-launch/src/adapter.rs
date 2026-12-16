@@ -269,19 +269,24 @@ mod tests {
     /// was launched from Finder.
     #[test]
     fn adapter_path_covers_the_launchd_gui_path() {
+        // Joined and split with the platform separator, so this holds on
+        // Windows too (#602).
+        let launchd = std::env::join_paths(["/usr/bin", "/bin", "/usr/sbin", "/sbin"])
+            .expect("plain entries join");
         let path =
-            knot_core::exec_path::search_path_for("/usr/bin:/bin:/usr/sbin:/sbin", "/Users/tester");
+            knot_core::exec_path::search_path_for(&launchd.to_string_lossy(), "/Users/tester");
+        let entries: Vec<std::path::PathBuf> = std::env::split_paths(&path).collect();
         for expected in ["/opt/homebrew/bin",
                          "/usr/local/bin",
                          "/Users/tester/.cargo/bin",
                          "/Users/tester/.local/bin",
                          "/Users/tester/.npm-global/bin"]
         {
-            assert!(path.split(':').any(|e| e == expected),
+            assert!(entries.iter().any(|e| e.as_os_str() == expected),
                     "missing {expected} in {path}");
         }
-        assert_eq!(path.split(':').next(),
-                   Some("/usr/bin"),
+        assert_eq!(entries.first().map(|e| e.as_os_str()),
+                   Some(std::ffi::OsStr::new("/usr/bin")),
                    "the launchd entries must still come first when present");
     }
 }

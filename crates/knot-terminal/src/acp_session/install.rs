@@ -8,7 +8,7 @@
 
 use std::ffi::OsStr;
 use std::path::PathBuf;
-use std::process::Output;
+use std::process::{Output, Stdio};
 use std::time::Duration;
 
 use knot_acp::{AcpError, Result as AcpResult};
@@ -65,21 +65,35 @@ impl NpmCall<'_> {
               S: AsRef<OsStr> {
         let shown = self.shown;
         let program = installer(self.install, self.env)?;
-        let output = Command::new(program).args(args)
-                                          // npm runs under `node`, which may itself live only in
-                                          // a directory the GUI's PATH misses.
-                                          .env("PATH", self.env.search_path())
-                                          // A timed-out `output()` future is dropped, and
-                                          // with it the child: this makes the drop kill it
-                                          // instead of leaving npm running unwatched.
-                                          .kill_on_drop(true)
-                                          .output();
-        match tokio::time::timeout(self.timeout, output).await {
-            Ok(Ok(output)) => Ok(output),
-            Ok(Err(error)) => Err((self.fail)(format!("failed to run `{shown}`: {error}"))),
-            Err(_elapsed) => Err((self.fail)(format!("`{shown}` did not finish within {}s and \
-                                                       was stopped",
-                                                     self.timeout.as_secs()))),
+        let started = |error| (self.fail)(format!("failed to run `{shown}`: {error}"));
+        let child = Command::new(program).args(args)
+                                         // npm runs under `node`, which may itself live only in
+                                         // a directory the GUI's PATH misses.
+                                         .env("PATH", self.env.search_path())
+                                         // What `output()` would set up: no stdin, both
+                                         // outputs captured.
+                                         .stdin(Stdio::null())
+                                         .stdout(Stdio::piped())
+                                         .stderr(Stdio::piped())
+                                         // Dropping the wait below drops the child: this
+                                         // makes that kill it instead of leaving npm
+                                         // running unwatched.
+                                         .kill_on_drop(true)
+                                         .spawn()
+                                         .map_err(started)?;
+        let pid = child.id();
+        // Pinned here rather than moved into `timeout`, so a timed-out child
+        // is still alive - and its process tree still traceable - until
+        // after `kill_tree` has run.
+        let wait = child.wait_with_output();
+        tokio::pin!(wait);
+        match tokio::time::timeout(self.timeout, &mut wait).await {
+            Ok(output) => output.map_err(started),
+            Err(_elapsed) => {
+                kill_tree(pid).await;
+                Err((self.fail)(format!("`{shown}` did not finish within {}s and was stopped",
+                                        self.timeout.as_secs())))
+            }
         }
     }
 
@@ -92,6 +106,32 @@ impl NpmCall<'_> {
                             stderr_tail(&output.stderr, NPM_STDERR_LINES)))
     }
 }
+
+/// Kills the processes `pid` started, before `kill_on_drop` kills `pid`.
+///
+/// On Windows npm is `npm.cmd`, so `pid` is the `cmd.exe` running it and
+/// `node` is its child, which killing `cmd.exe` alone leaves running (r597
+/// on #614). `taskkill /T` follows the tree while its root still lives.
+/// Best effort: if it fails, the root is still killed.
+#[cfg(windows)]
+async fn kill_tree(pid: Option<u32>) {
+    let Some(pid) = pid
+    else {
+        return;
+    };
+    let _ = Command::new("taskkill").args(["/T", "/F", "/PID", &pid.to_string()])
+                                    .stdin(Stdio::null())
+                                    .stdout(Stdio::null())
+                                    .stderr(Stdio::null())
+                                    .status()
+                                    .await;
+}
+
+/// On Unix `pid` is npm's `node` itself; `kill_on_drop` kills it, and
+/// nothing more is done here (#597's behaviour, unchanged).
+#[cfg(not(windows))]
+#[allow(clippy::unused_async, reason = "the Windows twin awaits taskkill")]
+async fn kill_tree(_pid: Option<u32>) {}
 
 /// `stderr`'s last `lines` lines, trimmed, behind a note of how many were
 /// dropped. npm puts its error summary last, after many KB of notices.
@@ -118,6 +158,21 @@ fn installer(install: InstallMethod, env: &AdapterEnv) -> AcpResult<PathBuf> {
         .ok_or(AcpError::InstallerNotFound { command: install.command, })
 }
 
+/// What to spawn for the adapter `command`: the bare name on Unix, where
+/// the spawn searches the `PATH` it is given. On Windows the spawn only
+/// tries `.exe`, and npm installs adapters as `.cmd` shims, so the shim is
+/// resolved on `env`'s search path first (#585). Unresolved, the bare name
+/// is spawned anyway, so a missing adapter still fails with `NotFound` and
+/// is installed.
+pub(super) fn adapter_program(command: &str, env: &AdapterEnv) -> std::ffi::OsString {
+    if cfg!(windows)
+       && let Some(resolved) = resolve_program_on(env.search_path(), command)
+    {
+        return resolved.into_os_string();
+    }
+    command.into()
+}
+
 // Unix only: the fake `npm` and adapter are `sh` scripts made executable
 // with Unix permission bits, which the Windows build cannot compile. Two
 // attributes, not `cfg(all(test, unix))`: clippy's test exemption for
@@ -125,3 +180,9 @@ fn installer(install: InstallMethod, env: &AdapterEnv) -> AcpResult<PathBuf> {
 #[cfg(test)]
 #[cfg(unix)]
 mod tests;
+
+// The Windows twin: `.cmd` and PowerShell fakes, run on the windows-latest
+// CI job.
+#[cfg(test)]
+#[cfg(windows)]
+mod windows_tests;
