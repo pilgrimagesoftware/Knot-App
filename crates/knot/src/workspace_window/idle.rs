@@ -75,6 +75,14 @@ impl AgentIdle {
     }
 }
 
+impl AgentIdle {
+    /// The last time the user typed, clicked or scrolled in the agent's
+    /// pane, if they have this session.
+    pub(crate) fn last_user_activity(&self) -> Option<SystemTime> {
+        self.last_user_activity
+    }
+}
+
 /// How long an agent has been idle and what will happen, shown near the end
 /// of the period. Minute-granular, so it changes - and repaints - once a
 /// minute rather than every check.
@@ -128,7 +136,11 @@ pub(crate) fn verdict(busy: bool, started: SystemTime, rule: IdleRule, now: Syst
 impl WorkspaceWindow {
     /// The user typed, clicked or scrolled in `id`'s pane.
     pub(crate) fn note_user_activity(&mut self, id: Uuid) {
-        let now = SystemTime::now();
+        self.note_user_activity_at(id, SystemTime::now());
+    }
+
+    /// [`Self::note_user_activity`] as of `now`, for tests.
+    pub(crate) fn note_user_activity_at(&mut self, id: Uuid, now: SystemTime) {
         let entry = self.agent_idle
                         .entry(id)
                         .or_insert_with(|| AgentIdle::new(now));

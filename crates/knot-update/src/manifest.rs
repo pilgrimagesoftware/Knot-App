@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 use semver::Version;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
@@ -17,8 +17,10 @@ use crate::consts::{MAX_ARTIFACT_BYTES, MAX_MANIFEST_BYTES, SUPPORTED_SCHEMA};
 use crate::error::{Result, UpdateError};
 
 mod checks;
+mod write;
 
 pub use checks::AdvisoryId;
+pub(crate) use checks::{is_release_page, release_page};
 
 /// A parsed, checked manifest.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -181,8 +183,10 @@ struct SchemaProbe {
     schema: u64,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 struct RawManifest {
+    /// Read by [`SchemaProbe`] first; kept here so writing emits it.
+    schema:    u64,
     version:   String,
     pub_date:  String,
     notes_url: String,
@@ -191,19 +195,19 @@ struct RawManifest {
     platforms: BTreeMap<String, RawArtifact>,
 }
 
-#[derive(Deserialize, Default)]
+#[derive(Deserialize, Serialize, Default)]
 struct RawSecurity {
     #[serde(default)]
     advisories: Vec<RawAdvisory>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 struct RawAdvisory {
     id:       String,
     fixed_in: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 struct RawArtifact {
     url:    String,
     size:   u64,

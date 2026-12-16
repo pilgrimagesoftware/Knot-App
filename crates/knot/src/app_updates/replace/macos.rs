@@ -1,6 +1,7 @@
 //! The real installer, and the replace helper's entry point.
 
 use std::ffi::OsString;
+use std::fs::OpenOptions;
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -10,10 +11,10 @@ use gpui_kit::App;
 use knot_update::install::{FinishArgs, Report, finish, prepare, remove_leftovers};
 use knot_update::{Checked, HttpTransport, UpdateError, Version};
 
-use super::super::check::set_state;
 use super::super::install_method::running_bundle;
 use super::super::log;
-use super::super::state::{Installer, Staged, UpdateState};
+use super::super::state::{Installer, Staged};
+use crate::consts::UPDATE_HELPER_LOG_FILE_NAME;
 
 /// Prepares through [`prepare`] and starts this binary as the helper.
 struct BundleInstaller {
@@ -34,13 +35,14 @@ impl Installer for BundleInstaller {
         let args = FinishArgs { staging: staged.staging.clone(),
                                 wait_pid,
                                 version: staged.version.clone() };
-        // Detached, in its own process group, and silent: Knot's stderr is
+        // Detached, in its own process group. Not on Knot's stderr: that's
         // a pipe to its log writer, which exits with Knot. The helper's
-        // outcome goes to its report instead.
+        // outcome goes to its report; its own log only says when that
+        // couldn't be written.
         let helper = Command::new(&self.executable).args(args.to_args())
                                                    .stdin(Stdio::null())
                                                    .stdout(Stdio::null())
-                                                   .stderr(Stdio::null())
+                                                   .stderr(helper_log())
                                                    .process_group(0)
                                                    .spawn()?;
         // Not waited for: it outlives Knot by design, and is reparented to
@@ -48,6 +50,19 @@ impl Installer for BundleInstaller {
         drop(helper);
         Ok(())
     }
+}
+
+/// The replace helper's stderr: appended to [`UPDATE_HELPER_LOG_FILE_NAME`]
+/// in the log folder, or discarded if that can't be opened.
+fn helper_log() -> Stdio {
+    knot_core::log_dir().and_then(|directory| {
+                            std::fs::create_dir_all(&directory).ok()?;
+                            OpenOptions::new().create(true)
+                                              .append(true)
+                                              .open(directory.join(UPDATE_HELPER_LOG_FILE_NAME))
+                                              .ok()
+                        })
+                        .map_or_else(Stdio::null, Stdio::from)
 }
 
 pub(super) fn installer(running: &Version) -> Option<Arc<dyn Installer>> {
@@ -83,11 +98,18 @@ pub(super) fn run_helper_if_asked() -> bool {
         None => Err(UpdateError::BadStaging { path:   args.staging.clone(),
                                               reason: "the helper isn't running from a bundle", }),
     };
-    let report = Report { version: args.version.to_string(),
+    let report = Report { version: args.version.clone(),
                           error:   outcome.err().map(|error| error.to_string()), };
-    if let Some(data_dir) = knot_core::app_data_dir() {
-        // Nothing to tell if this fails: there's no UI and no log here.
-        drop(report.write(&data_dir));
+    // Reopen whatever happens here: a lost report is shown as an unfinished
+    // update at the next launch, and this line says why.
+    match knot_core::app_data_dir() {
+        Some(data_dir) => {
+            if let Err(error) = report.write(&data_dir) {
+                log::line(format_args!("couldn't write the update report to {}: {error}",
+                                       data_dir.display()));
+            }
+        }
+        None => log::line("no data folder for the update report"),
     }
     // Whichever version is in place now: the new one, or the old one after
     // a refusal or rollback. Either way the user asked for Knot to reopen.
@@ -110,16 +132,9 @@ pub(super) fn report_last_update(cx: &mut App) {
     else {
         return;
     };
-    let Some(report) = knot_update::install::Report::take(&data_dir)
+    let Some(taken) = Report::take(&data_dir)
     else {
         return;
     };
-    match report.error {
-        None => log::line(format_args!("updated to {}", report.version)),
-        Some(reason) => {
-            log::line(format_args!("the update to {} didn't install: {reason}", report.version));
-            set_state(cx, UpdateState::InstallFailed(reason));
-            crate::update_window::open(cx);
-        }
-    }
+    super::show_last_update(cx, taken);
 }

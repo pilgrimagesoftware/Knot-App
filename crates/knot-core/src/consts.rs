@@ -246,11 +246,23 @@ pub const MAX_PULL_REQUEST_URL_LEN: usize = 512;
 /// One list rather than one per subsystem. Two rosters would disagree
 /// eventually, and the symptom is a tool the app finds for one feature and
 /// reports missing for another.
+///
+/// Unix only. On Windows `/usr/local/bin` is drive-root-relative
+/// (`C:\usr\local\bin`, creatable by any local user) and `HOME` is normally
+/// unset, which left the `~` entries relative to the working directory; once
+/// `PATHEXT` lookup made `.cmd` files there resolvable (#620), each was a
+/// place to plant a program Knot would run (security pass S1).
+#[cfg(unix)]
 pub const EXEC_PATH_FALLBACK_DIRS: &[&str] = &["/opt/homebrew/bin",
                                                "/usr/local/bin",
                                                "~/.cargo/bin",
                                                "~/.local/bin",
                                                "~/.npm-global/bin"];
+
+/// The executable extensions Windows tries on a bare program name when
+/// `PATHEXT` is unset or empty: the system default's runnable subset (#602).
+/// `npm` and the ACP adapters it installs are `.cmd` shims.
+pub const DEFAULT_PATHEXT: &str = ".COM;.EXE;.BAT;.CMD";
 
 /// The app's own GitHub repository, as `owner/name` - where a bug report
 /// filed from the Help menu goes. The owner and name of the workspace

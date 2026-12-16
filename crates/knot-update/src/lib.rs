@@ -25,6 +25,7 @@ pub mod http;
 #[cfg(unix)]
 pub mod install;
 pub mod keys;
+pub mod make_feed;
 pub mod manifest;
 pub mod platform;
 pub mod transport;

@@ -78,7 +78,7 @@ impl McpToolCatalog {
                             -> Option<ConfirmationRequest> {
         match tool {
             consts::CREATE_AGENT => {
-                let bench_agents = self.bench_agents.lock();
+                let bench_agents = self.bench_agents();
                 let bench =
                     optional_str(arguments, "benchAgentId").and_then(|id| Uuid::parse_str(id).ok())
                                                            .and_then(|id| {

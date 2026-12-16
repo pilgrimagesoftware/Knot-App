@@ -6,12 +6,17 @@
 //! prefix may belong to root, so the install goes into a prefix the user
 //! owns instead of asking for one they don't.
 
+use std::ffi::OsStr;
 use std::path::PathBuf;
+use std::process::{Output, Stdio};
+use std::time::Duration;
 
 use knot_acp::{AcpError, Result as AcpResult};
 use knot_agent_launch::{AdapterEnv, InstallMethod};
 use knot_core::exec_path::resolve_program_on;
 use tokio::process::Command;
+
+use crate::consts::{NPM_INSTALL_TIMEOUT, NPM_STDERR_LINES};
 
 /// Runs `install` into `env`'s prefix, to completion.
 pub(super) async fn run_install(install: InstallMethod, env: &AdapterEnv) -> AcpResult<()> {
@@ -20,32 +25,127 @@ pub(super) async fn run_install(install: InstallMethod, env: &AdapterEnv) -> Acp
                                                           adapter into"
                                                                        .to_owned())
                               })?;
-    let program = installer(install, env)?;
     let args = install.install_args(prefix);
-    let shown = || {
-        let args: Vec<_> = args.iter().map(|arg| arg.to_string_lossy()).collect();
-        format!("{} {}", install.command, args.join(" "))
-    };
-    let output = Command::new(program).args(&args)
-                                      // npm runs under `node`, which may itself live only in a
-                                      // directory the GUI's PATH misses.
-                                      .env("PATH", env.search_path())
-                                      .output()
-                                      .await
-                                      .map_err(|error| {
-                                          AcpError::InstallFailed(format!("failed to run `{}`: \
-                                                                           {error}",
-                                                                          shown()))
-                                      })?;
+    let shown: Vec<_> = args.iter().map(|arg| arg.to_string_lossy()).collect();
+    let shown = format!("{} {}", install.command, shown.join(" "));
+    let npm = NpmCall { install,
+                        env,
+                        shown: &shown,
+                        timeout: NPM_INSTALL_TIMEOUT,
+                        fail: AcpError::InstallFailed };
+    let output = npm.run(&args).await?;
     if !output.status.success() {
-        return Err(AcpError::InstallFailed(format!(
-            "`{}` exited with {}: {}",
-            shown(),
-            output.status,
-            String::from_utf8_lossy(&output.stderr).trim()
-        )));
+        return Err(npm.exited(&output));
     }
     Ok(())
+}
+
+/// One npm invocation for an adapter: what runs, how it is named in errors,
+/// how long it may take, and which [`AcpError`] its failures become.
+///
+/// The one place an adapter's npm is spawned (#597), so every call gets
+/// the search path, the timeout and the stderr cut the same way.
+pub(super) struct NpmCall<'a> {
+    pub(super) install: InstallMethod,
+    pub(super) env:     &'a AdapterEnv,
+    /// The command line as the user would type it, for error messages.
+    pub(super) shown:   &'a str,
+    pub(super) timeout: Duration,
+    /// `AcpError::InstallFailed` or `AcpError::UpdateCheckFailed`.
+    pub(super) fail:    fn(String) -> AcpError,
+}
+
+impl NpmCall<'_> {
+    /// Runs npm with `args` to completion, or kills it once `self.timeout`
+    /// passes. Only failing to start or to finish is an error here: a
+    /// non-zero exit is returned for the caller to judge, because
+    /// `npm list` exits non-zero when the package is absent.
+    pub(super) async fn run<I, S>(&self, args: I) -> AcpResult<Output>
+        where I: IntoIterator<Item = S>,
+              S: AsRef<OsStr> {
+        let shown = self.shown;
+        let program = installer(self.install, self.env)?;
+        let started = |error| (self.fail)(format!("failed to run `{shown}`: {error}"));
+        let child = Command::new(program).args(args)
+                                         // npm runs under `node`, which may itself live only in
+                                         // a directory the GUI's PATH misses.
+                                         .env("PATH", self.env.search_path())
+                                         // What `output()` would set up: no stdin, both
+                                         // outputs captured.
+                                         .stdin(Stdio::null())
+                                         .stdout(Stdio::piped())
+                                         .stderr(Stdio::piped())
+                                         // Dropping the wait below drops the child: this
+                                         // makes that kill it instead of leaving npm
+                                         // running unwatched.
+                                         .kill_on_drop(true)
+                                         .spawn()
+                                         .map_err(started)?;
+        let pid = child.id();
+        // Pinned here rather than moved into `timeout`, so a timed-out child
+        // is still alive - and its process tree still traceable - until
+        // after `kill_tree` has run.
+        let wait = child.wait_with_output();
+        tokio::pin!(wait);
+        match tokio::time::timeout(self.timeout, &mut wait).await {
+            Ok(output) => output.map_err(started),
+            Err(_elapsed) => {
+                kill_tree(pid).await;
+                Err((self.fail)(format!("`{shown}` did not finish within {}s and was stopped",
+                                        self.timeout.as_secs())))
+            }
+        }
+    }
+
+    /// The error for `output`'s non-zero exit: its status and the end of
+    /// its stderr.
+    pub(super) fn exited(&self, output: &Output) -> AcpError {
+        (self.fail)(format!("`{}` exited with {}: {}",
+                            self.shown,
+                            output.status,
+                            stderr_tail(&output.stderr, NPM_STDERR_LINES)))
+    }
+}
+
+/// Kills the processes `pid` started, before `kill_on_drop` kills `pid`.
+///
+/// On Windows npm is `npm.cmd`, so `pid` is the `cmd.exe` running it and
+/// `node` is its child, which killing `cmd.exe` alone leaves running (r597
+/// on #614). `taskkill /T` follows the tree while its root still lives.
+/// Best effort: if it fails, the root is still killed.
+#[cfg(windows)]
+async fn kill_tree(pid: Option<u32>) {
+    let Some(pid) = pid
+    else {
+        return;
+    };
+    let _ = Command::new("taskkill").args(["/T", "/F", "/PID", &pid.to_string()])
+                                    .stdin(Stdio::null())
+                                    .stdout(Stdio::null())
+                                    .stderr(Stdio::null())
+                                    .status()
+                                    .await;
+}
+
+/// On Unix `pid` is npm's `node` itself; `kill_on_drop` kills it, and
+/// nothing more is done here (#597's behaviour, unchanged).
+#[cfg(not(windows))]
+#[allow(clippy::unused_async, reason = "the Windows twin awaits taskkill")]
+async fn kill_tree(_pid: Option<u32>) {}
+
+/// `stderr`'s last `lines` lines, trimmed, behind a note of how many were
+/// dropped. npm puts its error summary last, after many KB of notices.
+pub(super) fn stderr_tail(stderr: &[u8], lines: usize) -> String {
+    let text = String::from_utf8_lossy(stderr);
+    let all: Vec<&str> = text.trim().lines().collect();
+    let dropped = all.len().saturating_sub(lines);
+    let kept = all[dropped..].join("\n");
+    if dropped == 0 {
+        kept
+    }
+    else {
+        format!("({dropped} earlier lines omitted)\n{kept}")
+    }
 }
 
 /// The absolute path of `install`'s package manager on `env`'s search path.
@@ -53,9 +153,24 @@ pub(super) async fn run_install(install: InstallMethod, env: &AdapterEnv) -> Acp
 /// Resolved before spawning rather than inferred from a spawn error, so "npm
 /// is not installed" is a fact about named directories and gets its own
 /// error, which tells the user what to install.
-pub(super) fn installer(install: InstallMethod, env: &AdapterEnv) -> AcpResult<PathBuf> {
+fn installer(install: InstallMethod, env: &AdapterEnv) -> AcpResult<PathBuf> {
     resolve_program_on(env.search_path(), install.command)
         .ok_or(AcpError::InstallerNotFound { command: install.command, })
+}
+
+/// What to spawn for the adapter `command`: the bare name on Unix, where
+/// the spawn searches the `PATH` it is given. On Windows the spawn only
+/// tries `.exe`, and npm installs adapters as `.cmd` shims, so the shim is
+/// resolved on `env`'s search path first (#585). Unresolved, the bare name
+/// is spawned anyway, so a missing adapter still fails with `NotFound` and
+/// is installed.
+pub(super) fn adapter_program(command: &str, env: &AdapterEnv) -> std::ffi::OsString {
+    if cfg!(windows)
+       && let Some(resolved) = resolve_program_on(env.search_path(), command)
+    {
+        return resolved.into_os_string();
+    }
+    command.into()
 }
 
 // Unix only: the fake `npm` and adapter are `sh` scripts made executable
@@ -65,3 +180,9 @@ pub(super) fn installer(install: InstallMethod, env: &AdapterEnv) -> AcpResult<P
 #[cfg(test)]
 #[cfg(unix)]
 mod tests;
+
+// The Windows twin: `.cmd` and PowerShell fakes, run on the windows-latest
+// CI job.
+#[cfg(test)]
+#[cfg(windows)]
+mod windows_tests;

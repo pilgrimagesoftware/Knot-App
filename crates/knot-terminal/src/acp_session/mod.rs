@@ -139,7 +139,7 @@ impl AcpSession {
                             env,
                             args, } = target;
         let build_command = || {
-            let mut command = Command::new(config.command);
+            let mut command = Command::new(install::adapter_program(config.command, adapter_env));
             command.args(config.args);
             command.args(args);
             // A Finder-launched macOS app has launchd's minimal PATH, not

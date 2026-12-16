@@ -1143,6 +1143,7 @@ update_window:
   restart: "Install and Restart"
   install_failed: "Couldn't install the update"
   install_failed_detail: "Knot %{version} is still installed. %{reason}"
+  unfinished: "The last update didn't finish."
 app_updates:
   notification_title: "Knot update available"
   notification_body: "Knot %{version} is available. Choose Check for Updates… to install it."
