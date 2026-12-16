@@ -246,6 +246,13 @@ pub const MAX_PULL_REQUEST_URL_LEN: usize = 512;
 /// One list rather than one per subsystem. Two rosters would disagree
 /// eventually, and the symptom is a tool the app finds for one feature and
 /// reports missing for another.
+///
+/// Unix only. On Windows `/usr/local/bin` is drive-root-relative
+/// (`C:\usr\local\bin`, creatable by any local user) and `HOME` is normally
+/// unset, which left the `~` entries relative to the working directory; once
+/// `PATHEXT` lookup made `.cmd` files there resolvable (#620), each was a
+/// place to plant a program Knot would run (security pass S1).
+#[cfg(unix)]
 pub const EXEC_PATH_FALLBACK_DIRS: &[&str] = &["/opt/homebrew/bin",
                                                "/usr/local/bin",
                                                "~/.cargo/bin",
