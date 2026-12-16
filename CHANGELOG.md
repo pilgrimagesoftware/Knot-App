@@ -1,4 +1,29 @@
 
+## 1.48.0 - 2026-12-16
+
+### Added
+- Make-feed bin builds the release feed manifest
+
+
+### Changed
+- One platform key list, testable advisory carry
+
+
+### Fixed
+- Read bench templates live from settings
+- Time out ACP adapter npm calls and share one runner
+- Abandon a refresh claim older than a ceiling
+- Build the adapter search path with the platform separator
+- Split PATH with the platform separator and honour PATHEXT
+- Launch npm-installed adapters on Windows and kill npm's tree
+- Keep a failed self-update visible when its report is lost
+- Gate the update report display to macOS
+- Restart an idle agent held only by an unanswered brief
+- Count the reply grace from the user's last pane activity
+- Search only absolute exec-path entries, no Windows fallbacks
+
+
+
 ## 1.47.0 - 2026-12-12
 
 ### Added
