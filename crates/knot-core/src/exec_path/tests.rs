@@ -108,13 +108,14 @@ fn the_launchd_gui_path_gains_the_standard_install_locations() {
 fn an_executable_resolves_to_the_first_directory_holding_it() {
     let first = tempfile::tempdir().expect("temp dir");
     let second = tempfile::tempdir().expect("temp dir");
-    write_executable(first.path(), "knot-test-tool");
-    write_executable(second.path(), "knot-test-tool");
+    write_executable(first.path(), tool_file());
+    write_executable(second.path(), tool_file());
 
-    let path = format!("{}:{}", first.path().display(), second.path().display());
+    let path = joined(&[&first.path().display().to_string(),
+                        &second.path().display().to_string()]);
 
     assert_eq!(resolve_program_on(&path, "knot-test-tool"),
-               Some(first.path().join("knot-test-tool")),
+               Some(first.path().join(tool_file())),
                "the earlier directory on the search path wins");
 }
 
@@ -122,12 +123,13 @@ fn an_executable_resolves_to_the_first_directory_holding_it() {
 fn a_directory_later_on_the_path_is_still_searched() {
     let empty = tempfile::tempdir().expect("temp dir");
     let holding = tempfile::tempdir().expect("temp dir");
-    write_executable(holding.path(), "knot-test-tool");
+    write_executable(holding.path(), tool_file());
 
-    let path = format!("{}:{}", empty.path().display(), holding.path().display());
+    let path = joined(&[&empty.path().display().to_string(),
+                        &holding.path().display().to_string()]);
 
     assert_eq!(resolve_program_on(&path, "knot-test-tool"),
-               Some(holding.path().join("knot-test-tool")));
+               Some(holding.path().join(tool_file())));
 }
 
 #[test]
@@ -297,23 +299,14 @@ fn tool_file() -> &'static str {
 #[cfg(windows)]
 #[test]
 fn windows_gets_no_fallback_or_relative_entries() {
-    let path = search_path_for("", "");
-    let entries = split(&path);
+    assert_eq!(search_path_for("", ""),
+               "",
+               "with no PATH and no HOME nothing may be appended");
 
-    assert!(entries.iter()
-                   .all(|entry| std::path::Path::new(entry).is_absolute()),
-            "every entry must be absolute: {entries:?}");
-    for planted in [r"\usr\local\bin",
-                    r"\opt\homebrew\bin",
-                    "/usr/local/bin",
-                    "/opt/homebrew/bin"]
-    {
-        assert!(!entries.iter()
-                        .any(|entry| entry.eq_ignore_ascii_case(planted)),
-                "{planted} must not be on a Windows search path: {entries:?}");
-    }
-    assert!(!entries.iter().any(|entry| entry.starts_with('~')),
-            "no `~` entry: {entries:?}");
+    let path = search_path_for(r"C:\Windows\System32;.;\usr\local\bin", "");
+    assert_eq!(split(&path),
+               [r"C:\Windows\System32"],
+               "only the absolute process entry survives; no fallback is appended");
 }
 
 /// S1, the case that made it exploitable: a planted `npm.cmd` in a relative
