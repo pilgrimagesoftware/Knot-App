@@ -60,7 +60,7 @@ pub(super) fn advisory(raw: RawAdvisory, rejected: &mut Vec<Rejected>) -> Option
 
 /// Whether `url` is one of the repository's release pages: under
 /// [`RELEASES_URL`], with a path of plain characters and no `..`.
-pub(super) fn is_release_page(url: &str) -> bool {
+pub(crate) fn is_release_page(url: &str) -> bool {
     url.strip_prefix(RELEASES_URL).is_some_and(|path| {
                                       !path.contains("..")
                                       && path.chars().all(|c| {
@@ -71,7 +71,7 @@ pub(super) fn is_release_page(url: &str) -> bool {
 }
 
 /// The release page for `version`, the fallback for a rejected notes URL.
-pub(super) fn release_page(version: &Version) -> String {
+pub(crate) fn release_page(version: &Version) -> String {
     format!("{RELEASES_URL}tag/v{version}")
 }
 

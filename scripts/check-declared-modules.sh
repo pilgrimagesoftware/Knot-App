@@ -86,6 +86,12 @@ while IFS= read -r file; do
     case "$base" in
         lib | main | mod) continue ;;
     esac
+    # So are cargo's auto-discovered binaries, src/bin/<name>.rs
+    # (knot-update's make-feed). A module of one lives under src/bin/<name>/
+    # and is still checked against its owner.
+    case "$dir" in
+        crates/*/src/bin) continue ;;
+    esac
 
     if [ -f "$dir/mod.rs" ]; then
         owner="$dir/mod.rs"

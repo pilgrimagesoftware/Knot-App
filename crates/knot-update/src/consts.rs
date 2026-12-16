@@ -5,6 +5,21 @@ use std::time::Duration;
 /// The release pages every manifest link must stay under (design D2).
 pub const RELEASES_URL: &str = "https://github.com/pilgrimagesoftware/Knot-App/releases/";
 
+/// Where a release's assets are downloaded from, under [`RELEASES_URL`]:
+/// `download/v<version>/<file name>`. `make-feed` builds every artifact URL
+/// this way, and the signing job (tasks.md 2.4) refuses any other.
+pub const RELEASE_ASSETS_PATH: &str = "download/";
+
+/// The `platforms` key of each release build ([`crate::platform::current`]).
+pub const PLATFORM_DARWIN_AARCH64: &str = "darwin-aarch64";
+pub const PLATFORM_LINUX_X86_64: &str = "linux-x86_64";
+pub const PLATFORM_WINDOWS_X86_64: &str = "windows-x86_64";
+
+/// The `platforms` keys a manifest may carry.
+pub const PLATFORM_KEYS: &[&str] = &[PLATFORM_DARWIN_AARCH64,
+                                     PLATFORM_LINUX_X86_64,
+                                     PLATFORM_WINDOWS_X86_64];
+
 /// The feed: GitHub moves `latest/download` to each newly published release.
 pub const FEED_URL: &str =
     "https://github.com/pilgrimagesoftware/Knot-App/releases/latest/download/latest.json";
@@ -32,6 +47,11 @@ pub const MAX_MANIFEST_BYTES: u64 = 64 * 1024;
 /// The largest signature file read. A minisign SLH-DSA signature with its
 /// comments is about 10.6 KB (a 7856-byte signature, base64-encoded).
 pub const MAX_SIGNATURE_BYTES: u64 = 16 * 1024;
+
+/// The read buffer for hashing an artifact, downloading or building the
+/// feed. Large enough that a 60 MiB archive is a few thousand reads, small
+/// enough to stay off the heap's large-allocation path.
+pub(crate) const CHUNK: usize = 64 * 1024;
 
 /// The largest artifact a manifest may describe. The macOS archive is about
 /// 60 MiB.
