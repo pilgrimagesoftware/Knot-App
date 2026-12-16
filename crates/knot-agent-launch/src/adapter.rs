@@ -266,11 +266,11 @@ mod tests {
     /// The merging itself is `knot_core::exec_path`'s, and tested there.
     /// This is the capability's own guarantee: the path an adapter is
     /// spawned under names the standard install locations even when the app
-    /// was launched from Finder.
+    /// was launched from Finder. Unix only: Windows has no fallback dirs
+    /// (security pass S1).
+    #[cfg(unix)]
     #[test]
     fn adapter_path_covers_the_launchd_gui_path() {
-        // Joined and split with the platform separator, so this holds on
-        // Windows too (#602).
         let launchd = std::env::join_paths(["/usr/bin", "/bin", "/usr/sbin", "/sbin"])
             .expect("plain entries join");
         let path =

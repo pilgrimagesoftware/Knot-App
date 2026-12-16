@@ -21,6 +21,7 @@ fn split(path: &str) -> Vec<String> {
                                .collect()
 }
 
+#[cfg(unix)]
 #[test]
 fn process_entries_come_first_and_keep_their_order() {
     let path = search_path_for(&joined(&["/usr/local/bin", "/usr/bin"]), "/Users/tester");
@@ -34,6 +35,7 @@ fn process_entries_come_first_and_keep_their_order() {
                    .any(|entry| entry == "/Users/tester/.cargo/bin"));
 }
 
+#[cfg(unix)]
 #[test]
 fn a_fallback_already_on_the_process_path_is_not_repeated() {
     let path = search_path_for(&joined(&["/opt/homebrew/bin", "/usr/bin", "/bin"]),
@@ -49,6 +51,7 @@ fn a_fallback_already_on_the_process_path_is_not_repeated() {
                "and it keeps the process PATH's ordering (first, in this case)");
 }
 
+#[cfg(unix)]
 #[test]
 fn tilde_fallbacks_expand_against_home() {
     let path = search_path_for("", "/Users/tester");
@@ -65,16 +68,22 @@ fn tilde_fallbacks_expand_against_home() {
             "no literal `~` entry may survive into the merged path");
 }
 
+/// A literal `~/.cargo/bin` is relative to the working directory, not a
+/// home directory: with no `HOME` the `~` fallbacks are dropped (S1).
+#[cfg(unix)]
 #[test]
-fn an_empty_home_keeps_the_fallback_literal() {
-    let path = search_path_for("", "");
+fn an_empty_home_drops_the_tilde_fallbacks() {
+    let entries = split(&search_path_for("", ""));
 
-    assert!(split(&path).iter().any(|entry| entry == "~/.cargo/bin"),
-            "an empty HOME keeps the fallback literal rather than mangling it");
+    assert!(!entries.iter().any(|entry| entry.starts_with('~')),
+            "an unexpanded `~` entry must not survive: {entries:?}");
+    assert!(entries.iter().any(|entry| entry == "/opt/homebrew/bin"),
+            "the absolute fallbacks are unaffected");
 }
 
 /// The bug every caller of this module exists for: the `PATH` a
 /// Finder-launched macOS app actually sees.
+#[cfg(unix)]
 #[test]
 fn the_launchd_gui_path_gains_the_standard_install_locations() {
     let path = search_path_for(&joined(&["/usr/bin", "/bin", "/usr/sbin", "/sbin"]),
@@ -229,4 +238,105 @@ fn a_bare_name_resolves_to_its_cmd_shim_on_windows() {
                     .ends_with("npm.cmd"),
             "resolved {}",
             resolved.display());
+}
+
+/// S1: a relative entry names whatever directory the process happens to be
+/// in. Dropped from the merged path whatever the platform.
+#[test]
+fn relative_process_path_entries_are_dropped() {
+    let absolute = std::env::current_dir().expect("cwd").display().to_string();
+    let path = search_path_for(&joined(&[".", "bin", &absolute]), "");
+
+    assert_eq!(split(&path).first().map(String::as_str),
+               Some(absolute.as_str()),
+               "only the absolute entry may lead: {path}");
+    assert!(!split(&path).iter()
+                         .any(|entry| entry == "." || entry == "bin"),
+            "relative entries must be dropped: {path}");
+}
+
+/// S1: a tool in a directory named relatively is not resolved, while the
+/// same directory named absolutely is - so only the filter explains the
+/// miss. The directory lives under the working directory so the relative
+/// name points at it.
+#[test]
+fn a_tool_in_a_relative_path_entry_does_not_resolve() {
+    let dir = tempfile::tempdir_in(".").expect("temp dir under cwd");
+    write_executable(dir.path(), tool_file());
+    let name = dir.path()
+                  .file_name()
+                  .expect("temp dir has a name")
+                  .to_string_lossy()
+                  .into_owned();
+    let relative = std::path::Path::new(".").join(&name).display().to_string();
+    let absolute = std::fs::canonicalize(dir.path()).expect("canonical")
+                                                    .display()
+                                                    .to_string();
+
+    assert_eq!(resolve_program_on(&joined(&[&relative]), "knot-test-tool"),
+               None,
+               "a relative entry must not be searched");
+    assert!(resolve_program_on(&joined(&[&absolute]), "knot-test-tool").is_some(),
+            "control: the same directory named absolutely resolves");
+}
+
+/// The file `knot-test-tool` resolves to: itself on Unix, its `.cmd` shim
+/// on Windows, where a bare name only matches a `PATHEXT` extension.
+fn tool_file() -> &'static str {
+    if cfg!(windows) {
+        "knot-test-tool.cmd"
+    }
+    else {
+        "knot-test-tool"
+    }
+}
+
+/// S1: no Unix fallback reaches a Windows search path. With `HOME` unset
+/// they were relative (`~\.local\bin` under the cwd) or drive-root-relative
+/// (`C:\usr\local\bin`, creatable by any local user).
+#[cfg(windows)]
+#[test]
+fn windows_gets_no_fallback_or_relative_entries() {
+    let path = search_path_for("", "");
+    let entries = split(&path);
+
+    assert!(entries.iter()
+                   .all(|entry| std::path::Path::new(entry).is_absolute()),
+            "every entry must be absolute: {entries:?}");
+    for planted in [r"\usr\local\bin",
+                    r"\opt\homebrew\bin",
+                    "/usr/local/bin",
+                    "/opt/homebrew/bin"]
+    {
+        assert!(!entries.iter()
+                        .any(|entry| entry.eq_ignore_ascii_case(planted)),
+                "{planted} must not be on a Windows search path: {entries:?}");
+    }
+    assert!(!entries.iter().any(|entry| entry.starts_with('~')),
+            "no `~` entry: {entries:?}");
+}
+
+/// S1, the case that made it exploitable: a planted `npm.cmd` in a relative
+/// PATH entry is not resolved now that `PATHEXT` matches `.cmd` (#620).
+#[cfg(windows)]
+#[test]
+fn a_cmd_shim_in_a_relative_entry_does_not_resolve_on_windows() {
+    let dir = tempfile::tempdir_in(".").expect("temp dir under cwd");
+    fs::write(dir.path().join("npm.cmd"), b"@echo off\r\n").expect("write");
+    let name = dir.path()
+                  .file_name()
+                  .expect("temp dir has a name")
+                  .to_string_lossy()
+                  .into_owned();
+
+    assert_eq!(resolve_program_on(&joined(&[&name]), "npm"),
+               None,
+               "a relative entry must not be searched");
+    assert!(resolve_program_on(&dir.path()
+                                   .canonicalize()
+                                   .expect("canonical")
+                                   .display()
+                                   .to_string(),
+                               "npm").is_some(),
+            "control: the same directory named absolutely resolves");
 }

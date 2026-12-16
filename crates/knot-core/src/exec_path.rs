@@ -9,8 +9,14 @@
 //!
 //! The fix is one merged search path, used by every subsystem that spawns a
 //! tool: the process's own `PATH` first, so a shell-launched app keeps the
-//! user's exact ordering, then the standard install locations from
-//! [`crate::consts::EXEC_PATH_FALLBACK_DIRS`].
+//! user's exact ordering, then, on Unix, the standard install locations
+//! from `crate::consts::EXEC_PATH_FALLBACK_DIRS`.
+//!
+//! Only absolute entries are kept or searched. A relative entry - `.`, a
+//! bare `bin`, an unexpanded `~/...`, or on Windows a drive-root-relative
+//! `\usr\local\bin` - names a different directory depending on where the
+//! process happens to be, which is a place to plant a program rather than
+//! an install location (security pass S1).
 //!
 //! Shared here rather than per crate because a tool found by one subsystem
 //! and not by another is the confusing half-failure this exists to prevent:
@@ -18,8 +24,6 @@
 //! both mean the same thing by "installed".
 
 use std::path::{Path, PathBuf};
-
-use crate::consts::EXEC_PATH_FALLBACK_DIRS;
 
 /// The search path Knot spawns tools with, built from this process's
 /// environment.
@@ -32,10 +36,11 @@ pub fn search_path() -> String {
 /// Pure form of [`search_path`] for tests and callers already holding the
 /// values.
 ///
-/// `process_path` entries win the ordering; `~`-prefixed fallbacks are
-/// expanded against `home` (kept literal when `home` is empty, matching how
-/// a child process would see an unset `HOME`); an entry already named is not
-/// duplicated.
+/// `process_path` entries win the ordering; on Unix the fallbacks follow,
+/// with `~`-prefixed ones expanded against `home`; an entry already named is
+/// not duplicated. Every entry that is not absolute is dropped - including a
+/// `~` fallback when `home` is empty, which would otherwise be relative to
+/// the working directory.
 ///
 /// Split and joined with the platform's separator (#602): `:` on Unix, `;`
 /// on Windows, where entries such as `C:\Program Files\nodejs` hold a `:`.
@@ -45,16 +50,13 @@ pub fn search_path() -> String {
 /// one is kept.
 #[must_use]
 pub fn search_path_for(process_path: &str, home: &str) -> String {
-    let fallbacks = EXEC_PATH_FALLBACK_DIRS.iter()
-                                           .map(|dir| PathBuf::from(expand_home(dir, home)));
-
     let mut merged: Vec<PathBuf> = Vec::new();
-    for entry in std::env::split_paths(process_path).chain(fallbacks) {
+    for entry in std::env::split_paths(process_path).chain(fallback_dirs(home)) {
         // Compared as strings, not as paths: `PathBuf`'s equality ignores a
         // trailing `/`, and the entries are kept exactly as given.
         let named = merged.iter()
                           .any(|seen| seen.as_os_str() == entry.as_os_str());
-        if entry.as_os_str().is_empty() || named || std::env::join_paths([&entry]).is_err() {
+        if !entry.is_absolute() || named || std::env::join_paths([&entry]).is_err() {
             continue;
         }
         merged.push(entry);
@@ -92,6 +94,9 @@ pub fn resolve_program(program: &str) -> Option<PathBuf> {
 /// On Windows a bare name is tried with each `PATHEXT` extension, as the
 /// shell does, so `npm` finds `npm.cmd` - and not the extensionless `npm`
 /// shell script Node.js installs beside it for Git Bash (#602).
+///
+/// Directories that are not absolute are skipped, as [`search_path_for`]
+/// drops them: a caller-supplied path gets the same guarantee.
 #[must_use]
 pub fn resolve_program_on(search_path: &str, program: &str) -> Option<PathBuf> {
     if program.is_empty() {
@@ -102,7 +107,7 @@ pub fn resolve_program_on(search_path: &str, program: &str) -> Option<PathBuf> {
     }
 
     let names = candidate_names(program);
-    std::env::split_paths(search_path).filter(|dir| !dir.as_os_str().is_empty())
+    std::env::split_paths(search_path).filter(|dir| dir.is_absolute())
                                       .find_map(|dir| {
                                           names.iter()
                                                .map(|name| dir.join(name))
@@ -151,8 +156,22 @@ fn pathext_names(program: &str, pathext: &str) -> Vec<String> {
               .collect()
 }
 
-/// Expands a leading `~` against `home`, leaving the entry literal when
-/// there is no home directory to expand against.
+/// The standard install locations, `~` expanded against `home`.
+#[cfg(unix)]
+fn fallback_dirs(home: &str) -> impl Iterator<Item = PathBuf> + '_ {
+    crate::consts::EXEC_PATH_FALLBACK_DIRS.iter()
+                                          .map(move |dir| PathBuf::from(expand_home(dir, home)))
+}
+
+/// None on Windows: see `crate::consts::EXEC_PATH_FALLBACK_DIRS`.
+#[cfg(not(unix))]
+fn fallback_dirs(_home: &str) -> impl Iterator<Item = PathBuf> {
+    std::iter::empty()
+}
+
+/// Expands a leading `~` against `home`, leaving the entry literal (and so
+/// relative, and dropped) when there is no home directory to expand against.
+#[cfg(unix)]
 fn expand_home(dir: &str, home: &str) -> String {
     match dir.strip_prefix('~') {
         Some(suffix) if !home.is_empty() => format!("{home}{suffix}"),
