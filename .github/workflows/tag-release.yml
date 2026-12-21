@@ -1,8 +1,7 @@
 name: Tag Release
 
 on:
-  pull_request:
-    types: [closed]
+  push:
     branches:
       - main
 
@@ -11,7 +10,7 @@ permissions:
 
 jobs:
   tag-release:
-    uses: pilgrimagesoftware/github-actions/.github/workflows/rust-tag-release.yaml@1798fe8d6fb304c0f6d210fd47875796499d40d2 # master
+    uses: pilgrimagesoftware/github-actions/.github/workflows/rust-tag-release.yaml@945accd8252d8a0ae47462b79feaeca4ac77acf6 # master
     with:
       release-branch: main
       environment: release

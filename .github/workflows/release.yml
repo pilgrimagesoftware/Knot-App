@@ -19,7 +19,7 @@ on:
 
 jobs:
   release:
-    uses: pilgrimagesoftware/github-actions/.github/workflows/rust-release.yaml@1798fe8d6fb304c0f6d210fd47875796499d40d2 # master
+    uses: pilgrimagesoftware/github-actions/.github/workflows/rust-release.yaml@945accd8252d8a0ae47462b79feaeca4ac77acf6 # master
     with:
       tag: ${{ inputs.tag }}
       # `--exclude knot` keeps the test *binary* for the `knot` crate from
