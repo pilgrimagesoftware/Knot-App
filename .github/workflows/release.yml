@@ -38,6 +38,8 @@ jobs:
       release-branch: main
       merge-back-branch: develop
       environment: release
+      app-id-secret-name: KNOT_CI_APP_ID
+      private-key-secret-name: KNOT_CI_PRIVATE_KEY
     secrets: inherit
 
   # Packages Knot.app for the released tag and attaches the DMG to the release
@@ -68,8 +70,8 @@ jobs:
         id: token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
-          app-id: ${{ secrets.PSW_CI_APP_ID }}
-          private-key: ${{ secrets.PSW_CI_PRIVATE_KEY }}
+          app-id: ${{ secrets.KNOT_CI_APP_ID }}
+          private-key: ${{ secrets.KNOT_CI_PRIVATE_KEY }}
           owner: pilgrimagesoftware
           repositories: homebrew-tap
           # Only what pushing the cask needs, not every permission the App

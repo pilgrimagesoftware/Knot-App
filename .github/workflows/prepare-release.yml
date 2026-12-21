@@ -23,4 +23,6 @@ jobs:
       auto-merge: true
       merge-method: merge
       environment: release
+      app-id-secret-name: KNOT_CI_APP_ID
+      private-key-secret-name: KNOT_CI_PRIVATE_KEY
     secrets: inherit
