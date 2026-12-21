@@ -19,7 +19,7 @@ on:
 
 jobs:
   release:
-    uses: pilgrimagesoftware/github-actions/.github/workflows/rust-release.yaml@7d27c46ad9f99909c29c47d6054c763d8382a82e # master
+    uses: pilgrimagesoftware/github-actions/.github/workflows/rust-release.yaml@1798fe8d6fb304c0f6d210fd47875796499d40d2 # master
     with:
       tag: ${{ inputs.tag }}
       # `--exclude knot` keeps the test *binary* for the `knot` crate from
@@ -37,9 +37,8 @@ jobs:
       publish-to-crates-io: false
       release-branch: main
       merge-back-branch: develop
-    secrets:
-      PSW_CI_APP_ID: ${{ secrets.PSW_CI_APP_ID }}
-      PSW_CI_PRIVATE_KEY: ${{ secrets.PSW_CI_PRIVATE_KEY }}
+      environment: release
+    secrets: inherit
 
   # Packages Knot.app for the released tag and attaches the DMG to the release
   # the job above created.
@@ -57,6 +56,7 @@ jobs:
   # installed on it with contents: write.
   homebrew:
     needs: package
+    environment: release
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
