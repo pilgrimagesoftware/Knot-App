@@ -39,6 +39,7 @@ mod first_click;
 mod fuzzy_score;
 mod git_panel;
 mod import_window;
+mod in_window_menu;
 mod keymap;
 mod legacy_hook_logs;
 mod library_window;

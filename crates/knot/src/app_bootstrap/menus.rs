@@ -19,8 +19,25 @@ use crate::view_menu::view_menu;
 /// submenus cannot re-read the store on their own (`app-menu`). Everything
 /// else in the bar is rebuilt identically, which is cheap and keeps the
 /// whole bar described in one place.
+///
+/// On Windows and Linux, where gpui draws no system bar, the same menus also
+/// open from the title bar's menu button (#622, #557); see
+/// [`crate::in_window_menu`].
 pub(crate) fn set_app_menus(snapshot: &MenuBarSnapshot, cx: &mut App) {
-    cx.set_menus([
+    if !crate::in_window_menu::NATIVE_APP_MENUS {
+        let owned = app_menus(snapshot).into_iter().map(Menu::owned).collect();
+        crate::in_window_menu::publish(owned, cx);
+    }
+    // On every platform, not only macOS: elsewhere it is a no-op for the
+    // user, but the test platform records it, which is what the menu tests
+    // read back through `cx.get_menus()`.
+    cx.set_menus(app_menus(snapshot));
+}
+
+/// Every menu and item in the bar, built from `snapshot`. A `Menu` holds
+/// boxed actions and cannot be cloned, so each consumer builds its own.
+pub(crate) fn app_menus(snapshot: &MenuBarSnapshot) -> Vec<Menu> {
+    vec![
         Menu::new("Knot").items([
             MenuItem::action("About Knot", AboutKnot),
             // Directly after About, as in the Swift reference, with no key
@@ -92,5 +109,5 @@ pub(crate) fn set_app_menus(snapshot: &MenuBarSnapshot, cx: &mut App) {
             MenuItem::action("Knot Help", KnotHelp),
             MenuItem::action(knot_core::l10n::t("menu.help.report_issue"), ReportIssue),
         ]),
-    ]);
+    ]
 }

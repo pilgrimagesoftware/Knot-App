@@ -238,6 +238,10 @@ impl Render for WorkspaceManager {
                             .gap_2()
                             .items_center()
                             .child(app_titlebar_icon())
+                            // No action context: the manager registers no
+                            // handlers of its own, so every item it can
+                            // offer is app-wide.
+                            .children(crate::in_window_menu::menu_button("workspace-manager-app-menu", None))
                             .child(knot_core::l10n::t("workspace_manager.title")),
                     ),
             )
