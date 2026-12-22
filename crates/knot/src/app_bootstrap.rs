@@ -38,6 +38,9 @@ mod menus;
 
 pub(crate) use actions::*;
 pub(crate) use mcp_server::start_mcp_server;
+// Built here for `set_app_menus`; re-exported for the in-window menu tests.
+#[cfg(test)]
+pub(crate) use menus::app_menus;
 pub(crate) use menus::set_app_menus;
 
 /// What [`open_workspace_manager`] needs to build the window, grouped so it
