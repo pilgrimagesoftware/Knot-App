@@ -567,6 +567,10 @@ menu:
   # The Help menu's own items.
   help:
     report_issue: "Report an Issue…"
+  # The title-bar button that opens the application menus on Windows and
+  # Linux, where there is no system menu bar (#622). Its tooltip and
+  # accessible name.
+  in_window: "Menu"
   # The View menu's navigation items. macOS appends Enter Full Screen below
   # them.
   view:

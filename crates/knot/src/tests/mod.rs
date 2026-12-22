@@ -17,6 +17,7 @@ mod bug_report;
 mod commit_window;
 mod composer_overscroll;
 mod import_window;
+mod in_window_menu;
 mod keybindings;
 mod l10n_catalog;
 mod l10n_catalog_checklist;
