@@ -16,15 +16,23 @@
 //! progress skips the run, and so does a live session that started or
 //! finished a turn shortly before it. Each such skip is noted in the
 //! conversation ([`note`]).
+//!
+//! A tick that arrives more than `GRACE` after a run does not by itself mean
+//! the run was missed: the timer can stall while Knot runs on an awake but
+//! locked Mac. [`awake`] tells the two apart (#621).
 
+mod awake;
 mod note;
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
+use std::time::Instant;
 
+pub(crate) use awake::Absence;
+use awake::Wakefulness;
 use gpui_kit::{App, Global};
 use jiff::{Timestamp, ZonedDateTime};
-use knot_core::schedule::{RunDecision, Schedule, SkipReason, decide};
+use knot_core::schedule::{Clock, RunDecision, Schedule, SkipReason, decide};
 use note::Note;
 use parking_lot::Mutex;
 use uuid::Uuid;
@@ -39,7 +47,8 @@ use crate::workspace_window::scheduling::owes_a_reply;
 pub(crate) enum ScheduleOutcome {
     Started(Timestamp),
     Skipped(Timestamp, SkipReason),
-    Missed(Timestamp),
+    /// Missed, with why Knot did not see it come due.
+    Missed(Timestamp, Absence),
 }
 
 /// The latest outcome per agent, since launch. Runtime only: what the sidebar
@@ -53,11 +62,15 @@ impl Global for ScheduleOutcomes {}
 pub(crate) fn install(store: Arc<Mutex<knot_agents::AgentStore>>,
                       messages: Arc<Mutex<knot_messaging::MessageStore>>, cx: &mut App) {
     cx.set_global(ScheduleOutcomes::default());
+    let mut awake = Wakefulness::launched(Instant::now(), Timestamp::now());
     cx.spawn(async move |cx| {
           // For the app's lifetime, like the adapter update check.
           loop {
               cx.background_executor().timer(SCHEDULE_TICK_INTERVAL).await;
-              cx.update(|cx| tick(&store, &messages, &ZonedDateTime::now(), cx));
+              let now = ZonedDateTime::now();
+              awake.observe(Instant::now(), now.timestamp());
+              let clock = awake.clock(now);
+              cx.update(|cx| tick(&store, &messages, &clock, awake.absence(), cx));
           }
       })
       .detach();
@@ -71,11 +84,12 @@ struct Scheduled {
     last_handled: Option<Timestamp>,
 }
 
-/// One pass over every scheduled agent, at `now` (the clock is a parameter
-/// so the tests can choose it).
+/// One pass over every scheduled agent, at `clock.now` (the clock is a
+/// parameter so the tests can choose it). `absence` is why a run missed on
+/// this tick was not seen.
 pub(crate) fn tick(store: &Arc<Mutex<knot_agents::AgentStore>>,
-                   messages: &Arc<Mutex<knot_messaging::MessageStore>>, now: &ZonedDateTime,
-                   cx: &mut App) {
+                   messages: &Arc<Mutex<knot_messaging::MessageStore>>, clock: &Clock,
+                   absence: Absence, cx: &mut App) {
     // Snapshotted first, in its own statement: a guard in a `for` loop's
     // iterator expression lives until the loop ends, and the body takes the
     // store lock again - a deadlock, since `parking_lot` locks are not
@@ -86,7 +100,7 @@ pub(crate) fn tick(store: &Arc<Mutex<knot_agents::AgentStore>>,
         let activity = activity(store, messages, workspace, agent, cx);
         let decision = decide(&scheduled.schedule,
                               scheduled.last_handled,
-                              now,
+                              clock,
                               activity.busy,
                               activity.last_active);
         let Some(handled) = decision.handled()
@@ -103,11 +117,11 @@ pub(crate) fn tick(store: &Arc<Mutex<knot_agents::AgentStore>>,
                 eprintln!("scheduled start: agent {agent} run {handled} skipped: {reason:?}");
                 record_outcome(agent, ScheduleOutcome::Skipped(handled, *reason), cx);
                 if let Some(text) = Note::for_skip(*reason) {
-                    note(agent, workspace, handled, now, text, cx);
+                    note(agent, workspace, handled, &clock.now, text, cx);
                 }
             }
             RunDecision::Missed { .. } => {
-                record_outcome(agent, ScheduleOutcome::Missed(handled), cx);
+                record_outcome(agent, ScheduleOutcome::Missed(handled, absence), cx);
             }
             RunDecision::NotDue => continue,
         }

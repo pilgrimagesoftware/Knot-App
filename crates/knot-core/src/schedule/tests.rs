@@ -9,6 +9,12 @@ use jiff::{SignedDuration, ZonedDateTime};
 
 use super::*;
 
+/// A tick at `now` with no knowledge of when Knot was awake: every run more
+/// than [`GRACE`] late is missed.
+fn clock_at(now: &ZonedDateTime) -> Clock {
+    Clock::at(now.clone())
+}
+
 fn la(year: i16, month: i8, day: i8, hour: i8, minute: i8) -> ZonedDateTime {
     date(year, month, day).at(hour, minute, 0, 0)
                           .to_zoned_datetime(TimeZone::get("America/Los_Angeles").expect("tzdb has LA"))
@@ -192,22 +198,26 @@ fn a_repeated_local_time_runs_once() {
 fn a_due_run_starts_once() {
     let daily = schedule("daily 09:00");
     let now = la(2026, 11, 16, 9, 1);
-    let decision = decide(&daily, None, &now, None, None);
+    let decision = decide(&daily, None, &clock_at(&now), None, None);
     let RunDecision::Start { run } = &decision
     else {
         panic!("expected a start, got {decision:?}");
     };
     assert_eq!(hm(run), (9, 0));
-    assert_eq!(decide(&daily, decision.handled(), &now, None, None),
+    assert_eq!(decide(&daily, decision.handled(), &clock_at(&now), None, None),
                RunDecision::NotDue);
 }
 
 #[test]
 fn a_relaunch_inside_the_grace_window_does_not_start_the_run_again() {
     let daily = schedule("daily 09:00");
-    let handled = decide(&daily, None, &la(2026, 11, 16, 9, 0), None, None).handled();
+    let handled = decide(&daily, None, &clock_at(&la(2026, 11, 16, 9, 0)), None, None).handled();
     // Knot quits and relaunches at 09:05; the handled run was persisted.
-    assert_eq!(decide(&daily, handled, &la(2026, 11, 16, 9, 5), None, None),
+    assert_eq!(decide(&daily,
+                      handled,
+                      &clock_at(&la(2026, 11, 16, 9, 5)),
+                      None,
+                      None),
                RunDecision::NotDue);
 }
 
@@ -216,7 +226,7 @@ fn a_busy_agent_skips_the_run_and_the_skip_is_final() {
     let daily = schedule("daily 09:00");
     let decision = decide(&daily,
                           None,
-                          &la(2026, 11, 16, 9, 0),
+                          &clock_at(&la(2026, 11, 16, 9, 0)),
                           Some(SkipReason::TurnInProgress),
                           None);
     assert!(matches!(decision,
@@ -225,7 +235,7 @@ fn a_busy_agent_skips_the_run_and_the_skip_is_final() {
     // Free again at 09:03: still inside the grace window, but already handled.
     assert_eq!(decide(&daily,
                       decision.handled(),
-                      &la(2026, 11, 16, 9, 3),
+                      &clock_at(&la(2026, 11, 16, 9, 3)),
                       None,
                       None),
                RunDecision::NotDue);
@@ -236,7 +246,11 @@ fn a_busy_agent_skips_the_run_and_the_skip_is_final() {
 fn a_queued_prompt_or_an_owed_reply_still_skips() {
     let daily = schedule("daily 09:00");
     for reason in [SkipReason::PromptQueued, SkipReason::OwesReply] {
-        let decision = decide(&daily, None, &la(2026, 11, 16, 9, 0), Some(reason), None);
+        let decision = decide(&daily,
+                              None,
+                              &clock_at(&la(2026, 11, 16, 9, 0)),
+                              Some(reason),
+                              None);
         assert_eq!(decision,
                    RunDecision::Skip { run: la(2026, 11, 16, 9, 0),
                                        reason });
@@ -247,7 +261,7 @@ fn a_queued_prompt_or_an_owed_reply_still_skips() {
 fn a_run_up_to_the_grace_period_late_still_starts() {
     let daily = schedule("daily 09:00");
     let late = la(2026, 11, 16, 9, 0).checked_add(GRACE).expect("in range");
-    assert!(matches!(decide(&daily, None, &late, None, None),
+    assert!(matches!(decide(&daily, None, &clock_at(&late), None, None),
                      RunDecision::Start { .. }));
 }
 
@@ -256,7 +270,11 @@ fn an_older_run_is_missed_and_only_the_latest_counts() {
     let every3 = schedule("every 3h");
     // Last handled at 06:00; Knot is back at 13:00. 09:00 and 12:00 came due.
     let handled = Some(la(2026, 11, 16, 6, 0).timestamp());
-    let decision = decide(&every3, handled, &la(2026, 11, 16, 13, 0), None, None);
+    let decision = decide(&every3,
+                          handled,
+                          &clock_at(&la(2026, 11, 16, 13, 0)),
+                          None,
+                          None);
     let RunDecision::Missed { run } = &decision
     else {
         panic!("expected a missed run, got {decision:?}");
@@ -264,10 +282,43 @@ fn an_older_run_is_missed_and_only_the_latest_counts() {
     assert_eq!(hm(run), (12, 0), "only the latest due run is handled");
     assert_eq!(decide(&every3,
                       decision.handled(),
-                      &la(2026, 11, 16, 13, 1),
+                      &clock_at(&la(2026, 11, 16, 13, 1)),
                       None,
                       None),
                RunDecision::NotDue);
+}
+
+/// #621: Knot was running on an awake Mac at 09:00, but its timer stalled
+/// and the next tick came at 09:25. The run came due while Knot could see
+/// it, so it starts rather than being recorded as missed.
+#[test]
+fn a_run_seen_while_awake_starts_however_late_the_tick() {
+    let daily = schedule("daily 09:00");
+    let clock = Clock::at(la(2026, 11, 16, 9, 25)).awake_since(la(2026, 11, 16, 8, 0).timestamp());
+    assert_eq!(decide(&daily, None, &clock, None, None),
+               RunDecision::Start { run: la(2026, 11, 16, 9, 0), });
+}
+
+/// #621: the Mac slept from before 09:00 until 09:25. Knot has only been
+/// awake since 09:25, so the 09:00 run genuinely passed and is missed.
+#[test]
+fn a_run_that_passed_while_asleep_is_still_missed() {
+    let daily = schedule("daily 09:00");
+    let now = la(2026, 11, 16, 9, 25);
+    let clock = Clock::at(now.clone()).awake_since(now.timestamp());
+    assert_eq!(decide(&daily, None, &clock, None, None),
+               RunDecision::Missed { run: la(2026, 11, 16, 9, 0), });
+}
+
+/// Seen while awake, a late run is still skipped for a busy agent: being
+/// late does not bypass what a new conversation would discard.
+#[test]
+fn a_late_run_seen_while_awake_still_skips_a_busy_agent() {
+    let daily = schedule("daily 09:00");
+    let clock = Clock::at(la(2026, 11, 16, 9, 25)).awake_since(la(2026, 11, 16, 8, 0).timestamp());
+    assert_eq!(decide(&daily, None, &clock, Some(SkipReason::OwesReply), None),
+               RunDecision::Skip { run:    la(2026, 11, 16, 9, 0),
+                                   reason: SkipReason::OwesReply, });
 }
 
 #[test]

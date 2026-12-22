@@ -12,7 +12,7 @@ use jiff::ZonedDateTime;
 use knot_core::l10n::{t, t_with};
 use knot_core::schedule::{IdleAction, Schedule, SkipReason, next_run};
 
-use crate::scheduled_starts::ScheduleOutcome;
+use crate::scheduled_starts::{Absence, ScheduleOutcome};
 use crate::workspace_window::idle::IdleCountdown;
 
 /// How long a missed or skipped run is mentioned in place of the next one.
@@ -49,8 +49,8 @@ pub(crate) fn schedule_line(schedule: Option<&Schedule>, outcome: Option<Schedul
     };
     let local = |at: jiff::Timestamp| at.to_zoned_datetime(now.time_zone().clone());
     match outcome {
-        Some(ScheduleOutcome::Missed(at)) if recent(at) => {
-            return Some(t_with("agent.schedule_missed",
+        Some(ScheduleOutcome::Missed(at, absence)) if recent(at) => {
+            return Some(t_with(missed_key(absence),
                                &[("when", &when_text(&local(at), now))]));
         }
         Some(ScheduleOutcome::Skipped(at, reason)) if recent(at) => {
@@ -60,6 +60,15 @@ pub(crate) fn schedule_line(schedule: Option<&Schedule>, outcome: Option<Schedul
     }
     let next = next_run(schedule, now)?;
     Some(t_with("agent.schedule_next", &[("when", &when_text(&next, now))]))
+}
+
+/// The catalog entry for a run missed for `absence` (#621: a run the
+/// computer slept through says so, since a locked screen looks awake).
+pub(crate) const fn missed_key(absence: Absence) -> &'static str {
+    match absence {
+        Absence::Asleep => "agent.schedule_missed_asleep",
+        Absence::Unknown => "agent.schedule_missed",
+    }
 }
 
 /// The catalog entry for a run skipped for `reason`.

@@ -132,6 +132,20 @@ across a relaunch: a run once skipped or missed is not started later.
 - **THEN** neither runs, the 12:00 run is shown as missed, and the next run
   is the following occurrence
 
+#### Scenario: A late timer on an awake Mac is not a miss
+
+- **WHEN** Knot is running and the Mac is awake (its screen may be locked)
+  at 09:00, and Knot's timer does not check the schedule again until 09:25
+- **THEN** the 09:00 run runs once, as if on time: it came due while Knot
+  could see it (#621). Where Knot cannot tell a sleep from a late timer, the
+  run is missed as before
+
+#### Scenario: A run slept through says so
+
+- **WHEN** the Mac slept from before 09:00 until 09:25, though its screen was
+  only locked from the user's point of view
+- **THEN** the 09:00 run is shown as missed because the computer was asleep
+
 #### Scenario: A schedule set after its time waits for the next run
 
 - **WHEN** at 09:05 the user gives an idle agent the schedule "every day at

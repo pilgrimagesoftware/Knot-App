@@ -84,17 +84,25 @@ fn agent_in_a_workspace(store: &mut AgentStore) -> uuid::Uuid {
 /// agent (and reset its conversation) at once; it waits for tomorrow.
 #[test]
 fn a_schedule_set_after_its_time_waits_for_the_next_run() {
-    use knot_core::schedule::{RunDecision, decide};
+    use knot_core::schedule::{Clock, RunDecision, decide};
 
     let mut store = AgentStore::default();
     let id = agent_in_a_workspace(&mut store);
     let schedule: Schedule = "daily 09:00".parse().expect("a preset");
     store.set_schedule_at(id, Some(schedule.clone()), la(16, 9, 5).timestamp());
 
-    assert_eq!(decide(&schedule, handled(&store, id), &la(16, 9, 6), None, None),
+    assert_eq!(decide(&schedule,
+                      handled(&store, id),
+                      &Clock::at(la(16, 9, 6)),
+                      None,
+                      None),
                RunDecision::NotDue,
                "the 09:00 run fell due before the schedule existed");
-    assert!(matches!(decide(&schedule, handled(&store, id), &la(17, 9, 0), None, None),
+    assert!(matches!(decide(&schedule,
+                            handled(&store, id),
+                            &Clock::at(la(17, 9, 0)),
+                            None,
+                            None),
                      RunDecision::Start { .. }),
             "the next occurrence runs");
 }
