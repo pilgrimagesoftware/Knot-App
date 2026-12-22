@@ -1,15 +1,17 @@
 //! Benching and deploying through a real workspace window: that the entry is
 //! written before the agent closes, that a failed write keeps it, and that a
-//! deployed entry lands in this workspace or, when stale, is pruned with a
-//! message.
+//! deployed entry lands in this workspace or, when stale, stays on the bench
+//! behind a toast that can remove it or point it at another folder (#611).
 //!
 //! Every test roots its settings in a temporary directory: the window
 //! persists the roster, and a `Settings::default()` writes over the user's
 //! own.
 
 use std::sync::Arc;
+use std::time::Duration;
 
-use gpui_kit::{Entity, TestAppContext};
+use gpui_kit::component::WindowExt;
+use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 use knot_core::{BenchAgent, StartupPrompt};
 use parking_lot::Mutex;
 use tempfile::TempDir;
@@ -20,12 +22,13 @@ use crate::window_registry::{WindowKey, WindowRegistry};
 use crate::workspace_window::WorkspaceWindow;
 
 struct Fixture {
-    view:      Entity<WorkspaceWindow>,
-    store:     Arc<Mutex<knot_agents::AgentStore>>,
-    workspace: Uuid,
-    agent:     Uuid,
-    folder:    TempDir,
-    _dir:      TempDir,
+    window:        VisualTestContext,
+    view:          Entity<WorkspaceWindow>,
+    store:         Arc<Mutex<knot_agents::AgentStore>>,
+    workspace:     Uuid,
+    agent:         Uuid,
+    folder:        TempDir,
+    settings_root: TempDir,
 }
 
 /// A window over one workspace holding one agent in a real folder. With
@@ -59,6 +62,9 @@ fn open_window(cx: &mut TestAppContext, broken_store: bool) -> Fixture {
     };
     cx.update(|cx| {
           gpui_kit::init(cx);
+          // The toast tests run the window until parked, which draws it,
+          // and the draw reads the menu bar's state.
+          cx.set_global(crate::menu_bar::MenuBarState::default());
           WindowRegistry::install(cx);
           settings_global::install(knot_core::Settings::with_store_root(&root), cx);
           WorkspaceWindow::open(Arc::clone(&store),
@@ -69,12 +75,14 @@ fn open_window(cx: &mut TestAppContext, broken_store: bool) -> Fixture {
       });
     let view = cx.update(|cx| WindowRegistry::workspace_view(WindowKey::Workspace(workspace), cx))
                  .expect("opening a workspace registers its view");
-    Fixture { view,
+    let handle = cx.update(|cx| *cx.windows().first().expect("the workspace window"));
+    Fixture { window: VisualTestContext::from_window(handle, cx),
+              view,
               store,
               workspace,
               agent,
               folder,
-              _dir: dir }
+              settings_root: dir }
 }
 
 #[gpui_kit::test]
@@ -124,19 +132,49 @@ fn benching_an_owner_closes_its_companion_and_benches_only_the_owner(cx: &mut Te
     assert!(store.agent(agent).is_none() && store.agent(companion).is_none());
 }
 
+impl Fixture {
+    fn deploy(&mut self, entry: &BenchAgent) {
+        self.view.update_in(&mut self.window, |view, window, cx| {
+                     view.deploy_bench_entry(entry, window, cx);
+                 });
+    }
+
+    /// Toasts still on screen, after any close has finished animating: a
+    /// closing toast stays in the list until its exit transition ends.
+    fn toasts(&mut self) -> usize {
+        self.window.executor().advance_clock(Duration::from_secs(2));
+        self.window.run_until_parked();
+        self.window
+            .update(|window, cx| window.notifications(cx).len())
+    }
+
+    /// A bench holding `entry`, whose folder does not exist.
+    fn bench_stale(&mut self) -> BenchAgent {
+        let entry = BenchAgent::new(Uuid::new_v4(), "Gone", None, "/definitely/not/here");
+        self.window.update(|_, cx| {
+                       settings_global::write_persisting(cx, |settings| {
+                           settings.add_bench_agent(entry.clone())
+                       }).unwrap();
+                   });
+        entry
+    }
+
+    fn bench(&mut self) -> Vec<BenchAgent> {
+        self.window
+            .update(|_, cx| settings_global::read(cx).bench_agents.clone())
+    }
+}
+
 #[gpui_kit::test]
 fn deploying_an_entry_creates_and_selects_it_in_this_workspace(cx: &mut TestAppContext) {
-    let fixture = open_window(cx, false);
+    let mut fixture = open_window(cx, false);
     let mut entry = BenchAgent::new(Uuid::new_v4(),
                                     "From bench",
                                     None,
                                     fixture.folder.path().to_string_lossy());
     entry.startup_prompt = StartupPrompt::custom("hello");
 
-    cx.update(|cx| {
-          fixture.view
-                 .update(cx, |view, cx| view.deploy_bench_entry(&entry, cx));
-      });
+    fixture.deploy(&entry);
 
     let created = cx.update(|cx| fixture.view.read(cx).selected_agent)
                     .expect("the deployed agent is selected");
@@ -151,26 +189,99 @@ fn deploying_an_entry_creates_and_selects_it_in_this_workspace(cx: &mut TestAppC
 }
 
 #[gpui_kit::test]
-fn a_stale_entry_is_pruned_and_reported(cx: &mut TestAppContext) {
-    let fixture = open_window(cx, false);
-    let entry = BenchAgent::new(Uuid::new_v4(), "Gone", None, "/definitely/not/here");
-    cx.update(|cx| {
-          settings_global::write_persisting(cx, |settings| settings.add_bench_agent(entry.clone()))
-              .unwrap();
-      });
+fn a_stale_entry_is_kept_and_reported_in_one_toast(cx: &mut TestAppContext) {
+    let mut fixture = open_window(cx, false);
+    let entry = fixture.bench_stale();
     let before = fixture.store.lock().agents().len();
 
+    fixture.deploy(&entry);
+    // A second click on the same entry replaces its toast, not stacks one.
+    fixture.deploy(&entry);
+
+    assert_eq!(fixture.bench(), [entry], "the entry stays on the bench");
+    assert_eq!(fixture.toasts(), 1);
     cx.update(|cx| {
-          fixture.view
-                 .update(cx, |view, cx| view.deploy_bench_entry(&entry, cx));
-          assert!(settings_global::read(cx).bench_agents.is_empty());
-          let error = fixture.view
-                             .read(cx)
-                             .error
-                             .clone()
-                             .expect("a message names the entry");
-          assert!(error.contains("Gone") && error.contains("/definitely/not/here"),
-                  "{error}");
+          assert_eq!(fixture.view.read(cx).error,
+                     None,
+                     "the sidebar's error line is not where this goes");
       });
     assert_eq!(fixture.store.lock().agents().len(), before);
+}
+
+#[gpui_kit::test]
+fn removing_a_stale_entry_prunes_it_and_closes_its_toast(cx: &mut TestAppContext) {
+    let mut fixture = open_window(cx, false);
+    let entry = fixture.bench_stale();
+    fixture.deploy(&entry);
+    assert_eq!(fixture.toasts(), 1);
+
+    fixture.window.update(|window, cx| {
+                      super::missing_folder::remove_missing_bench_entry(entry.id, window, cx);
+                  });
+
+    assert_eq!(fixture.bench(), []);
+    assert_eq!(fixture.toasts(), 0);
+}
+
+#[gpui_kit::test]
+fn choosing_a_folder_records_it_and_deploys_from_there(cx: &mut TestAppContext) {
+    let mut fixture = open_window(cx, false);
+    let entry = fixture.bench_stale();
+    fixture.deploy(&entry);
+    let folder = fixture.folder.path().to_path_buf();
+
+    fixture.view
+           .update_in(&mut fixture.window, |view, window, cx| {
+               view.relocate_bench_entry(entry.clone(), &folder, window, cx);
+           });
+
+    let bench = fixture.bench();
+    assert_eq!(bench.len(), 1);
+    assert_eq!(bench[0].folder, folder.to_string_lossy());
+    assert_eq!(fixture.toasts(), 0);
+    let created = cx.update(|cx| fixture.view.read(cx).selected_agent)
+                    .expect("the relocated entry deploys and is selected");
+    assert_eq!(fixture.store.lock().agent(created).unwrap().name, "Gone");
+}
+
+#[gpui_kit::test]
+fn a_failed_relocation_deploys_nothing_and_keeps_the_toast(cx: &mut TestAppContext) {
+    let mut fixture = open_window(cx, false);
+    let entry = fixture.bench_stale();
+    fixture.deploy(&entry);
+    // Break the store only now, with the entry on the bench: replacing the
+    // settings root with a file makes the folder write fail.
+    let root = fixture.settings_root.path().to_path_buf();
+    std::fs::remove_dir_all(&root).unwrap();
+    std::fs::write(&root, "").unwrap();
+    let before = fixture.store.lock().agents().len();
+    let folder = fixture.folder.path().to_path_buf();
+
+    fixture.view
+           .update_in(&mut fixture.window, |view, window, cx| {
+               view.relocate_bench_entry(entry.clone(), &folder, window, cx);
+           });
+
+    assert_eq!(fixture.store.lock().agents().len(), before);
+    assert_eq!(fixture.toasts(),
+               2,
+               "the missing-folder toast stays, beside the write failure's");
+}
+
+#[test]
+fn the_toast_text_resolves_and_names_the_entry() {
+    for key in ["sidebar.bench_missing.title",
+                "sidebar.bench_missing.choose",
+                "sidebar.bench_missing.choose_prompt",
+                "sidebar.bench_missing.remove"]
+    {
+        assert_ne!(knot_core::l10n::t(key), key, "{key} resolves");
+    }
+    let message = knot_core::l10n::t_with("sidebar.bench_missing.message",
+                                          &[("name", "Gone"), ("folder", "/not/here")]);
+    assert!(message.contains("Gone") && message.contains("/not/here"),
+            "{message}");
+    let failed = knot_core::l10n::t_with("sidebar.bench_missing.write_failed",
+                                         &[("error", "disk full")]);
+    assert!(failed.contains("disk full"), "{failed}");
 }

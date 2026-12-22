@@ -435,18 +435,33 @@ NOT be saved.
 ### Requirement: Bench deployment
 
 Deploying a bench agent SHALL verify the target folder exists and is a
-directory. If the check fails, the bench entry SHALL be removed and no agent
-created. If it succeeds, an agent is created from the bench entry's folder,
+directory. If the check fails, no agent is created and the bench entry SHALL
+stay on the bench; a notification that stays until dismissed SHALL name the
+entry and its folder and offer to remove the entry or choose another folder
+for it. Choosing a folder SHALL record it on the entry and deploy from it.
+Removing SHALL ask for confirmation first. If it succeeds, an agent is created from the bench entry's folder,
 name, avatar, agent type, shell command, persona, and startup prompt, in the
 form the entry holds it.
 
 Deploying an entry SHALL NOT remove it from the bench; one entry can be
 deployed any number of times.
 
-#### Scenario: Stale bench entry is pruned
+#### Scenario: A stale bench entry is reported, not pruned
 
 - **WHEN** a bench agent whose folder no longer exists is deployed
-- **THEN** no agent is created and the bench entry is removed
+- **THEN** no agent is created, the bench entry is kept, and a notification
+  that does not hide itself offers Choose Folder… and Remove from Bench
+
+#### Scenario: Removing a stale entry from its notification
+
+- **WHEN** the user confirms Remove from Bench on that notification
+- **THEN** the bench entry is removed and the notification closes
+
+#### Scenario: Choosing another folder for a stale entry
+
+- **WHEN** the user chooses an existing folder from that notification
+- **THEN** the bench entry records the new folder, the notification closes,
+  and an agent is deployed from the new folder
 
 #### Scenario: The startup prompt is deployed with the entry
 

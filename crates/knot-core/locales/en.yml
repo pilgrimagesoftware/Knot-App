@@ -59,7 +59,15 @@ workspace:
 sidebar:
   new_agent: "New agent"
   width_error: "Could not save the sidebar width: %{error}"
-  bench_entry_missing: "Removed %{name} from the bench: %{folder} no longer exists."
+  # The toast when a bench entry's folder is gone (#611). It stays until
+  # dismissed; the entry stays on the bench until the user removes it.
+  bench_missing:
+    title: "Bench folder missing"
+    message: "%{name} can't be deployed: %{folder} no longer exists."
+    choose: "Choose Folder…"
+    choose_prompt: "Choose Agent Folder"
+    remove: "Remove from Bench"
+    write_failed: "Could not update the bench: %{error}"
   # The bench popover on the New Agent button.
   bench_popover:
     open: "Deploy from the bench"
