@@ -4,7 +4,7 @@ use std::time::{Duration, SystemTime};
 
 use knot_agents::{AgentState, AgentStore, CreateOptions};
 
-use super::{ready_for_fresh_context, reply_overdue};
+use super::{held_for_reply, ready_for_fresh_context, reply_overdue};
 use crate::consts::FRESH_CONTEXT_REPLY_GRACE;
 
 #[test]
@@ -93,4 +93,28 @@ fn user_activity_restarts_the_grace() {
 
 fn reply_overdue_untouched(agent: &knot_agents::Agent, now: SystemTime) -> bool {
     reply_overdue(agent, None, now)
+}
+
+/// #625: an agent in error cannot answer, so an owed reply never holds its
+/// restart - not even before the grace. Every other state keeps the #405
+/// hold until the grace has passed.
+#[test]
+fn an_owed_reply_holds_every_state_but_error() {
+    let since = SystemTime::UNIX_EPOCH + Duration::from_secs(1_000_000);
+
+    assert!(!held_for_reply(&agent(AgentState::Error, Some(since)), None, since, || true));
+    assert!(!held_for_reply(&agent(AgentState::Error, None), None, since, || {
+                panic!("an agent in error is not asked whether it owes a reply")
+            }));
+    for state in [AgentState::Idle, AgentState::Running, AgentState::Input] {
+        assert!(held_for_reply(&agent(state, Some(since)), None, since, || true),
+                "{state:?}");
+        assert!(!held_for_reply(&agent(state, Some(since)), None, since, || false),
+                "{state:?}: nothing owed");
+    }
+    assert!(!held_for_reply(&agent(AgentState::Idle, Some(since)),
+                            None,
+                            since + FRESH_CONTEXT_REPLY_GRACE,
+                            || true),
+            "idle past the grace (#618)");
 }

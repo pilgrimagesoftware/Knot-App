@@ -32,6 +32,8 @@ use gpui_kit::rgb;
 use crate::panel_state::PanelMessage;
 use crate::panel_state::PanelState;
 use crate::panel_view::callbacks::PanelCallbacks;
+use crate::panel_view::context_summary::ContextSummaryRow;
+use crate::panel_view::context_summary::render_context_summary;
 use crate::panel_view::pins::pin_button;
 use crate::panel_view::recall::RECALLED_OPACITY;
 use crate::panel_view::recall::recall_button;
@@ -348,6 +350,15 @@ pub(super) fn render_message(ctx: Message<'_>, message: &PanelMessage,
                                            .text_ellipsis()
                                            .child(crate::app_support::single_line(text))
                                            .into_any_element(),
+        // Collapsed to one line until opened: it can run to pages, and it
+        // retells what the conversation above it already holds.
+        PanelMessage::ContextSummary(text) => {
+            let row = ContextSummaryRow { text,
+                                          index,
+                                          expanded: state.is_context_summary_expanded(index),
+                                          on_toggle: callbacks.on_toggle_summary.clone() };
+            render_context_summary(row, style).into_any_element()
+        }
     }
 }
 

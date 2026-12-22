@@ -269,6 +269,11 @@ open it to see them in order, with any text the subagent wrote between them, eac
 can open on its own. Knot reads this from Claude Code; an agent that doesn't say which calls are a
 subagent's shows them in the conversation as before.
 
+When you resume a Claude agent whose conversation ran out of context, the summary Claude Code wrote
+of the earlier part shows as one collapsed line, "Earlier conversation summarized", where it was
+written. Click the line, or Tab to it and press Enter or Space, to read the summary; do it again to
+hide it.
+
 An active turn shows a turn-in-progress indicator as the conversation's last row,
 below any permission prompt. Beside it, the turn's running time and roughly how many tokens it has
 sent and received, as Claude Code shows them: `42s · ~1.2k tokens`. The time is exact. The token

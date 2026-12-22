@@ -12,6 +12,7 @@ use std::path::Path;
 
 use gpui_kit::App;
 use gpui_kit::Context;
+use gpui_kit::Window;
 use knot_agents::Agent;
 use knot_core::BenchAgent;
 use uuid::Uuid;
@@ -64,10 +65,13 @@ impl WorkspaceWindow {
 
     /// Deploy `entry` into this window's workspace and select the new agent.
     ///
-    /// When the entry's folder no longer exists, the entry is removed from
-    /// the bench and the sidebar's error line says which one and why, rather
-    /// than the click doing nothing visible.
+    /// When the entry's folder no longer exists, nothing is created and the
+    /// entry stays on the bench: a toast that stays until dismissed names it
+    /// and offers to remove it or choose another folder (#611). The folder
+    /// may only be unmounted or moved, so pruning it unasked would lose a
+    /// template the user can still recover.
     pub(in crate::workspace_window) fn deploy_bench_entry(&mut self, entry: &BenchAgent,
+                                                          window: &mut Window,
                                                           cx: &mut Context<Self>) {
         let created = self.store
                           .lock()
@@ -79,16 +83,7 @@ impl WorkspaceWindow {
                 self.persist_agents(cx);
                 self.select_agent(id, false, cx);
             }
-            None => {
-                if let Err(error) = crate::settings_global::write_persisting(cx, |settings| {
-                    settings.remove_bench_agent(entry.id)
-                }) {
-                    eprintln!("failed to prune a stale bench entry: {error}");
-                }
-                self.error = Some(knot_core::l10n::t_with("sidebar.bench_entry_missing",
-                                                          &[("name", &entry.name),
-                                                            ("folder", &entry.folder)]));
-            }
+            None => missing_folder::report_missing_bench_folder(entry, window, cx),
         }
     }
 }
@@ -97,6 +92,8 @@ impl WorkspaceWindow {
 fn is_directory(folder: &Path) -> bool {
     folder.is_dir()
 }
+
+mod missing_folder;
 
 #[cfg(test)]
 mod tests;

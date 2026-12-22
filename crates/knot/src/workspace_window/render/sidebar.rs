@@ -93,7 +93,8 @@ impl WorkspaceWindow {
                                 agent_type,
                                 is_running,
                                 schedule_line,
-                                idle_line, })| {
+                                idle_line,
+                                awaiting_trust, })| {
                        // What the dot and its tooltip show: a stopped agent
                        // reads "Not running", not the state it last had
                        // (#559), by the same measure that dims its row.
@@ -236,6 +237,7 @@ impl WorkspaceWindow {
                                                                          input_reason: input_reason.clone(),
                                                                          session_limit: session_limit.clone(),
                                                                          is_shell,
+                                                                         awaiting_trust,
                                                                          hint: hint.clone() },
                                                        cx).into_any_element()
                             }
@@ -256,7 +258,8 @@ impl WorkspaceWindow {
                                                                            persona_name,
                                                                            agent_type,
                                                                            schedule_line: schedule_line.clone(),
-                                                                           idle_line: idle_line.clone() },
+                                                                           idle_line: idle_line.clone(),
+                                                                           awaiting_trust },
                                                         &title_font_name,
                                                         title_font_size,
                                                         cx)

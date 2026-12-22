@@ -668,3 +668,26 @@ window is focused or it has no selected agent.
 
 - **WHEN** the focused workspace window has no selected agent
 - **THEN** Edit > Find File… is disabled
+
+### Requirement: Windows and Linux open the menus from the title bar
+
+gpui draws the system menu bar only on macOS. On every other platform, the
+workspace window's and the workspace manager's title bars SHALL carry a menu
+button whose dropdown opens the application menus as submenus, built from
+the same definitions as the macOS bar, in the same order. It SHALL hold every
+action the macOS bar holds except Hide Knot, Hide Others, Show All and the
+Services menu, which act on AppKit's application-level visibility and have no
+counterpart there. A rebuild of the menu bar SHALL reach the dropdown, so its
+submenus never show an earlier snapshot.
+
+#### Scenario: Settings and the library windows on Windows
+
+- **WHEN** the user opens the title bar's menu button on Windows or Linux
+- **THEN** Knot > Settings…, Personas, Prompts and Bench, and Help > Report an
+  Issue… are there and open their windows
+
+#### Scenario: No menu button on macOS
+
+- **WHEN** Knot runs on macOS
+- **THEN** no title bar carries the menu button, because the system bar shows
+  the menus

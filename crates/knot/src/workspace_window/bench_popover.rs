@@ -203,14 +203,14 @@ fn bench_row(entity: &gpui_kit::Entity<WorkspaceWindow>, row: BenchRow,
                                                       .text_xs()
                                                       .text_color(muted)
                                                       .child(row.folder_name.clone()))))
-            .on_click(move |_, _, app| {
+            .on_click(move |_, window, app| {
                 let Some(entry) = entry.clone()
                 else {
                     return;
                 };
                 entity.update(app, |view, cx| {
                           view.bench_popover_open = false;
-                          view.deploy_bench_entry(&entry, cx);
+                          view.deploy_bench_entry(&entry, window, cx);
                           cx.notify();
                       });
             })

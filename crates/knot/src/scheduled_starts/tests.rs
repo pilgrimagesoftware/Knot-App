@@ -12,12 +12,12 @@ use jiff::ZonedDateTime;
 use jiff::civil::date;
 use jiff::tz::TimeZone;
 use knot_core::StartupPrompt;
-use knot_core::schedule::SkipReason;
+use knot_core::schedule::{Clock, SkipReason};
 use parking_lot::Mutex;
 use tempfile::TempDir;
 use uuid::Uuid;
 
-use super::{ScheduleOutcome, ScheduleOutcomes, tick};
+use super::{Absence, ScheduleOutcome, ScheduleOutcomes, tick};
 use crate::window_registry::{WindowKey, WindowRegistry};
 
 const INERT_AGENT_TYPE: &str = "schedule-ticker-test-inert";
@@ -80,8 +80,18 @@ fn la(hour: i8, minute: i8) -> ZonedDateTime {
 }
 
 impl Fixture {
+    /// A tick at `now`, with nothing known about when Knot was awake.
     fn tick(&self, now: &ZonedDateTime, cx: &mut TestAppContext) {
-        cx.update(|cx| tick(&self.store, &self.messages, now, cx));
+        let clock = Clock::at(now.clone());
+        cx.update(|cx| tick(&self.store, &self.messages, &clock, Absence::Unknown, cx));
+    }
+
+    /// A tick at `now`, Knot having been awake since `since` after a break
+    /// that was `absence`.
+    fn tick_awake(&self, now: &ZonedDateTime, since: &ZonedDateTime, absence: Absence,
+                  cx: &mut TestAppContext) {
+        let clock = Clock::at(now.clone()).awake_since(since.timestamp());
+        cx.update(|cx| tick(&self.store, &self.messages, &clock, absence, cx));
     }
 
     fn outcome(&self, cx: &mut TestAppContext) -> Option<ScheduleOutcome> {
@@ -175,7 +185,33 @@ fn a_run_past_the_grace_period_is_missed_and_opens_nothing(cx: &mut TestAppConte
     assert!(!fixture.window_open(cx));
     assert!(!fixture.activated());
     assert_eq!(fixture.outcome(cx),
-               Some(ScheduleOutcome::Missed(la(9, 0).timestamp())));
+               Some(ScheduleOutcome::Missed(la(9, 0).timestamp(), Absence::Unknown)));
+}
+
+/// #621: Knot ran on an awake Mac from 08:00, but its timer stalled until
+/// 09:25. The 09:00 run came due while Knot could see it, so it starts.
+#[gpui_kit::test]
+fn a_run_late_only_because_the_timer_stalled_starts(cx: &mut TestAppContext) {
+    let fixture = fixture(true, cx);
+
+    fixture.tick_awake(&la(9, 25), &la(8, 0), Absence::Unknown, cx);
+
+    assert!(fixture.activated(), "the late tick starts the agent");
+    assert_eq!(fixture.outcome(cx),
+               Some(ScheduleOutcome::Started(la(9, 0).timestamp())));
+}
+
+/// #621: the Mac slept from before 09:00 until 09:25. The run is missed,
+/// and the outcome says the computer was asleep.
+#[gpui_kit::test]
+fn a_run_slept_through_is_missed_as_asleep(cx: &mut TestAppContext) {
+    let fixture = fixture(true, cx);
+
+    fixture.tick_awake(&la(9, 25), &la(9, 25), Absence::Asleep, cx);
+
+    assert!(!fixture.activated());
+    assert_eq!(fixture.outcome(cx),
+               Some(ScheduleOutcome::Missed(la(9, 0).timestamp(), Absence::Asleep)));
 }
 
 #[gpui_kit::test]

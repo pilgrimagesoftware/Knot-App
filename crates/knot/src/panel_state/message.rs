@@ -44,6 +44,12 @@ pub enum PanelMessage {
     /// a compact row. Carries the row's text, already localized. Only ever
     /// built from a replayed user chunk: see `panel_state::harness`.
     Notice(String),
+    /// The summary Claude Code wrote of the conversation's earlier part when
+    /// it ran out of context, replayed where that history was (#610). Drawn
+    /// as one line that opens to the text, since it can run to pages and
+    /// repeats what the conversation already holds. Also only ever built
+    /// from a replayed user chunk.
+    ContextSummary(String),
 }
 
 /// Where a finished command's output stands on its way to the agent.

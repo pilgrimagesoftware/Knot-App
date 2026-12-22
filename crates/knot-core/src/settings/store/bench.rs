@@ -55,4 +55,24 @@ impl Settings {
         entry.startup_prompt = startup_prompt;
         self.persist_bench()
     }
+
+    /// Point bench entry `id` at `folder`: the way back for an entry whose
+    /// folder was moved or deleted (#611). Answers whether the entry was
+    /// there: an unknown id - one removed elsewhere while its toast was open -
+    /// changes nothing, writes nothing and answers `false`, so the caller does
+    /// not deploy from an entry that is gone.
+    ///
+    /// # Errors
+    ///
+    /// When the bench document cannot be written; the change is then kept in
+    /// memory only.
+    pub fn set_bench_agent_folder(&mut self, id: Uuid, folder: impl Into<String>) -> Result<bool> {
+        let Some(entry) = self.bench_agents.iter_mut().find(|b| b.id == id)
+        else {
+            return Ok(false);
+        };
+        entry.folder = folder.into();
+        self.persist_bench()?;
+        Ok(true)
+    }
 }

@@ -297,6 +297,12 @@ impl PanelSessionHandle {
         self.dirty.store(true, Ordering::SeqCst);
     }
 
+    /// Opens or closes the context summary at message `index` (#610).
+    pub fn toggle_context_summary(&self, index: usize) {
+        self.state.lock().toggle_context_summary(index);
+        self.dirty.store(true, Ordering::SeqCst);
+    }
+
     /// Opens or closes one compact summary's run of tool calls.
     pub fn toggle_tool_run(&self, head_id: String) {
         self.state.lock().toggle_tool_run(head_id);
