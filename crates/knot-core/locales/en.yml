@@ -153,6 +153,12 @@ panel:
     task_finished: "Background task finished: %{summary}"
     task_finished_unnamed: "Background task finished"
     automated: "Automated message"
+  # A replayed conversation's summary of its earlier part, written when it
+  # ran out of context: collapsed to one line until the user opens it (#610).
+  context_summary:
+    title: "Earlier conversation summarized"
+    show: "Show summary"
+    hide: "Hide summary"
   error_registration: "The agent could not be registered: %{error}"
   error_answer: "The agent could not answer: %{error}"
   turn_stopped_max_tokens: "Turn stopped: the model reached its output token limit."

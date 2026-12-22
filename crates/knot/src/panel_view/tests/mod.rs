@@ -1,6 +1,7 @@
 //! Unit tests for [`super`], grouped by what they exercise.
 
 mod compact;
+mod context_summary;
 mod fixture;
 mod permission_labels;
 mod permission_prompt;

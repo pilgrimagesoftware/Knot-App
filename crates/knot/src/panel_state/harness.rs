@@ -10,6 +10,11 @@
 //! `user_message_chunk`, so after a resume they rendered as prompt bubbles,
 //! raw XML and all (#551).
 //!
+//! The summary Claude Code writes when a conversation outgrows its context
+//! window is stored the same way, and replayed where the dropped history was
+//! (#610). It is recognised by the framing Claude Code wraps it in, and kept,
+//! but as its own entry rather than a prompt.
+//!
 //! Pure, so both ways of recognising one are tested without a session.
 
 use serde_json::Value;
@@ -24,6 +29,9 @@ pub(super) enum UserChunk {
     Hidden,
     /// A harness event worth a compact row, with the row's text.
     Notice(String),
+    /// The summary of a conversation's earlier part, written when it ran out
+    /// of context, without the framing addressed to the model.
+    ContextSummary(String),
 }
 
 /// The `_claude/origin` kinds a person produced. Everything else is the
@@ -34,6 +42,20 @@ const HUMAN_ORIGINS: [&str; 2] = ["human", "channel"];
 const TASK_NOTIFICATION: &str = "task-notification";
 const SYSTEM_REMINDER: &str = "system-reminder";
 
+/// How Claude Code opens the message holding a compaction summary. The same
+/// prefix `claude-agent-acp` recognises it by (`CONTINUATION_PREAMBLE`).
+const CONTINUATION_PREAMBLE: &str = "This session is being continued from a previous conversation";
+
+/// The label Claude Code puts on the line before the summary itself.
+const SUMMARY_LABEL: &str = "Summary:";
+
+/// Lines Claude Code appends after the summary, addressed to the model. Each
+/// starts what is cut, through to the end, as in `claude-agent-acp`'s
+/// `PERSISTED_TRAILERS`.
+const SUMMARY_TRAILERS: [&str; 3] = ["If you need specific details from before compaction",
+                                     "Please continue the conversation from where",
+                                     "Continue the conversation from where"];
+
 /// Classifies one replayed user chunk.
 ///
 /// An origin tag in `meta` wins when there is one: it is what the adapter
@@ -41,8 +63,18 @@ const SYSTEM_REMINDER: &str = "system-reminder";
 /// only if it consists *entirely* of `<task-notification>` and
 /// `<system-reminder>` blocks - a prompt that merely mentions a tag, or
 /// quotes one inside other words, is still the user's.
+///
+/// A compaction summary is recognised before either: a chunk not tagged as
+/// the user's that opens with Claude Code's continuation preamble. The
+/// preamble has to start the chunk, so a prompt that quotes it is not one.
 pub(super) fn classify_user_chunk(text: &str, meta: Option<&Value>) -> UserChunk {
-    let injected = match origin_kind(meta) {
+    let origin = origin_kind(meta);
+    if origin.is_none_or(|kind| !HUMAN_ORIGINS.contains(&kind))
+       && let Some(summary) = context_summary(text)
+    {
+        return UserChunk::ContextSummary(summary);
+    }
+    let injected = match origin {
         Some(kind) => !HUMAN_ORIGINS.contains(&kind),
         None => harness_blocks(text).is_some(),
     };
@@ -98,6 +130,41 @@ fn opens(text: &str, tag: &str) -> bool {
         .and_then(|rest| rest.strip_prefix(tag))
         .and_then(|rest| rest.chars().next())
         .is_some_and(|next| next == '>' || next.is_whitespace())
+}
+
+/// The summary in a continuation message, or `None` when `text` is not one.
+///
+/// Drops what Claude Code wrote around it for the model: the preamble line,
+/// any `<system-reminder>` after it, the `Summary:` label and the closing
+/// instructions. A message whose framing has moved on still counts as a
+/// summary; it keeps its whole text rather than losing it.
+fn context_summary(text: &str) -> Option<String> {
+    let text = text.trim();
+    if !text.starts_with(CONTINUATION_PREAMBLE) {
+        return None;
+    }
+    let after_preamble = text.split_once('\n').map_or("", |(_, rest)| rest);
+    let body = skip_reminders(after_preamble.trim_start());
+    let body = body.strip_prefix(SUMMARY_LABEL).unwrap_or(body);
+    let end = SUMMARY_TRAILERS.iter()
+                              .filter_map(|trailer| body.find(&format!("\n{trailer}")))
+                              .min()
+                              .unwrap_or(body.len());
+    let body = body[..end].trim();
+    Some(if body.is_empty() { text } else { body }.to_string())
+}
+
+/// `text` after any `<system-reminder>` blocks it opens with.
+fn skip_reminders(mut text: &str) -> &str {
+    let close = format!("</{SYSTEM_REMINDER}>");
+    while opens(text, SYSTEM_REMINDER) {
+        let Some(end) = text.find(&close)
+        else {
+            break;
+        };
+        text = text[end + close.len()..].trim_start();
+    }
+    text
 }
 
 /// The row for a finished background task: its `<summary>` when it has one.
