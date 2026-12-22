@@ -435,13 +435,16 @@ NOT be saved.
 ### Requirement: Bench deployment
 
 Deploying a bench agent SHALL verify the target folder exists and is a
-directory. If the check fails, no agent is created and the bench entry SHALL
-stay on the bench; a notification that stays until dismissed SHALL name the
-entry and its folder and offer to remove the entry or choose another folder
-for it. Choosing a folder SHALL record it on the entry and deploy from it.
-Removing SHALL ask for confirmation first. If it succeeds, an agent is created from the bench entry's folder,
-name, avatar, agent type, shell command, persona, and startup prompt, in the
-form the entry holds it.
+directory. If the check succeeds, an agent is created from the bench entry's
+folder, name, avatar, agent type, shell command, persona, and startup prompt,
+in the form the entry holds it.
+
+If the check fails, no agent is created and the bench entry SHALL stay on the
+bench; a notification that stays until dismissed SHALL name the entry and its
+folder and offer to remove the entry or choose another folder for it.
+Choosing a folder SHALL record it on the entry and deploy from it; if the
+entry was removed meanwhile, the notification SHALL close and nothing is
+deployed. Removing SHALL ask for confirmation first.
 
 Deploying an entry SHALL NOT remove it from the bench; one entry can be
 deployed any number of times.

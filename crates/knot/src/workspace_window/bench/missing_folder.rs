@@ -49,17 +49,25 @@ impl WorkspaceWindow {
     /// The new folder is written to the bench first, so the entry keeps it
     /// for later deployments too. If that write fails nothing is deployed and
     /// the toast stays: deploying from a folder the bench does not record
-    /// would leave the entry broken for next time.
+    /// would leave the entry broken for next time. An entry removed elsewhere
+    /// while its toast was open is not deployed either; its toast closes, as
+    /// there is nothing left for it to fix.
     pub(super) fn relocate_bench_entry(&mut self, mut entry: BenchAgent, folder: &Path,
                                        window: &mut Window, cx: &mut Context<Self>) {
         let folder = folder.to_string_lossy().into_owned();
-        if let Err(error) = crate::settings_global::write_persisting(cx, |settings| {
-            settings.set_bench_agent_folder(entry.id, folder.clone())
-        }) {
-            report_write_failure(&error, window, cx);
+        let found = match crate::settings_global::write_persisting(cx, |settings| {
+                  settings.set_bench_agent_folder(entry.id, folder.clone())
+              }) {
+            Ok(found) => found,
+            Err(error) => {
+                report_write_failure(&error, window, cx);
+                return;
+            }
+        };
+        window.remove_notification1::<BenchFolderMissing>(toast_key(entry.id), cx);
+        if !found {
             return;
         }
-        window.remove_notification1::<BenchFolderMissing>(toast_key(entry.id), cx);
         entry.folder = folder;
         self.deploy_bench_entry(&entry, window, cx);
     }

@@ -159,6 +159,14 @@ impl Fixture {
         entry
     }
 
+    /// Makes every settings write fail from here on, with the bench as it
+    /// is: replacing the settings root with a file breaks the write path.
+    fn break_store(&mut self) {
+        let root = self.settings_root.path().to_path_buf();
+        std::fs::remove_dir_all(&root).unwrap();
+        std::fs::write(&root, "").unwrap();
+    }
+
     fn bench(&mut self) -> Vec<BenchAgent> {
         self.window
             .update(|_, cx| settings_global::read(cx).bench_agents.clone())
@@ -249,11 +257,8 @@ fn a_failed_relocation_deploys_nothing_and_keeps_the_toast(cx: &mut TestAppConte
     let mut fixture = open_window(cx, false);
     let entry = fixture.bench_stale();
     fixture.deploy(&entry);
-    // Break the store only now, with the entry on the bench: replacing the
-    // settings root with a file makes the folder write fail.
-    let root = fixture.settings_root.path().to_path_buf();
-    std::fs::remove_dir_all(&root).unwrap();
-    std::fs::write(&root, "").unwrap();
+    // Broken only now, with the entry on the bench.
+    fixture.break_store();
     let before = fixture.store.lock().agents().len();
     let folder = fixture.folder.path().to_path_buf();
 
@@ -263,6 +268,47 @@ fn a_failed_relocation_deploys_nothing_and_keeps_the_toast(cx: &mut TestAppConte
            });
 
     assert_eq!(fixture.store.lock().agents().len(), before);
+    assert_eq!(fixture.toasts(),
+               2,
+               "the missing-folder toast stays, beside the write failure's");
+}
+
+/// The entry was removed elsewhere (the Bench window, the popover) while its
+/// toast was open: Choose Folder… closes the toast and deploys nothing.
+#[gpui_kit::test]
+fn relocating_an_entry_removed_meanwhile_deploys_nothing(cx: &mut TestAppContext) {
+    let mut fixture = open_window(cx, false);
+    let entry = fixture.bench_stale();
+    fixture.deploy(&entry);
+    fixture.window.update(|_, cx| {
+                      settings_global::write_persisting(cx, |settings| {
+                          settings.remove_bench_agent(entry.id)
+                      }).unwrap();
+                  });
+    let before = fixture.store.lock().agents().len();
+    let folder = fixture.folder.path().to_path_buf();
+
+    fixture.view
+           .update_in(&mut fixture.window, |view, window, cx| {
+               view.relocate_bench_entry(entry.clone(), &folder, window, cx);
+           });
+
+    assert_eq!(fixture.store.lock().agents().len(), before);
+    assert_eq!(fixture.bench(), [], "nothing is put back on the bench");
+    assert_eq!(fixture.toasts(), 0, "the toast has nothing left to fix");
+}
+
+#[gpui_kit::test]
+fn a_failed_remove_keeps_the_entry_and_its_toast(cx: &mut TestAppContext) {
+    let mut fixture = open_window(cx, false);
+    let entry = fixture.bench_stale();
+    fixture.deploy(&entry);
+    fixture.break_store();
+
+    fixture.window.update(|window, cx| {
+                      super::missing_folder::remove_missing_bench_entry(entry.id, window, cx);
+                  });
+
     assert_eq!(fixture.toasts(),
                2,
                "the missing-folder toast stays, beside the write failure's");

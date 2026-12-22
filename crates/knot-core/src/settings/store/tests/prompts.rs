@@ -174,8 +174,9 @@ fn a_bench_entry_is_pointed_at_another_folder_by_id() {
     s.add_bench_agent(moved).unwrap();
     s.add_bench_agent(other).unwrap();
 
-    s.set_bench_agent_folder(moved_id, "/new").unwrap();
-    s.set_bench_agent_folder(agent_id(), "/ignored").unwrap();
+    assert!(s.set_bench_agent_folder(moved_id, "/new").unwrap());
+    assert!(!s.set_bench_agent_folder(agent_id(), "/ignored").unwrap(),
+            "an unknown id is reported as not there");
 
     let back = Settings::load_from_root(dir.path()).unwrap();
     let folders: Vec<_> = back.bench_agents
