@@ -288,7 +288,7 @@ fn an_older_run_is_missed_and_only_the_latest_counts() {
                RunDecision::NotDue);
 }
 
-/// #621: Knot was running on an awake Mac at 09:00, but its timer stalled
+/// #621: Knot was running on an awake computer at 09:00, but its timer stalled
 /// and the next tick came at 09:25. The run came due while Knot could see
 /// it, so it starts rather than being recorded as missed.
 #[test]
@@ -299,7 +299,7 @@ fn a_run_seen_while_awake_starts_however_late_the_tick() {
                RunDecision::Start { run: la(2026, 11, 16, 9, 0), });
 }
 
-/// #621: the Mac slept from before 09:00 until 09:25. Knot has only been
+/// #621: the computer slept from before 09:00 until 09:25. Knot has only been
 /// awake since 09:25, so the 09:00 run genuinely passed and is missed.
 #[test]
 fn a_run_that_passed_while_asleep_is_still_missed() {
@@ -308,6 +308,17 @@ fn a_run_that_passed_while_asleep_is_still_missed() {
     let clock = Clock::at(now.clone()).awake_since(now.timestamp());
     assert_eq!(decide(&daily, None, &clock, None, None),
                RunDecision::Missed { run: la(2026, 11, 16, 9, 0), });
+}
+
+/// #621's existing behaviour, with the awake period known: woken at 09:04,
+/// the 09:00 run passed while asleep but is within [`GRACE`], so it starts.
+#[test]
+fn a_wake_inside_the_grace_period_still_starts_the_run() {
+    let daily = schedule("daily 09:00");
+    let now = la(2026, 11, 16, 9, 4);
+    let clock = Clock::at(now.clone()).awake_since(now.timestamp());
+    assert_eq!(decide(&daily, None, &clock, None, None),
+               RunDecision::Start { run: la(2026, 11, 16, 9, 0), });
 }
 
 /// Seen while awake, a late run is still skipped for a busy agent: being

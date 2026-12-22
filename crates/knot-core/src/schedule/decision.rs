@@ -9,22 +9,23 @@ use super::definition::Schedule;
 use super::evaluate::previous_run;
 use crate::consts::SCHEDULE_RECENT_ACTIVITY;
 
-/// How late a run may be and still start: the Mac was asleep, or Knot was
+/// How late a run may be and still start: the computer was asleep, or Knot was
 /// launching. Older runs are missed. See the spec's "Missed runs run at most
 /// once, and only when recent".
 pub const GRACE: SignedDuration = SignedDuration::from_mins(10);
 
-/// When a tick happens, and since when Knot has been running on an awake Mac
+/// When a tick happens, and since when Knot has been running on an awake
+/// computer
 /// to see runs come due.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Clock {
     /// The time of the tick.
     pub now:         ZonedDateTime,
-    /// Since when Knot has run without the Mac sleeping, if known (#621). A
-    /// run due at or after it came due while Knot was running and the Mac
-    /// was awake, so a tick more than [`GRACE`] after it means the timer
-    /// stalled - not that Knot was away - and the run is not missed. `None`
-    /// is unknown: every run more than [`GRACE`] late is missed.
+    /// Since when Knot has run without the computer sleeping, if known (#621).
+    /// A run due at or after it came due while Knot was running and the
+    /// computer was awake, so a tick more than [`GRACE`] after it means the
+    /// timer stalled - not that Knot was away - and the run is not missed.
+    /// `None` is unknown: every run more than [`GRACE`] late is missed.
     pub awake_since: Option<Timestamp>,
 }
 
@@ -106,7 +107,7 @@ impl RunDecision {
 /// agent per tick and missed runs are never replayed in a batch. A run at or
 /// before `last_handled` has been dealt with already. A run more than
 /// [`GRACE`] late is missed, unless [`Clock::awake_since`] shows Knot was
-/// running on an awake Mac when it came due (#621).
+/// running on an awake computer when it came due (#621).
 ///
 /// `busy` is what would be discarded by starting now, if anything - a turn
 /// in progress included, which skips the run rather than waiting for the turn

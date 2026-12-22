@@ -69,3 +69,17 @@ fn the_clock_carries_the_awake_period_only_where_the_platform_can_tell() {
     };
     assert_eq!(awake.absence(), expected);
 }
+
+/// A sleep, then a stalled timer: the stall is not a sleep, so Knot has
+/// still been awake since the tick that ended the sleep.
+#[test]
+fn a_stall_after_a_sleep_keeps_the_awake_period_from_the_sleep() {
+    let start = Instant::now();
+    let mut awake = Wakefulness::launched(start, wall(0));
+    // Slept: 50 minutes passed, 30 seconds of them awake.
+    awake.observe(start + Duration::from_secs(30), wall(50 * 60));
+    // Then stalled: 25 minutes on both clocks.
+    awake.observe(start + Duration::from_secs(30 + 25 * 60), wall(75 * 60));
+    assert_eq!(awake.awake_since, wall(50 * 60));
+    assert_eq!(awake.absence, Absence::Asleep);
+}

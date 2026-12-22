@@ -48,6 +48,13 @@ impl Wakefulness {
     /// Records a tick with the clocks reading `monotonic` and `wall`. If
     /// noticeably more wall-clock time passed than monotonic time, the
     /// computer slept in between, and Knot has been awake only since now.
+    ///
+    /// Since now, not since the monotonic time that did pass (`wall - ran`):
+    /// the monotonic clock says how long Knot was awake between the ticks,
+    /// not when, so a run due in an awake but stalled stretch before the
+    /// sleep is labelled [`Absence::Asleep`] and missed. That is deliberate.
+    /// Moving `awake_since` back by `ran` would also cover runs that came due
+    /// while the computer slept, and start them however late.
     pub(super) fn observe(&mut self, monotonic: Instant, wall: Timestamp) {
         let (last_monotonic, last_wall) = self.last;
         let signed = |duration| SignedDuration::try_from(duration).unwrap_or(SignedDuration::MAX);
