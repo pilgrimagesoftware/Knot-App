@@ -15,10 +15,13 @@ pub trait TrustPolicy: Send + Sync {
     /// names `programs.settings` (never empty when asked).
     fn is_trusted(&self, programs: &RepositoryPrograms) -> bool;
 
-    /// A call was refused because [`TrustPolicy::is_trusted`] said no. Runs
-    /// on the calling thread, for every refused call, so the application
-    /// dedupes before asking the user.
-    fn refused(&self, programs: &RepositoryPrograms);
+    /// A call in `folder` was refused because [`TrustPolicy::is_trusted`]
+    /// said no. Runs on the calling thread, for every refused call, so the
+    /// application dedupes before asking the user. `folder` is the one the
+    /// call ran in, as given: a worktree's is not under
+    /// `programs.repository`, so it is the only way to tell which folders
+    /// are waiting on the answer.
+    fn refused(&self, folder: &Path, programs: &RepositoryPrograms);
 }
 
 static POLICY: OnceLock<Box<dyn TrustPolicy>> = OnceLock::new();
@@ -78,6 +81,6 @@ pub(crate) fn check(folder: &Path) -> Result<()> {
     if programs.settings.is_empty() || policy.is_trusted(&programs) {
         return Ok(());
     }
-    policy.refused(&programs);
+    policy.refused(folder, &programs);
     Err(GitError::Untrusted { repository: programs.repository, })
 }

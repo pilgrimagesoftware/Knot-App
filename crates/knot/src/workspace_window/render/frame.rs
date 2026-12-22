@@ -26,6 +26,11 @@ impl WorkspaceWindow {
         // Evaluating a schedule is arithmetic on the clock, not I/O (#404).
         let now = jiff::ZonedDateTime::now();
         let outcomes = cx.try_global::<crate::scheduled_starts::ScheduleOutcomes>();
+        // Read before the store lock, not under it: the registry's locks are
+        // taken from git calls' threads.
+        let awaiting = self.repository_trust
+                           .as_ref()
+                           .map_or_else(Default::default, |registry| registry.awaiting());
         let store = self.store.lock();
         let title = workspace_title(&store, self.workspace_id)?;
         let workspace = store.workspaces()
@@ -72,7 +77,8 @@ impl WorkspaceWindow {
                                       idle_line: self.agent_idle
                                                      .get(&agent.id)
                                                      .and_then(|idle| idle.countdown)
-                                                     .map(crate::schedule_text::idle_line) }
+                                                     .map(crate::schedule_text::idle_line),
+                                      awaiting_trust: awaiting.covers(std::path::Path::new(agent.effective_folder())) }
                        })
                        .collect()))
     }

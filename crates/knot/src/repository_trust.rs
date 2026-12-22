@@ -13,8 +13,12 @@
 //! while the repository still names exactly those. "Not now" stops asking
 //! until Knot is next started; git stays refused there meanwhile, and the
 //! git panel and Settings both offer to review it again.
+//!
+//! Each refusal also notes the folder the call ran in, so the sidebar can
+//! mark the agents waiting on an answer ([`RepositoryTrust::awaiting`]): a
+//! worktree's folder is not under the repository the banner names.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, OnceLock};
@@ -32,6 +36,8 @@ pub(crate) struct RepositoryTrust {
     /// Answered "Not now" this session, with what each named when last
     /// refused, so it can be put back in the queue ([`Self::reconsider`]).
     declined:   Mutex<BTreeMap<PathBuf, RepositoryPrograms>>,
+    /// Every folder a call was refused in, with the repository it leads to.
+    refused_in: Mutex<BTreeMap<PathBuf, PathBuf>>,
     /// Bumped whenever the queue changes. A counter rather than a clearing
     /// flag, so every open window sees the change, not just the first to
     /// look.
@@ -47,6 +53,24 @@ impl RepositoryTrust {
     /// The repository to ask about next, if any.
     pub(crate) fn next_pending(&self) -> Option<RepositoryPrograms> {
         self.pending.lock().first().cloned()
+    }
+
+    /// Which folders wait on an answer now: those of the queued
+    /// repositories, read in one go so a frame asks once.
+    pub(crate) fn awaiting(&self) -> Awaiting {
+        let repositories: Vec<PathBuf> = self.pending
+                                             .lock()
+                                             .iter()
+                                             .map(|programs| programs.repository.clone())
+                                             .collect();
+        let folders = self.refused_in
+                          .lock()
+                          .iter()
+                          .filter(|(_, repository)| repositories.contains(repository))
+                          .map(|(folder, _)| folder.clone())
+                          .collect();
+        Awaiting { repositories,
+                   folders }
     }
 
     /// A number that changes whenever the queue does; a window compares it
@@ -125,7 +149,16 @@ impl TrustPolicy for RepositoryTrust {
             .any(|entry| entry.path == path && entry.settings == settings)
     }
 
-    fn refused(&self, programs: &RepositoryPrograms) {
+    fn refused(&self, folder: &Path, programs: &RepositoryPrograms) {
+        let new_folder = self.refused_in
+                             .lock()
+                             .insert(folder.to_path_buf(), programs.repository.clone())
+                             .as_ref()
+                         != Some(&programs.repository);
+        if new_folder {
+            // Another agent's row now waits on the answer; windows repaint.
+            self.generation.fetch_add(1, Ordering::AcqRel);
+        }
         if let Some(declined) = self.declined.lock().get_mut(&programs.repository) {
             // Not asked again, but kept current for a later reconsider.
             declined.clone_from(programs);
@@ -142,6 +175,25 @@ impl TrustPolicy for RepositoryTrust {
         }
         drop(pending);
         self.generation.fetch_add(1, Ordering::AcqRel);
+    }
+}
+
+/// The folders waiting on a trust answer, as [`RepositoryTrust::awaiting`]
+/// read them.
+#[derive(Debug, Default)]
+pub(crate) struct Awaiting {
+    repositories: Vec<PathBuf>,
+    folders:      BTreeSet<PathBuf>,
+}
+
+impl Awaiting {
+    /// Whether git in `folder` waits on the answer: a call was refused
+    /// there, or it is inside a queued repository and its next call will be.
+    pub(crate) fn covers(&self, folder: &Path) -> bool {
+        self.folders.contains(folder)
+        || self.repositories
+               .iter()
+               .any(|repository| folder.starts_with(repository))
     }
 }
 
@@ -165,8 +217,8 @@ impl TrustPolicy for Shared {
         self.0.is_trusted(programs)
     }
 
-    fn refused(&self, programs: &RepositoryPrograms) {
-        self.0.refused(programs);
+    fn refused(&self, folder: &Path, programs: &RepositoryPrograms) {
+        self.0.refused(folder, programs);
     }
 }
 

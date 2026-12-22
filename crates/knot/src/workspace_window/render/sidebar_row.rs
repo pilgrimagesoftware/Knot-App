@@ -9,6 +9,7 @@ use gpui_kit::Styled;
 use gpui_kit::base::StyledExt;
 use gpui_kit::base::h_flex;
 use gpui_kit::base::v_flex;
+use gpui_kit::component::ActiveTheme;
 use gpui_kit::div;
 use gpui_kit::px;
 use uuid::Uuid;
@@ -24,23 +25,25 @@ use crate::workspace_window::detail_line;
 /// What the expanded row body draws, moved out of the `agent_rows` loop as
 /// one value because the body reads every field of the row snapshot.
 pub(super) struct ExpandedAgentRow {
-    pub(super) id:            Uuid,
-    pub(super) avatar:        String,
-    pub(super) name:          String,
-    pub(super) folder_name:   String,
-    pub(super) state:         crate::app_state::ShownState,
-    pub(super) idle_since:    Option<std::time::SystemTime>,
-    pub(super) input_reason:  Option<String>,
-    pub(super) session_limit: Option<knot_agents::SessionLimit>,
-    pub(super) is_shell:      bool,
-    pub(super) is_companion:  bool,
-    pub(super) is_locked:     bool,
-    pub(super) autopilot:     bool,
-    pub(super) header_title:  String,
-    pub(super) persona_name:  Option<String>,
-    pub(super) agent_type:    String,
-    pub(super) schedule_line: Option<String>,
-    pub(super) idle_line:     Option<String>,
+    pub(super) id:             Uuid,
+    pub(super) avatar:         String,
+    pub(super) name:           String,
+    pub(super) folder_name:    String,
+    pub(super) state:          crate::app_state::ShownState,
+    pub(super) idle_since:     Option<std::time::SystemTime>,
+    pub(super) input_reason:   Option<String>,
+    pub(super) session_limit:  Option<knot_agents::SessionLimit>,
+    pub(super) is_shell:       bool,
+    pub(super) is_companion:   bool,
+    pub(super) is_locked:      bool,
+    pub(super) autopilot:      bool,
+    pub(super) header_title:   String,
+    pub(super) persona_name:   Option<String>,
+    pub(super) agent_type:     String,
+    pub(super) schedule_line:  Option<String>,
+    pub(super) idle_line:      Option<String>,
+    /// Git in its folder waits on the trust banner (#605).
+    pub(super) awaiting_trust: bool,
 }
 
 /// Builds the expanded row body for `row`, with its detail lines set in the
@@ -65,7 +68,8 @@ pub(super) fn expanded_agent_row_body(row: ExpandedAgentRow, title_font_name: &s
                            persona_name,
                            agent_type,
                            schedule_line,
-                           idle_line, } = row;
+                           idle_line,
+                           awaiting_trust, } = row;
     let title_font_name = title_font_name.to_owned();
     h_flex().w_full()
             .gap_3()
@@ -96,6 +100,18 @@ pub(super) fn expanded_agent_row_body(row: ExpandedAgentRow, title_font_name: &s
                                        // a line break in it would grow
                                        // the row.
                                        .child(single_line(&name)))
+                           // First under the name and in the warning colour:
+                           // the banner over the panes is easy to miss, and
+                           // this row is where the user looks for an agent
+                           // that needs them (#605).
+                           .children(awaiting_trust.then(|| {
+                                                       h_flex().gap_1()
+                                                               .items_center()
+                                                               .text_sm()
+                                                               .text_color(cx.theme().warning)
+                                                               .child(super::trust_banner::trust_attention_marker(id, cx))
+                                                               .child(knot_core::l10n::t("repository_trust.row_attention"))
+                                                   }))
                            // A companion says so where a primary
                            // agent names its type - it has no
                            // coding-agent type of its own, and an
