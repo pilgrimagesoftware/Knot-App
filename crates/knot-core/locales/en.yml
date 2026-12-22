@@ -1519,6 +1519,9 @@ repository_trust:
   settings_empty: "No repositories trusted."
   revoke: "Remove trust"
   revoke_confirm: "Stop trusting %{repository}? Knot won't run git there until you trust it again."
+  # On an agent's sidebar row while git in its folder waits on the banner's
+  # answer: beside a shield icon, and as that icon's tooltip.
+  row_attention: "Waiting for you to trust its repository"
 # The dialog an MCP call waits on when it would run a command the user did
 # not write, or put a worktree outside its repository's parent folder
 # (`openspec/changes/mcp-auth/design.md` D9). %{agent} is the requesting

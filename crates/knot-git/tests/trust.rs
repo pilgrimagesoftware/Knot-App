@@ -24,7 +24,7 @@ impl TrustPolicy for Recorded {
         TRUSTED.lock().unwrap().contains(programs)
     }
 
-    fn refused(&self, programs: &RepositoryPrograms) {
+    fn refused(&self, _folder: &Path, programs: &RepositoryPrograms) {
         REFUSED.lock().unwrap().push(programs.clone());
     }
 }
