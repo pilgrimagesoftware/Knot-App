@@ -100,33 +100,37 @@ pub(crate) fn publish(menus: Vec<OwnedMenu>, cx: &mut App) {
 /// its own handlers can offer.
 pub(crate) fn menu_button(id: &'static str, action_context: Option<FocusHandle>)
                           -> Option<impl IntoElement> {
-    if NATIVE_APP_MENUS {
-        return None;
-    }
+    (!NATIVE_APP_MENUS).then(|| menu_dropdown(id, action_context))
+}
+
+/// The menu button on any platform: [`menu_button`] without the platform
+/// check. Apart so the window tests can drive the dropdown on the macOS CI
+/// job as well, where `menu_button` draws nothing.
+pub(crate) fn menu_dropdown(id: &'static str, action_context: Option<FocusHandle>)
+                            -> impl IntoElement {
     let label = knot_core::l10n::t("menu.in_window");
-    Some(Button::new(id).icon(IconName::Menu)
-                        .ghost()
-                        .small()
-                        .tooltip(label.clone())
-                        .accessibility_label(label)
-                        .dropdown_menu(move |menu, window, cx| {
-                            let menus = cx.try_global::<InWindowMenus>()
-                                          .map_or_else(Vec::new, |menus| menus.0.clone());
-                            let menu = match &action_context {
-                                Some(handle) => menu.action_context(handle.clone()),
-                                None => menu,
-                            };
-                            menus.into_iter().fold(menu, |menu, top| {
-                                                 let items = top.items;
-                                                 menu.submenu(top.name,
-                                                              window,
-                                                              cx,
-                                                              move |sub, window, cx| {
-                                                                  with_items(sub, &items, window,
-                                                                             cx)
-                                                              })
-                                             })
-                        }))
+    Button::new(id).icon(IconName::Menu)
+                   .ghost()
+                   .small()
+                   .tooltip(label.clone())
+                   .accessibility_label(label)
+                   .dropdown_menu(move |menu, window, cx| {
+                       let menus = cx.try_global::<InWindowMenus>()
+                                     .map_or_else(Vec::new, |menus| menus.0.clone());
+                       let menu = match &action_context {
+                           Some(handle) => menu.action_context(handle.clone()),
+                           None => menu,
+                       };
+                       menus.into_iter().fold(menu, |menu, top| {
+                                            let items = top.items;
+                                            menu.submenu(top.name,
+                                                         window,
+                                                         cx,
+                                                         move |sub, window, cx| {
+                                                             with_items(sub, &items, window, cx)
+                                                         })
+                                        })
+                   })
 }
 
 /// `items` added to `menu`, submenus nested the same way. A system menu has
