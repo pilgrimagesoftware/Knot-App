@@ -1,0 +1,25 @@
+# Tasks
+
+## 1. Recognising the summary
+
+- [x] 1.1 Classify a replayed chunk not tagged as the user's, opening with the
+      continuation preamble, as `UserChunk::ContextSummary`, stripped of its
+      framing. Verify with `harness/tests.rs`, covering the stripped summary,
+      an unknown framing, a harness origin, a human origin, and a prompt that
+      quotes the preamble.
+- [x] 1.2 Fold it into `PanelMessage::ContextSummary`, which never joins a
+      prompt. Verify with `tests/replay.rs`.
+
+## 2. Collapsed by default
+
+- [x] 2.1 Store opened summaries by message index, and toggle only a summary.
+      Verify with `tests/replay.rs`.
+- [x] 2.2 Render a one-line disclosure `Button` that opens to the text, by
+      click and by Enter/Space. Verify with `panel_view/tests/context_summary.rs`
+      in a real window, and check that the keys resolve in
+      `tests/l10n_catalog/panel.rs`.
+
+## 3. Verification
+
+- [ ] 3.1 Verify in the running app: resume a Claude agent whose conversation
+      was compacted, and see one collapsed row where the summary bubble was.

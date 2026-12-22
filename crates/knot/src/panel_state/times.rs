@@ -61,7 +61,10 @@ impl TimedEntry {
             PanelMessage::Assistant(_) => Some(Self::Reply { at_ms }),
             PanelMessage::ToolCall(card) => Some(Self::ToolCall { id: card.id.clone(),
                                                                   at_ms }),
-            PanelMessage::Shell(_) | PanelMessage::Error(_) | PanelMessage::Notice(_) => None,
+            PanelMessage::Shell(_)
+            | PanelMessage::Error(_)
+            | PanelMessage::Notice(_)
+            | PanelMessage::ContextSummary(_) => None,
         }
     }
 }
@@ -193,7 +196,10 @@ fn reconcile(log: &[TimedEntry], messages: &[PanelMessage], sent_at: &mut [Optio
                     anchored = false;
                 }
             }
-            PanelMessage::Shell(_) | PanelMessage::Error(_) | PanelMessage::Notice(_) => {}
+            PanelMessage::Shell(_)
+            | PanelMessage::Error(_)
+            | PanelMessage::Notice(_)
+            | PanelMessage::ContextSummary(_) => {}
         }
     }
 }

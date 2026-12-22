@@ -336,6 +336,7 @@ impl WorkspaceWindow {
                                                  crate::settings_global::read(cx).agent_panel_compact_tool_calls };
                 let question_slot = Arc::clone(slot);
                 let pin_slot = Arc::clone(slot);
+                let summary_slot = Arc::clone(slot);
                 drop(state);
                 drop(slot_guard);
                 // Reconcile the virtualized list with the folded state:
@@ -425,6 +426,7 @@ impl WorkspaceWindow {
                                 .with_shell(on_cancel_shell, on_discard_shell)
                                 .with_reply(on_reply)
                                 .with_pins(Self::pin_toggle(pin_slot))
+                                .with_context_summary(Self::context_summary_toggle(summary_slot))
                                 .with_recall(Self::recall_control(id, cx))
                                 .with_question(question),
                                 self.key_hints.shown().is_some(),

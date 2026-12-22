@@ -46,7 +46,8 @@ pub fn pin_author(message: &PanelMessage) -> Option<PinAuthor> {
         PanelMessage::ToolCall(_)
         | PanelMessage::Shell(_)
         | PanelMessage::Error(_)
-        | PanelMessage::Notice(_) => None,
+        | PanelMessage::Notice(_)
+        | PanelMessage::ContextSummary(_) => None,
     }
 }
 

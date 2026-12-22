@@ -226,6 +226,9 @@ impl PanelState {
             UserChunk::Human => self.append_user_text(text),
             UserChunk::Hidden => {}
             UserChunk::Notice(notice) => self.push_message(PanelMessage::Notice(notice)),
+            UserChunk::ContextSummary(summary) => {
+                self.push_message(PanelMessage::ContextSummary(summary));
+            }
         }
     }
 
