@@ -98,6 +98,9 @@ pub struct PanelState {
     /// visible"): a call collapse-all closed while it ran reopens if it
     /// fails, where one the user closed stays closed.
     pub(super) collapsed_by_all:    HashSet<String>,
+    /// The context summaries the user has opened, by message index. See
+    /// `context_summary`.
+    pub(super) summaries_expanded:  HashSet<usize>,
     /// Pull request URLs seen in this session's tool-call text, canonical
     /// and de-duplicated, waiting to be drained by the window that owns the
     /// agent store.
@@ -240,7 +243,8 @@ impl PanelState {
                 | PanelMessage::Assistant(_)
                 | PanelMessage::ToolCall(_)
                 | PanelMessage::Shell(_)
-                | PanelMessage::Notice(_) => {}
+                | PanelMessage::Notice(_)
+                | PanelMessage::ContextSummary(_) => {}
             }
         }
         reply

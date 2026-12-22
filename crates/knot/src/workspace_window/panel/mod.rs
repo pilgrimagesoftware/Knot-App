@@ -5,6 +5,7 @@
 //! - [`startup`] hands a fresh session its startup prompt and queues it.
 //! - [`pane`] draws the conversation and the panes that replace it.
 //! - [`pins`] draws the pin strip over the conversation.
+//! - [`context_summary`] opens and closes a compaction summary.
 //! - [`input`] draws the composer.
 //! - [`lookup`] completes slash commands and skills inside the composer.
 //! - [`prompt`] moves text from the composer to the agent.
@@ -21,6 +22,7 @@
 mod attachments;
 #[cfg(test)]
 mod collapse_tests;
+mod context_summary;
 pub(super) mod find_bar;
 pub(crate) mod input;
 mod limit_hold;
