@@ -171,3 +171,38 @@ fn a_new_folder_in_a_queued_repository_moves_the_generation() {
 
     assert_ne!(trust.generation(), before);
 }
+
+/// An agent working below the folder a call was refused in waits too; one
+/// above it does not.
+#[test]
+fn awaiting_covers_folders_below_a_refused_one_only() {
+    let trust = RepositoryTrust::default();
+    let lfs = programs("/src/a", &[("filter.lfs.clean", "git-lfs clean")]);
+    trust.refused(Path::new("/worktrees/a-feature"), &lfs);
+
+    let awaiting = trust.awaiting();
+
+    assert!(awaiting.covers(Path::new("/worktrees/a-feature/crates/knot")));
+    assert!(!awaiting.covers(Path::new("/worktrees")),
+            "a parent is not waiting");
+    assert!(!awaiting.covers(Path::new("/worktrees/a-feature-2")),
+            "a sibling sharing a prefix is not waiting");
+}
+
+/// Trusting a repository forgets the folders refused in it, so the map holds
+/// only folders still waiting on something.
+#[test]
+fn trusting_forgets_the_repository_s_refused_folders() {
+    let trust = RepositoryTrust::default();
+    let lfs = programs("/src/a", &[("filter.lfs.clean", "git-lfs clean")]);
+    let other = programs("/src/b", &[("filter.lfs.clean", "git-lfs clean")]);
+    trust.refused(Path::new("/worktrees/a-feature"), &lfs);
+    trust.refused(Path::new("/worktrees/b-feature"), &other);
+
+    trust.trust(&lfs);
+
+    let refused_in = trust.refused_in.lock();
+    assert!(!refused_in.contains_key(Path::new("/worktrees/a-feature")));
+    assert!(refused_in.contains_key(Path::new("/worktrees/b-feature")),
+            "another repository's folders stay");
+}

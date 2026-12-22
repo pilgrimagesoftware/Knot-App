@@ -89,6 +89,10 @@ impl RepositoryTrust {
             trusted.retain(|existing| existing.path != entry.path);
             trusted.push(entry.clone());
         }
+        // Its folders wait on nothing now; a later refusal records them again.
+        self.refused_in
+            .lock()
+            .retain(|_, repository| *repository != programs.repository);
         self.answered(&programs.repository);
         entry
     }
@@ -187,10 +191,15 @@ pub(crate) struct Awaiting {
 }
 
 impl Awaiting {
-    /// Whether git in `folder` waits on the answer: a call was refused
-    /// there, or it is inside a queued repository and its next call will be.
+    /// Whether git in `folder` waits on the answer: it is, or is inside, a
+    /// folder a call was refused in - an agent may work below the worktree
+    /// root the git panel ran in - or it is inside a queued repository and
+    /// its next call will be refused. Never the reverse: a folder above a
+    /// refused one is not waiting.
     pub(crate) fn covers(&self, folder: &Path) -> bool {
-        self.folders.contains(folder)
+        self.folders
+            .iter()
+            .any(|refused| folder.starts_with(refused))
         || self.repositories
                .iter()
                .any(|repository| folder.starts_with(repository))
