@@ -108,6 +108,8 @@ agent:
   # (`schedule.when_*`).
   schedule_next: "Next run %{when}"
   schedule_missed: "Missed %{when}"
+  # #621: the computer slept through the run (a locked screen can hide that).
+  schedule_missed_asleep: "Missed %{when}: the computer was asleep"
   # A skipped run names what a new conversation would have discarded.
   schedule_skipped_turn: "Skipped %{when}: a turn was in progress"
   schedule_skipped_permission: "Skipped %{when}: a permission request was waiting"

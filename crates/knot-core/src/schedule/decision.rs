@@ -9,10 +9,48 @@ use super::definition::Schedule;
 use super::evaluate::previous_run;
 use crate::consts::SCHEDULE_RECENT_ACTIVITY;
 
-/// How late a run may be and still start: the Mac was asleep, or Knot was
+/// How late a run may be and still start: the computer was asleep, or Knot was
 /// launching. Older runs are missed. See the spec's "Missed runs run at most
 /// once, and only when recent".
 pub const GRACE: SignedDuration = SignedDuration::from_mins(10);
+
+/// When a tick happens, and since when Knot has been running on an awake
+/// computer
+/// to see runs come due.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Clock {
+    /// The time of the tick.
+    pub now:         ZonedDateTime,
+    /// Since when Knot has run without the computer sleeping, if known (#621).
+    /// A run due at or after it came due while Knot was running and the
+    /// computer was awake, so a tick more than [`GRACE`] after it means the
+    /// timer stalled - not that Knot was away - and the run is not missed.
+    /// `None` is unknown: every run more than [`GRACE`] late is missed.
+    pub awake_since: Option<Timestamp>,
+}
+
+impl Clock {
+    /// A tick at `now`, with no knowledge of when Knot was awake.
+    #[must_use]
+    pub const fn at(now: ZonedDateTime) -> Self {
+        Self { now,
+               awake_since: None }
+    }
+
+    /// The same tick, knowing Knot has been awake since `since`.
+    #[must_use]
+    pub const fn awake_since(mut self, since: Timestamp) -> Self {
+        self.awake_since = Some(since);
+        self
+    }
+
+    /// Whether the run due at `run` is too late to start: more than
+    /// [`GRACE`] ago, and not while Knot was awake to see it.
+    fn missed(&self, run: Timestamp) -> bool {
+        let seen_on_time = self.awake_since.is_some_and(|since| run >= since);
+        self.now.timestamp().duration_since(run) > GRACE && !seen_on_time
+    }
+}
 
 /// Why a due run did not start: each is work a new conversation would
 /// discard.
@@ -63,11 +101,13 @@ impl RunDecision {
     }
 }
 
-/// The decision for `schedule` at `now`.
+/// The decision for `schedule` at `clock.now`.
 ///
 /// Only the latest due run is considered, so at most one run is handled per
 /// agent per tick and missed runs are never replayed in a batch. A run at or
-/// before `last_handled` has been dealt with already.
+/// before `last_handled` has been dealt with already. A run more than
+/// [`GRACE`] late is missed, unless [`Clock::awake_since`] shows Knot was
+/// running on an awake computer when it came due (#621).
 ///
 /// `busy` is what would be discarded by starting now, if anything - a turn
 /// in progress included, which skips the run rather than waiting for the turn
@@ -75,17 +115,17 @@ impl RunDecision {
 /// `last_active` is when a live session last started or finished a turn:
 /// within [`SCHEDULE_RECENT_ACTIVITY`] before the run, the run is skipped.
 #[must_use]
-pub fn decide(schedule: &Schedule, last_handled: Option<Timestamp>, now: &ZonedDateTime,
+pub fn decide(schedule: &Schedule, last_handled: Option<Timestamp>, clock: &Clock,
               busy: Option<SkipReason>, last_active: Option<Timestamp>)
               -> RunDecision {
-    let Some(run) = previous_run(schedule, now)
+    let Some(run) = previous_run(schedule, &clock.now)
     else {
         return RunDecision::NotDue;
     };
     if last_handled.is_some_and(|handled| run.timestamp() <= handled) {
         return RunDecision::NotDue;
     }
-    if now.timestamp().duration_since(run.timestamp()) > GRACE {
+    if clock.missed(run.timestamp()) {
         return RunDecision::Missed { run };
     }
     if let Some(reason) = busy {
