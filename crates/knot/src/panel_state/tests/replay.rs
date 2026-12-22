@@ -138,3 +138,44 @@ fn a_prompt_mentioning_a_harness_tag_is_still_a_prompt() {
     assert_eq!(state.messages,
                vec![PanelMessage::User("what is a <task-notification>?".to_string())]);
 }
+
+/// A resumed session whose context ran out (#610): the summary is its own
+/// entry, collapsed, between the turns it replaced and the ones after it.
+#[test]
+fn a_replayed_context_summary_is_collapsed_until_toggled() {
+    let mut state = PanelState::new();
+
+    for event in [user("This session is being continued from a previous conversation that \
+                        ran out of context. The summary below covers the earlier portion of \
+                        the conversation.\n\nSummary:\nthe build was fixed"),
+                  user("ship it"),
+                  agent("shipped")]
+    {
+        state.apply(event);
+    }
+
+    assert_eq!(state.messages,
+               vec![PanelMessage::ContextSummary("the build was fixed".to_string()),
+                    PanelMessage::User("ship it".to_string()),
+                    PanelMessage::Assistant("shipped".to_string())]);
+    assert!(!state.is_context_summary_expanded(0));
+
+    state.toggle_context_summary(0);
+    assert!(state.is_context_summary_expanded(0));
+
+    state.toggle_context_summary(0);
+    assert!(!state.is_context_summary_expanded(0));
+}
+
+/// The toggle means nothing against a message that is not a summary.
+#[test]
+fn toggling_a_message_that_is_not_a_summary_does_nothing() {
+    let mut state = PanelState::new();
+    state.apply(user("fix the build"));
+
+    state.toggle_context_summary(0);
+    state.toggle_context_summary(7);
+
+    assert!(!state.is_context_summary_expanded(0));
+    assert!(!state.is_context_summary_expanded(7));
+}

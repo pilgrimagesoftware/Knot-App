@@ -99,7 +99,8 @@ pub(crate) fn searched_text(message: &PanelMessage) -> Option<&str> {
         PanelMessage::ToolCall(_)
         | PanelMessage::Shell(_)
         | PanelMessage::Error(_)
-        | PanelMessage::Notice(_) => None,
+        | PanelMessage::Notice(_)
+        | PanelMessage::ContextSummary(_) => None,
     }
 }
 

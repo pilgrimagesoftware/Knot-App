@@ -103,3 +103,62 @@ fn meta_without_an_origin_falls_back_to_the_text() {
     assert_eq!(classify_user_chunk("fix the build", Some(&meta)),
                UserChunk::Human);
 }
+
+/// What Claude Code stores after compacting a conversation, as replayed: no
+/// origin tag, the summary framed by instructions for the model.
+const CONTINUATION: &str = "This session is being continued from a previous conversation \
+that ran out of context. The summary below covers the earlier portion of the conversation.
+
+<system-reminder>Context for the model.</system-reminder>
+Summary:
+1. Primary Request: fix the build.
+2. Pending Tasks: none.
+
+If you need specific details from before compaction (like exact code snippets), read the \
+full transcript.
+Please continue the conversation from where we left it off without asking the user any \
+further questions.";
+
+#[test]
+fn a_continuation_message_is_a_context_summary_without_its_framing() {
+    assert_eq!(classify_user_chunk(CONTINUATION, None),
+               UserChunk::ContextSummary("1. Primary Request: fix the build.\n2. Pending \
+                                          Tasks: none."
+                                                       .to_string()));
+}
+
+/// The framing may change under Knot; the summary is still one.
+#[test]
+fn a_continuation_in_an_unknown_framing_keeps_its_whole_text() {
+    let text = "This session is being continued from a previous conversation.";
+
+    assert_eq!(classify_user_chunk(text, None),
+               UserChunk::ContextSummary(text.to_string()));
+}
+
+/// A non-human origin does not stop it being recognised.
+#[test]
+fn a_continuation_with_a_harness_origin_is_a_context_summary() {
+    let meta = json!({ "_claude/origin": { "kind": "compact" } });
+
+    assert!(matches!(classify_user_chunk(CONTINUATION, Some(&meta)),
+                     UserChunk::ContextSummary(_)));
+}
+
+/// The user's origin decides, as it does for harness blocks.
+#[test]
+fn a_continuation_the_user_sent_stays_theirs() {
+    let meta = json!({ "_claude/origin": { "kind": "human" } });
+
+    assert_eq!(classify_user_chunk(CONTINUATION, Some(&meta)),
+               UserChunk::Human);
+}
+
+/// The preamble has to open the chunk: quoting it is an ordinary prompt.
+#[test]
+fn a_prompt_quoting_the_preamble_stays_the_users() {
+    let text = "why does it say \"This session is being continued from a previous \
+                conversation\"?";
+
+    assert_eq!(classify_user_chunk(text, None), UserChunk::Human);
+}

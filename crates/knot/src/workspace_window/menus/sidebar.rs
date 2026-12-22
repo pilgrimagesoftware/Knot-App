@@ -137,9 +137,10 @@ fn bench_submenu(mut submenu: PopupMenu, bench: &[knot_core::BenchAgent],
         let label = format!("{} {}", entry.avatar, entry.name);
         let entry = entry.clone();
         let targets = targets.clone();
-        submenu = submenu.item(PopupMenuItem::new(label).on_click(move |_, _, app| {
+        submenu = submenu.item(PopupMenuItem::new(label).on_click(move |_, window, app| {
                                    targets.window_entity.update(app, |view, cx| {
-                                                            view.deploy_bench_entry(&entry, cx);
+                                                            view.deploy_bench_entry(&entry,
+                                                                                    window, cx);
                                                             cx.notify();
                                                         });
                                }));

@@ -59,7 +59,15 @@ workspace:
 sidebar:
   new_agent: "New agent"
   width_error: "Could not save the sidebar width: %{error}"
-  bench_entry_missing: "Removed %{name} from the bench: %{folder} no longer exists."
+  # The toast when a bench entry's folder is gone (#611). It stays until
+  # dismissed; the entry stays on the bench until the user removes it.
+  bench_missing:
+    title: "Bench folder missing"
+    message: "%{name} can't be deployed: %{folder} no longer exists."
+    choose: "Choose Folder…"
+    choose_prompt: "Choose Agent Folder"
+    remove: "Remove from Bench"
+    write_failed: "Could not update the bench: %{error}"
   # The bench popover on the New Agent button.
   bench_popover:
     open: "Deploy from the bench"
@@ -100,6 +108,8 @@ agent:
   # (`schedule.when_*`).
   schedule_next: "Next run %{when}"
   schedule_missed: "Missed %{when}"
+  # #621: the computer slept through the run (a locked screen can hide that).
+  schedule_missed_asleep: "Missed %{when}: the computer was asleep"
   # A skipped run names what a new conversation would have discarded.
   schedule_skipped_turn: "Skipped %{when}: a turn was in progress"
   schedule_skipped_permission: "Skipped %{when}: a permission request was waiting"
@@ -153,6 +163,12 @@ panel:
     task_finished: "Background task finished: %{summary}"
     task_finished_unnamed: "Background task finished"
     automated: "Automated message"
+  # A replayed conversation's summary of its earlier part, written when it
+  # ran out of context: collapsed to one line until the user opens it (#610).
+  context_summary:
+    title: "Earlier conversation summarized"
+    show: "Show summary"
+    hide: "Hide summary"
   error_registration: "The agent could not be registered: %{error}"
   error_answer: "The agent could not answer: %{error}"
   turn_stopped_max_tokens: "Turn stopped: the model reached its output token limit."
@@ -567,6 +583,10 @@ menu:
   # The Help menu's own items.
   help:
     report_issue: "Report an Issue…"
+  # The title-bar button that opens the application menus on Windows and
+  # Linux, where there is no system menu bar (#622). Its tooltip and
+  # accessible name.
+  in_window: "Menu"
   # The View menu's navigation items. macOS appends Enter Full Screen below
   # them.
   view:
