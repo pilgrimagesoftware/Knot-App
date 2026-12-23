@@ -1,4 +1,33 @@
 
+## 1.49.0 - 2026-12-23
+
+### Added
+- Add Warp to the Open In menu
+- Collapse a resumed session's context summary
+- Find and copy text in context summaries
+
+
+### Changed
+- Share one copy control across prompt, reply and summary
+
+
+### Documentation
+- Name Ghostty in the Open In docs
+
+
+### Fixed
+- Make the repository trust banner noticeable
+- Mark agents working below a refused folder
+- Tell a stalled schedule timer from a sleep
+- Keep a stale bench entry and report it in a toast
+- Don't deploy a bench entry removed while its toast is open
+- Open the application menus from the title bar on Windows and Linux
+- Restart agents in error past the unanswered-brief hold
+- Disable unhandled in-window menu items and open the menu with F10
+- Keep F10 with a focused terminal pane in the spec and docs
+
+
+
 ## 1.48.0 - 2026-12-16
 
 ### Added
