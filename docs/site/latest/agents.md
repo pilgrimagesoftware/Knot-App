@@ -171,8 +171,9 @@ the way Restart Agent does when the conversation is kept. If the destination's w
 agent appears there immediately; if not, it starts the next time that workspace is opened. A turn
 in progress when the agent moves is interrupted.
 
-Open In… opens the agent's folder in VS Code, Zed, Xcode, Finder or Terminal; an application that is
-not installed fails quietly. Zed is opened through the command-line tool inside `Zed.app`, so the
+Open In… opens the agent's folder in VS Code, Zed, Xcode, Finder, Terminal or Warp; an application
+that is not installed fails quietly. Terminal opens Ghostty, or Terminal.app if Ghostty isn't
+installed. Zed is opened through the command-line tool inside `Zed.app`, so the
 folder opens in a new Zed window whether or not Zed is running, and without the `zed` shell command
 installed. If that tool is missing, Knot asks macOS to open the folder in Zed instead.
 
