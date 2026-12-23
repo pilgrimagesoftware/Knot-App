@@ -16,25 +16,23 @@
 use std::rc::Rc;
 
 use gpui_kit::ClickEvent;
-use gpui_kit::ClipboardItem;
 use gpui_kit::Entity;
 use gpui_kit::InteractiveElement;
 use gpui_kit::IntoElement;
 use gpui_kit::ParentElement;
 use gpui_kit::Styled;
-use gpui_kit::assets::IconName;
 use gpui_kit::base::h_flex;
 use gpui_kit::base::v_flex;
 use gpui_kit::component::Sizable;
-use gpui_kit::component::WindowExt;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::button::ButtonVariants;
-use gpui_kit::component::notification::Notification;
 use gpui_kit::component::text::TextViewState;
 use gpui_kit::div;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::rgb;
 
+use crate::panel_view::copy_control::CopyControl;
+use crate::panel_view::copy_control::copy_control;
 use crate::panel_view::style::MUTED;
 use crate::panel_view::style::PanelStyle;
 use crate::panel_view::tool_call::disclosure_icon;
@@ -121,18 +119,11 @@ pub(super) fn render_context_summary(row: ContextSummaryRow<'_>, style: &PanelSt
 /// control does. Shown only while the summary is open: collapsed, the row is
 /// a single line that does not say what it would copy.
 fn copy_button(text: &str, index: usize) -> Button {
-    let text = text.to_owned();
-    Button::new(("panel-copy-summary", index as u64))
-        .icon(IconName::Copy)
-        .tooltip(knot_core::l10n::t("panel.context_summary.copy"))
-        .ghost()
-        .xsmall()
-        .debug_selector(move || format!("panel-copy-summary-{index}"))
-        .on_click(move |_: &ClickEvent, window, cx| {
-            cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
-            window.push_notification(Notification::info(knot_core::l10n::t(
-                                         "panel.context_summary.copied",
-                                     )),
-                                     cx);
-        })
+    copy_control(CopyControl { id:          ("panel-copy-summary", index as u64).into(),
+                               tooltip_key: "panel.context_summary.copy",
+                               copied_key:  "panel.context_summary.copied",
+                               text:        text.to_owned(), }).xsmall()
+                                                              .debug_selector(move || {
+                                                                  format!("panel-copy-summary-{index}")
+                                                              })
 }

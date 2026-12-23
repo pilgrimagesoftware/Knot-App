@@ -5,7 +5,6 @@
 use std::time::SystemTime;
 
 use gpui_kit::ClickEvent;
-use gpui_kit::ClipboardItem;
 use gpui_kit::Entity;
 use gpui_kit::InteractiveElement;
 use gpui_kit::IntoElement;
@@ -13,14 +12,11 @@ use gpui_kit::ListState;
 use gpui_kit::ParentElement;
 use gpui_kit::StatefulInteractiveElement;
 use gpui_kit::Styled;
-use gpui_kit::assets::IconName;
 use gpui_kit::base::h_flex;
 use gpui_kit::base::v_flex;
 use gpui_kit::component::Sizable;
-use gpui_kit::component::WindowExt;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::button::ButtonVariants;
-use gpui_kit::component::notification::Notification;
 use gpui_kit::component::text::TextViewState;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::div;
@@ -34,6 +30,8 @@ use crate::panel_state::PanelState;
 use crate::panel_view::callbacks::PanelCallbacks;
 use crate::panel_view::context_summary::ContextSummaryRow;
 use crate::panel_view::context_summary::render_context_summary;
+use crate::panel_view::copy_control::CopyControl;
+use crate::panel_view::copy_control::copy_control;
 use crate::panel_view::pins::pin_button;
 use crate::panel_view::recall::RECALLED_OPACITY;
 use crate::panel_view::recall::recall_button;
@@ -164,27 +162,18 @@ pub(super) fn render_message(ctx: Message<'_>, message: &PanelMessage,
                                 .gap_1()
                                 .group(PROMPT_HOVER_GROUP)
                                 .child(
-                                    Button::new(("panel-copy-prompt", index as u64))
-                                        .icon(IconName::Copy)
-                                        .tooltip(knot_core::l10n::t("panel.copy_prompt"))
-                                        .ghost()
+                                    copy_control(CopyControl {
+                                        id:          ("panel-copy-prompt", index as u64).into(),
+                                        tooltip_key: "panel.copy_prompt",
+                                        copied_key:  "panel.copied_prompt",
+                                        text:        copy_text,
+                                    })
                                         .small()
                                         // `Visibility::Hidden` keeps the button in the
                                         // layout, so revealing it cannot reflow the
                                         // conversation as the pointer travels down it.
                                         .invisible()
-                                        .group_hover(PROMPT_HOVER_GROUP, |style| style.visible())
-                                        .on_click(move |_: &ClickEvent, window, cx| {
-                                            cx.write_to_clipboard(ClipboardItem::new_string(
-                                                copy_text.clone(),
-                                            ));
-                                            window.push_notification(
-                                                Notification::info(knot_core::l10n::t(
-                                                    "panel.copied_prompt",
-                                                )),
-                                                cx,
-                                            );
-                                        }),
+                                        .group_hover(PROMPT_HOVER_GROUP, |style| style.visible()),
                                 )
                                 .child({
                                     // Saves the prompt to the library (#42): the
