@@ -186,6 +186,23 @@ fn a_bench_entry_is_pointed_at_another_folder_by_id() {
     assert_eq!(folders, [("moved", "/new"), ("other", "/other")]);
 }
 
+/// A folder the bench could not write is not kept in memory either, or the
+/// next deploy would start from a folder the bench does not record (#664).
+#[test]
+fn a_failed_folder_write_keeps_the_old_folder() {
+    let dir = tempdir().unwrap();
+    let not_a_directory = dir.path().join("not-a-directory");
+    fs::write(&not_a_directory, "").unwrap();
+    let mut s = Settings::with_store_root(&not_a_directory);
+    let entry = BenchAgent::new(agent_id(), "moved", None, "/old");
+    let id = entry.id;
+    s.bench_agents.push(entry);
+
+    assert!(s.set_bench_agent_folder(id, "/new").is_err());
+
+    assert_eq!(s.bench_agents[0].folder, "/old");
+}
+
 #[test]
 fn insert_prompt_keeps_the_caller_supplied_id() {
     let dir = tempdir().unwrap();

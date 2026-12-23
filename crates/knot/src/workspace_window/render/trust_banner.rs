@@ -28,6 +28,7 @@ use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::Icon;
 use gpui_kit::component::Sizable;
 use gpui_kit::component::button::Button;
+use gpui_kit::component::button::ButtonCustomVariant;
 use gpui_kit::component::button::ButtonVariants;
 use gpui_kit::component::theme::ThemeColor;
 use gpui_kit::component::tooltip::Tooltip;
@@ -85,7 +86,8 @@ impl WorkspaceWindow {
                             })))
                      .child(Button::new("repository-trust-decline")
                             .label(knot_core::l10n::t("repository_trust.not_now"))
-                            .primary()
+                            .outline()
+                            .custom(colors.decline_button(cx))
                             .small()
                             .on_click(cx.listener(move |view, _: &ClickEvent, _, cx| {
                                 if let Some(registry) = &view.repository_trust {
@@ -134,26 +136,42 @@ impl WorkspaceWindow {
 /// to read against each other, so light and dark both hold.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct TrustBannerColors {
-    pub(super) background: Hsla,
-    pub(super) border:     Hsla,
-    pub(super) text:       Hsla,
+    pub(super) background:    Hsla,
+    pub(super) border:        Hsla,
+    pub(super) text:          Hsla,
     /// The configured programs under the message: the same colour, quieter.
-    pub(super) detail:     Hsla,
+    pub(super) detail:        Hsla,
+    /// "Not now": an outline in the text colour, so Trust is the one primary
+    /// button and the safe answer still holds contrast on the warning fill
+    /// (#664). Ghost was dropped in review for that contrast.
+    pub(super) decline:       Hsla,
+    /// The decline button's hover and pressed fill.
+    pub(super) decline_hover: Hsla,
 }
 
 impl TrustBannerColors {
     pub(super) fn of(theme: &ThemeColor) -> Self {
-        Self { background: theme.warning,
-               border:     theme.warning_active,
-               text:       theme.warning_foreground,
-               detail:     theme.warning_foreground.opacity(0.8), }
+        Self { background:    theme.warning,
+               border:        theme.warning_active,
+               text:          theme.warning_foreground,
+               detail:        theme.warning_foreground.opacity(0.8),
+               decline:       theme.warning_foreground,
+               decline_hover: theme.warning_active, }
+    }
+
+    /// The decline button's look, from [`Self::decline`].
+    fn decline_button(self, cx: &gpui_kit::App) -> ButtonCustomVariant {
+        ButtonCustomVariant::new(cx).color(self.decline)
+                                    .foreground(self.decline)
+                                    .hover(self.decline_hover)
+                                    .active(self.decline_hover)
     }
 }
 
 /// The mark on an agent's sidebar row while git in its folder waits on the
 /// banner's answer (#605). Its tooltip says what it is waiting for, as the
 /// compact row has no room for the words.
-pub(super) fn trust_attention_marker(id: uuid::Uuid, cx: &Context<WorkspaceWindow>)
+pub(super) fn trust_attention_marker(id: uuid::Uuid, cx: &gpui_kit::App)
                                      -> Stateful<gpui_kit::Div> {
     div().id(gpui_kit::ElementId::from(format!("agent-trust-attention-{id}")))
          .debug_selector(|| "agent-trust-attention".into())

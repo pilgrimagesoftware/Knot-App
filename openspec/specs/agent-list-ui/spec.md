@@ -245,9 +245,10 @@ the bench never holds two entries for one folder.
 - **THEN** the bench holds exactly one entry for that folder, the new one
 
 ### Requirement: Open In from the context menu
-The Open In… submenu SHALL list VS Code, Zed, Xcode, a divider, Finder and
-Terminal, and selecting one SHALL open the agent's folder in that
-application. A missing application SHALL fail quietly rather than
+The Open In… submenu SHALL list VS Code, Zed, Xcode, a divider, Finder,
+Ghostty and Warp, and selecting one SHALL open the agent's folder in that
+application. Ghostty SHALL fall back to Terminal.app when Ghostty is not
+installed. A missing application SHALL fail quietly rather than
 reporting an error the user cannot act on.
 
 #### Scenario: Open the agent's folder in an editor

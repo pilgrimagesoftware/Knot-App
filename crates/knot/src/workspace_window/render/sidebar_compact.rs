@@ -92,9 +92,7 @@ pub(crate) fn compact_tooltip(tooltip: &CompactTooltip) -> String {
 /// The dot moves onto the avatar because the text block it used to sit
 /// beside is gone; it keeps its colour mapping and its "a shell agent has
 /// none" rule, so where it sits is the only thing that changes.
-pub(crate) fn compact_agent_row_body(row: CompactAgentRow,
-                                     cx: &gpui_kit::Context<crate::workspace_window::WorkspaceWindow>)
-                                     -> impl IntoElement {
+pub(crate) fn compact_agent_row_body(row: CompactAgentRow, cx: &gpui_kit::App) -> impl IntoElement {
     let CompactAgentRow { id,
                           avatar,
                           state,

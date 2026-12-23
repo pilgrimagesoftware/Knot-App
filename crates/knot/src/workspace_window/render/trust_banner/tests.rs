@@ -210,6 +210,11 @@ fn the_banner_takes_the_theme_warning_colours_in_light_and_dark() {
         assert_ne!(colors.background, theme.muted,
                    "not the muted strip of #605");
         assert_ne!(colors.text, colors.background, "the text reads against it");
+        // Not now is drawn in the text colour, not as a second primary
+        // button (#664), so it reads against the fill as the text does.
+        assert_eq!(colors.decline, colors.text);
+        assert_ne!(colors.decline_hover, colors.background,
+                   "pressing Not now shows on the fill");
     }
 }
 
