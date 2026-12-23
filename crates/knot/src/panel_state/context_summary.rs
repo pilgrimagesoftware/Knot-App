@@ -29,4 +29,15 @@ impl PanelState {
             self.summaries_expanded.insert(index);
         }
     }
+
+    /// Opens the context summary at `index`, leaving an open one open: what
+    /// find does to show a match inside it (#663). Any other index is
+    /// ignored, as for [`Self::toggle_context_summary`].
+    pub fn expand_context_summary(&mut self, index: usize) {
+        if matches!(self.messages.get(index),
+                    Some(PanelMessage::ContextSummary(_)))
+        {
+            self.summaries_expanded.insert(index);
+        }
+    }
 }

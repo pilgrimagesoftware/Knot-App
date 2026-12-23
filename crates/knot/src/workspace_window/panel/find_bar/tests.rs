@@ -138,6 +138,16 @@ impl Fixture {
                  })
     }
 
+    fn summary_expanded(&mut self, index: usize) -> bool {
+        let agent = self.agent;
+        self.view.read_with(&self.window, |view, _| {
+                     view.panel_sessions.get(&agent).is_some_and(|slot| {
+                         matches!(&*slot.lock(), PanelSessionSlot::Ready(handle)
+                                  if handle.state().lock().is_context_summary_expanded(index))
+                     })
+                 })
+    }
+
     fn toggle_regex(&mut self) {
         let agent = self.agent;
         self.view.update(&mut self.window, |view, cx| {
@@ -241,6 +251,38 @@ fn stepping_takes_the_conversation_to_the_match(cx: &mut TestAppContext) {
     fixture.press("enter");
 
     assert_eq!(fixture.top_message(), target);
+}
+
+/// A match inside a collapsed context summary is found, and stepping to it
+/// opens the summary and takes the conversation there (#663).
+#[gpui_kit::test]
+fn a_match_in_a_collapsed_summary_opens_it(cx: &mut TestAppContext) {
+    let mut messages: Vec<PanelMessage> =
+        (0..60).map(|n| PanelMessage::User(format!("filler {n}")))
+               .collect();
+    messages[0] = PanelMessage::ContextSummary("## Earlier\n\nThe **needle** was in the \
+                                                 summary."
+                                                          .into());
+    messages[59] = PanelMessage::User("needle in a prompt".into());
+    let mut fixture = window_with(cx, messages);
+    assert!(!fixture.summary_expanded(0));
+
+    fixture.press("cmd-f");
+    fixture.search("needle");
+    assert_eq!(fixture.position().map(|(_, total)| total),
+               Some(2),
+               "the collapsed summary's match is counted");
+    if fixture.position() != Some((Some(1), 2)) {
+        fixture.press("enter");
+    }
+
+    assert_eq!(fixture.position(), Some((Some(1), 2)));
+    assert!(fixture.summary_expanded(0), "the summary opened");
+    assert_eq!(fixture.top_message(), 0);
+    assert!(fixture.window
+                   .debug_bounds("panel-context-summary-text-0")
+                   .is_some(),
+            "and its text is drawn");
 }
 
 /// Esc closes the bar and gives the composer its focus back.

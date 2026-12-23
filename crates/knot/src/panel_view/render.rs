@@ -51,8 +51,8 @@ pub(crate) fn render_panel(state: Arc<Mutex<PanelState>>, panel: PanelList, styl
     gpui_kit::list(panel.list, move |index, window, cx| {
         let state = row_state.lock();
         let find = row_panel.find.borrow().clone();
-        let reply = reply_markdown(index, &state, &row_panel, window, cx);
-        if reply.is_some() {
+        let markdown = row_markdown(index, &state, &row_panel, window, cx);
+        if markdown.is_some() {
             row_panel.markdown.highlight(index, find.as_ref(), cx);
         }
         let flash = match row_at(&state, index) {
@@ -61,7 +61,7 @@ pub(crate) fn render_panel(state: Arc<Mutex<PanelState>>, panel: PanelList, styl
         };
         let frame = RowFrame { window,
                                cmd_held,
-                               reply,
+                               markdown,
                                find,
                                flash };
         render_row(index,
@@ -92,12 +92,13 @@ pub(crate) fn render_panel(state: Arc<Mutex<PanelState>>, panel: PanelList, styl
 }
 
 /// What one row is drawn with beyond the panel state: the frame's window,
-/// the ⌘-hold signal, and an assistant reply's Markdown state.
+/// the ⌘-hold signal, and a reply's or an open summary's Markdown state.
 struct RowFrame<'a> {
     window:   &'a Window,
     cmd_held: bool,
-    /// Set only for an assistant reply - see [`reply_markdown`].
-    reply:    Option<Entity<TextViewState>>,
+    /// Set only for an assistant reply or an open context summary - see
+    /// [`row_markdown`].
+    markdown: Option<Entity<TextViewState>>,
     /// The open find (#251), if any.
     find:     Option<FindHighlight>,
     /// The highlight of a message just jumped to from the pin strip, keyed
@@ -105,19 +106,24 @@ struct RowFrame<'a> {
     flash:    Option<u64>,
 }
 
-/// The Markdown state for the row at `index`, when it is an assistant
-/// reply: owned by `panel` rather than by the element, so a reply that
-/// scrolls out of the laid-out band keeps its parsed height (#246).
-fn reply_markdown(index: usize, state: &PanelState, panel: &PanelList, window: &Window,
-                  cx: &mut App)
-                  -> Option<Entity<TextViewState>> {
+/// The Markdown state for the row at `index`, when it is an assistant reply
+/// or an open context summary: owned by `panel` rather than by the element,
+/// so a reply that scrolls out of the laid-out band keeps its parsed height
+/// (#246). A summary gets one only while open, so a collapsed one - the
+/// usual case, and it can run to pages - is never parsed for display (#663).
+fn row_markdown(index: usize, state: &PanelState, panel: &PanelList, window: &Window,
+                cx: &mut App)
+                -> Option<Entity<TextViewState>> {
     let Some(PanelRow::Message(message_index)) = row_at(state, index)
     else {
         return None;
     };
-    let PanelMessage::Assistant(text) = state.messages.get(message_index)?
-    else {
-        return None;
+    let text = match state.messages.get(message_index)? {
+        PanelMessage::Assistant(text) => text,
+        PanelMessage::ContextSummary(text) if state.is_context_summary_expanded(message_index) => {
+            text
+        }
+        _ => return None,
     };
     Some(panel.markdown
               .state(message_index, text, &panel.list, window, cx))
@@ -142,7 +148,7 @@ fn render_row(index: usize, state: &PanelState, style: &PanelStyle, list: &ListS
               -> gpui_kit::AnyElement {
     let RowFrame { window,
                    cmd_held,
-                   reply,
+                   markdown,
                    find,
                    flash, } = frame;
     let row = match row_at(state, index) {
@@ -170,7 +176,7 @@ fn render_row(index: usize, state: &PanelState, style: &PanelStyle, list: &ListS
                                              style,
                                              list,
                                              cmd_held,
-                                             reply,
+                                             markdown,
                                              find: find.as_ref() },
                                    message,
                                    callbacks)

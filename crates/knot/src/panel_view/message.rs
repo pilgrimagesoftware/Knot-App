@@ -75,10 +75,10 @@ pub(super) struct Message<'a> {
     /// `WorkspaceWindow::key_hints` - the same signal that drives the
     /// sidebar's own key hints (cmd-hold-timestamps).
     pub(super) cmd_held: bool,
-    /// The reply's Markdown state, owned by the pane's `PanelList` so it
-    /// outlives the row scrolling away (#246). `None` for anything that is
-    /// not an assistant reply.
-    pub(super) reply:    Option<Entity<TextViewState>>,
+    /// The reply's or the open summary's Markdown state, owned by the
+    /// pane's `PanelList` so it outlives the row scrolling away (#246).
+    /// `None` for anything else.
+    pub(super) markdown: Option<Entity<TextViewState>>,
     /// The open find, whose matches a prompt's text is drawn with (#251). A
     /// reply's are painted through its Markdown state instead.
     pub(super) find:     Option<&'a super::find::FindHighlight>,
@@ -115,7 +115,7 @@ pub(super) fn render_message(ctx: Message<'_>, message: &PanelMessage,
                   style,
                   list,
                   cmd_held,
-                  reply,
+                  markdown,
                   find, } = ctx;
     match message {
         // Right-aligned, tinted background - visually distinct from the
@@ -274,7 +274,7 @@ pub(super) fn render_message(ctx: Message<'_>, message: &PanelMessage,
                     div()
                         .w_full()
                         .min_w_0()
-                        .child(match &reply {
+                        .child(match &markdown {
                             Some(reply) => crate::markdown_view::markdown_view_for(
                                 reply,
                                 style.ui_font_family.clone(),
@@ -356,7 +356,8 @@ pub(super) fn render_message(ctx: Message<'_>, message: &PanelMessage,
             let row = ContextSummaryRow { text,
                                           index,
                                           expanded: state.is_context_summary_expanded(index),
-                                          on_toggle: callbacks.on_toggle_summary.clone() };
+                                          on_toggle: callbacks.on_toggle_summary.clone(),
+                                          markdown };
             render_context_summary(row, style).into_any_element()
         }
     }

@@ -1,5 +1,6 @@
-//! The Markdown state behind each assistant reply, kept for as long as the
-//! conversation is, rather than for as long as the row is on screen (#246).
+//! The Markdown state behind each assistant reply - and each opened context
+//! summary (#663) - kept for as long as the conversation is, rather than for
+//! as long as the row is on screen (#246).
 //!
 //! A `TextView` built from text keeps its parsed document in keyed element
 //! state, which GPUI drops on the first frame the element is not laid out.
@@ -150,16 +151,18 @@ impl MarkdownRows {
              });
     }
 
-    /// Scrolls the line holding `found` into view inside its reply, once
-    /// the reply is laid out. Nothing for a reply with no state yet, or a
-    /// match its rendered text does not have.
-    pub(crate) fn reveal(&self, found: FindMatch, find: &FindHighlight, cx: &mut App) {
+    /// Scrolls the line holding `found` into view inside its reply or
+    /// summary, once it is laid out, and says whether it could. It cannot
+    /// for a row with no state yet, or a match its rendered text does not
+    /// have - which is also what a document still parsing looks like, so the
+    /// caller may try again on a later frame.
+    pub(crate) fn reveal(&self, found: FindMatch, find: &FindHighlight, cx: &mut App) -> bool {
         let Some(state) = self.0
                               .borrow()
                               .get(&found.message)
                               .map(|row| row.state.clone())
         else {
-            return;
+            return false;
         };
         let text = state.read(cx).rendered_text();
         let Some(range) = find.query
@@ -167,12 +170,14 @@ impl MarkdownRows {
                               .into_iter()
                               .nth(found.nth)
         else {
-            return;
+            return false;
         };
         state.update(cx, |state, cx| {
-                 // Best effort, as `reveal_range` itself is.
+                 // Best effort, as `reveal_range` itself is: the range came
+                 // from the text just read, so only a toolkit change fails it.
                  let _ = state.reveal_range(range, cx);
              });
+        true
     }
 
     /// Brings the kept states in line with a conversation of `len`

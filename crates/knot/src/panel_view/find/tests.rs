@@ -128,3 +128,26 @@ fn a_match_inside_a_link_address_is_not_counted() {
                [FindMatch { message: 0,
                             nth:     0, }]);
 }
+
+/// A context summary is searched as it reads, collapsed or not (#663): its
+/// Markdown syntax does not match, and it takes its place in the order.
+#[test]
+fn a_context_summary_is_searched_as_it_reads() {
+    let messages =
+        vec![PanelMessage::ContextSummary("## gate\n\nthe **gate** passed, `#gate`".into()),
+             PanelMessage::User("and the gate now?".into())];
+
+    let found = conversation_matches(&messages,
+                                     &query("#", FindMode::Substring),
+                                     &mut super::PlainTexts::default());
+    assert_eq!(found,
+               [FindMatch { message: 0,
+                            nth:     0, }],
+               "the heading marker is syntax; the code span's `#` is text");
+
+    let found = conversation_matches(&messages,
+                                     &query("gate", FindMode::Substring),
+                                     &mut super::PlainTexts::default());
+    assert_eq!(found.iter().map(|found| found.message).collect::<Vec<_>>(),
+               [0, 0, 0, 1]);
+}

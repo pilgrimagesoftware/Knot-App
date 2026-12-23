@@ -10,17 +10,20 @@
 //!
 //! # Where matches are counted and where they are painted
 //!
-//! The prompts and replies a user reads are searched. Tool calls, shell runs
-//! and notices are not: they are cards, not conversation text.
+//! The prompts, replies and context summaries a user reads are searched. Tool
+//! calls, shell runs and notices are not: they are cards, not conversation
+//! text. A summary is searched collapsed too (#663): what came before a
+//! compaction is what a resumed session gets searched for, and the pane opens
+//! a collapsed summary when its match becomes the current one.
 //!
-//! A prompt is plain text, searched as typed. A reply is Markdown, and a
-//! highlight indexes the text it renders, which exists only for the replies
-//! laid out near the viewport (see `markdown_rows`). So a reply's matches are
-//! counted in that same text, worked out from its Markdown without laying it
-//! out (`find_text`), and painted by running the query over the laid-out
-//! view's rendered text: the *n*th counted match is the *n*th painted one,
-//! including where the source has a match the reader never sees, such as a
-//! link's address.
+//! A prompt is plain text, searched as typed. A reply or a summary is
+//! Markdown, and a highlight indexes the text it renders, which exists only
+//! for the ones laid out near the viewport (see `markdown_rows`). So their
+//! matches are counted in that same text, worked out from the Markdown
+//! without laying it out (`find_text`), and painted by running the query over
+//! the laid-out view's rendered text: the *n*th counted match is the *n*th
+//! painted one, including where the source has a match the reader never
+//! sees, such as a link's address.
 
 use std::ops::Range;
 use std::rc::Rc;
@@ -93,19 +96,23 @@ pub(crate) struct FindMatch {
 }
 
 /// The text find searches in `message`, or `None` for a message it skips.
+/// For a reply or a summary that is its Markdown source; the matches are
+/// counted in what the source renders (see [`conversation_matches`]).
 pub(crate) fn searched_text(message: &PanelMessage) -> Option<&str> {
     match message {
-        PanelMessage::User(text) | PanelMessage::Assistant(text) => Some(text),
+        PanelMessage::User(text)
+        | PanelMessage::Assistant(text)
+        | PanelMessage::ContextSummary(text) => Some(text),
         PanelMessage::ToolCall(_)
         | PanelMessage::Shell(_)
         | PanelMessage::Error(_)
-        | PanelMessage::Notice(_)
-        | PanelMessage::ContextSummary(_) => None,
+        | PanelMessage::Notice(_) => None,
     }
 }
 
 /// Every match of `query` across `messages`, in conversation order: in a
-/// prompt's text, and in the text a reply renders, which `texts` keeps.
+/// prompt's text, and in the text a reply or a summary renders, which
+/// `texts` keeps.
 pub(crate) fn conversation_matches(messages: &[PanelMessage], query: &FindQuery,
                                    texts: &mut PlainTexts)
                                    -> Vec<FindMatch> {
@@ -113,7 +120,9 @@ pub(crate) fn conversation_matches(messages: &[PanelMessage], query: &FindQuery,
     let mut found = Vec::new();
     for (message, item) in messages.iter().enumerate() {
         let text = match item {
-            PanelMessage::Assistant(source) => texts.get(message, source),
+            PanelMessage::Assistant(source) | PanelMessage::ContextSummary(source) => {
+                texts.get(message, source)
+            }
             other => match searched_text(other) {
                 Some(text) => text,
                 None => continue,
