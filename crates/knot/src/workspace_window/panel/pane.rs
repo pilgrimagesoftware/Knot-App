@@ -387,6 +387,9 @@ impl WorkspaceWindow {
                                              if frame.revealed {
                                                  self.stop_following(id);
                                              }
+                                             if let Some(index) = frame.expand {
+                                                 self.expand_context_summary(id, index);
+                                             }
                                              self.render_panel_find(id, frame.status, cx)
                                          });
                 v_flex()

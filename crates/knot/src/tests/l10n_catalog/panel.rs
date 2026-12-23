@@ -152,12 +152,15 @@ fn harness_notices_resolve_and_keep_their_summary() {
     assert!(finished.contains("Tests passed"), "{finished}");
 }
 
-/// A replayed context summary's toggle (#610): its label and both tooltips.
+/// A replayed context summary's toggle (#610): its label and both tooltips,
+/// and its copy control and the note it raises (#663).
 #[test]
 fn context_summary_labels_resolve() {
     for key in ["panel.context_summary.title",
                 "panel.context_summary.show",
-                "panel.context_summary.hide"]
+                "panel.context_summary.hide",
+                "panel.context_summary.copy",
+                "panel.context_summary.copied"]
     {
         let value = knot_core::l10n::t(key);
         assert_ne!(value, key, "{key} is missing from the catalog");

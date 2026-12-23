@@ -4,7 +4,6 @@
 use std::rc::Rc;
 
 use gpui_kit::ClickEvent;
-use gpui_kit::ClipboardItem;
 use gpui_kit::InteractiveElement;
 use gpui_kit::IntoElement;
 use gpui_kit::ListOffset;
@@ -14,14 +13,14 @@ use gpui_kit::Styled;
 use gpui_kit::assets::IconName;
 use gpui_kit::base::h_flex;
 use gpui_kit::component::Sizable;
-use gpui_kit::component::WindowExt;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::button::ButtonVariants;
-use gpui_kit::component::notification::Notification;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::px;
 
 use super::callbacks::PanelCallbacks;
+use super::copy_control::CopyControl;
+use super::copy_control::copy_control;
 use super::message::RESPONSE_HOVER_GROUP;
 
 /// The in-flight response's auto-scroll toggle, per the track toggle
@@ -99,18 +98,10 @@ pub(super) fn render_response_actions(actions: ResponseActions, list: &ListState
                .group_hover(RESPONSE_HOVER_GROUP, |style| style.visible())
         })
         .child(
-            Button::new(("panel-copy-response", index as u64))
-                .icon(IconName::Copy)
-                .tooltip(knot_core::l10n::t("panel.copy_response"))
-                .ghost()
-                .small()
-                .on_click(move |_: &ClickEvent, window, cx| {
-                    cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
-                    window.push_notification(
-                        Notification::info(knot_core::l10n::t("panel.copied_response")),
-                        cx,
-                    );
-                }),
+            copy_control(CopyControl { id: ("panel-copy-response", index as u64).into(),
+                                       tooltip_key: "panel.copy_response",
+                                       copied_key: "panel.copied_response",
+                                       text }).small(),
         )
         .child(
             Button::new(("panel-reply-response", index as u64))

@@ -179,3 +179,21 @@ fn toggling_a_message_that_is_not_a_summary_does_nothing() {
     assert!(!state.is_context_summary_expanded(0));
     assert!(!state.is_context_summary_expanded(7));
 }
+
+/// Find opens a summary to show a match in it (#663): an open one stays
+/// open, and anything that is not a summary is left alone.
+#[test]
+fn expanding_a_summary_opens_it_and_keeps_it_open() {
+    let mut state = PanelState::new();
+    state.messages
+         .push(PanelMessage::ContextSummary("the build was fixed".to_string()));
+    state.apply(user("fix the build"));
+
+    state.expand_context_summary(0);
+    state.expand_context_summary(0);
+    state.expand_context_summary(1);
+
+    assert!(state.is_context_summary_expanded(0),
+            "expanding twice leaves it open");
+    assert!(!state.is_context_summary_expanded(1));
+}

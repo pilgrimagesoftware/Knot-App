@@ -48,3 +48,42 @@ before or after it.
 - **WHEN** a replayed user message reads `why does it say "This session is
   being continued from a previous conversation"?`
 - **THEN** it is shown as the user's message
+
+### Requirement: An opened context summary can be selected and copied
+
+A shown context summary SHALL be rendered as Markdown, as a reply is, and its
+text SHALL be selectable. While it is shown, a copy control beside its line
+SHALL put the whole summary on the clipboard and say that it did.
+
+#### Scenario: Selecting part of the summary
+
+- **WHEN** the summary is shown and the user drags across its text
+- **THEN** the text dragged across is selected
+
+#### Scenario: Copying the summary
+
+- **WHEN** the summary is shown and the user activates its copy control
+- **THEN** the clipboard holds the summary, and a notice says it was copied
+
+### Requirement: Find searches context summaries
+
+The conversation's find SHALL search context summaries, collapsed or shown, as
+they read rather than as their Markdown is written. When a match inside a
+collapsed summary becomes the current match, the summary SHALL open, and the
+conversation SHALL scroll to the match. A summary find opened SHALL stay open
+after the find moves to another match or closes, as one the user opened does:
+closing it again is the user's choice, and closing it under them would move
+the conversation they are reading.
+
+#### Scenario: A match inside a collapsed context summary
+
+- **WHEN** a collapsed context summary holds `needle`, and the user types
+  `needle` in the find bar and steps to that match
+- **THEN** the match is counted, the summary opens, and the conversation
+  scrolls to the match
+
+#### Scenario: A summary find opened stays open
+
+- **WHEN** find has opened a summary to show a match, and the user steps to
+  a match outside it or closes the find bar
+- **THEN** the summary stays open

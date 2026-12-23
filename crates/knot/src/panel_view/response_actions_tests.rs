@@ -56,7 +56,7 @@ impl Render for ResponseProbe {
                                              style:    &style,
                                              list:     &self.list,
                                              cmd_held: false,
-                                             reply:    None,
+                                             markdown: None,
                                              find:     None, },
                                    &message,
                                    &PanelCallbacks::new(|_| {}, || {}, |_| {}, |_| {}, || {})))
