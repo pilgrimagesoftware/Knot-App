@@ -3,6 +3,9 @@ resolver = "2"
 members = ["crates/*"]
 
 [workspace.package]
+# One version for every crate: `cargo set-version` (Prepare Release) bumps it
+# here, and members inherit it with `version.workspace = true`.
+version = "1.49.0"
 edition = "2024"
 license = "AGPL-3.0-only"
 repository = "https://github.com/pilgrimagesoftware/Knot-App"
