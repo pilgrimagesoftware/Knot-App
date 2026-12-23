@@ -1,6 +1,9 @@
 
 ## 1.49.0 - 2026-12-23
 
+
+## 1.49.0 - 2026-12-23
+
 ### Added
 - Add Warp to the Open In menu
 - Collapse a resumed session's context summary
