@@ -64,15 +64,21 @@ impl Settings {
     ///
     /// # Errors
     ///
-    /// When the bench document cannot be written; the change is then kept in
-    /// memory only.
+    /// When the bench document cannot be written. The entry then keeps its old
+    /// folder in memory too, so a later deploy cannot start from a folder the
+    /// bench never recorded (#664).
     pub fn set_bench_agent_folder(&mut self, id: Uuid, folder: impl Into<String>) -> Result<bool> {
-        let Some(entry) = self.bench_agents.iter_mut().find(|b| b.id == id)
+        let Some(index) = self.bench_agents.iter().position(|b| b.id == id)
         else {
             return Ok(false);
         };
-        entry.folder = folder.into();
-        self.persist_bench()?;
+        // The document is written from `bench_agents`, so the new folder has to
+        // be in place for the write; a failed write puts the old one back.
+        let previous = std::mem::replace(&mut self.bench_agents[index].folder, folder.into());
+        if let Err(error) = self.persist_bench() {
+            self.bench_agents[index].folder = previous;
+            return Err(error);
+        }
         Ok(true)
     }
 }

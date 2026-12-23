@@ -15,8 +15,7 @@ use crate::consts::SCHEDULE_RECENT_ACTIVITY;
 pub const GRACE: SignedDuration = SignedDuration::from_mins(10);
 
 /// When a tick happens, and since when Knot has been running on an awake
-/// computer
-/// to see runs come due.
+/// computer to see runs come due.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Clock {
     /// The time of the tick.
