@@ -24,7 +24,8 @@
 - [x] 3.1 Search context summaries, collapsed too, in the text they render.
       Verify with `panel_view/find/tests.rs`.
 - [x] 3.2 Open a collapsed summary when its match becomes current, and scroll
-      to the match once its Markdown has parsed. Verify with
+      to the match once its Markdown has parsed, a summary over 4 KiB too.
+      It stays open once the find moves on. Verify with
       `workspace_window/panel/find_bar/tests.rs` and `tests/replay.rs`.
 - [x] 3.3 Draw the opened summary as selectable Markdown, with a copy control.
       Verify with `panel_view/tests/context_summary.rs` and
