@@ -178,6 +178,21 @@ fn open_app_menu_opens_the_dropdown(cx: &mut TestAppContext) {
                "Settings reached the window's root handler");
 }
 
+/// F10's action again closes the dropdown: the keys that chose Settings
+/// above then have no menu to walk.
+#[gpui_kit::test]
+fn open_app_menu_again_closes_the_dropdown(cx: &mut TestAppContext) {
+    let (dispatched, mut cx) = open(cx, false);
+
+    cx.dispatch_action(OpenAppMenu);
+    cx.run_until_parked();
+    cx.dispatch_action(OpenAppMenu);
+    cx.run_until_parked();
+    choose_first_enabled_item(&mut cx);
+
+    assert_eq!(dispatched.get(), 0, "the dropdown stayed open");
+}
+
 /// Off macOS, F10 itself is bound, and opens the title bar's menu.
 #[cfg(not(target_os = "macos"))]
 #[gpui_kit::test]

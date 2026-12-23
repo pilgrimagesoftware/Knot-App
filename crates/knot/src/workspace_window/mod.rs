@@ -10,6 +10,8 @@ mod agent_info;
 mod agent_row;
 mod agents;
 #[cfg(test)]
+mod app_menu_terminal_tests;
+#[cfg(test)]
 mod app_menu_tests;
 pub(crate) mod artifact_panel;
 mod autopilot;

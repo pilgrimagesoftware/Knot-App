@@ -702,9 +702,15 @@ question macOS asks before drawing a menu item enabled.
 #### Scenario: F10 opens the menus
 
 - **WHEN** the user presses F10 in a workspace window or the workspace manager
-  on Windows or Linux, wherever focus is in it
+  on Windows or Linux, wherever focus is in it, except a focused terminal pane
 - **THEN** the menu button's dropdown opens, with the arrow keys moving through
   it, and F10 again closes it
+
+#### Scenario: F10 in a focused terminal pane
+
+- **WHEN** the user presses F10 while a terminal pane has focus
+- **THEN** the terminal passes the key to its program, as htop and mc expect,
+  and the menu does not open
 
 F10 SHALL be a fixed binding off macOS only. A lone Alt, the other
 convention, needs a modifier-only binding, which gpui does not have.

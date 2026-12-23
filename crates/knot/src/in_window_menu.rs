@@ -192,6 +192,12 @@ fn build_menu(menu: PopupMenu, action_context: Option<&FocusHandle>, window: &mu
 /// gpui refuses the nested update and that half answers for the app-wide
 /// handlers alone. The window half is asked here directly instead, from the
 /// right focus.
+///
+/// That refusal is what this relies on. If the OS-active window were a
+/// different Knot window when the menu is built, the update would succeed
+/// and the app-wide half would also answer for that other window's
+/// handlers. A menu opened by a click or F10 is built in the active window,
+/// so this does not arise in practice.
 pub(crate) fn is_item_available(action: &dyn Action, action_context: Option<&FocusHandle>,
                                 window: &Window, cx: &mut App)
                                 -> bool {
