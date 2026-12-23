@@ -170,6 +170,9 @@ pub(crate) struct WorkspaceWindow {
     /// path, and leaves them there once a pane takes focus, since the root
     /// is that pane's ancestor.
     pub(super) root_focus:                       gpui_kit::FocusHandle,
+    /// The title bar's application-menu button off macOS, which F10 opens
+    /// (#664).
+    pub(super) app_menu:                         crate::in_window_menu::AppMenuButton,
     /// Whether ⌘ is held, and the sidebar's key hints once it has been held
     /// long enough (`agent-list-ui`).
     pub(super) key_hints:                        super::key_hints::KeyHintHold,

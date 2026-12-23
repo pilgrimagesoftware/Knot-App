@@ -28,6 +28,7 @@ use crate::app_bootstrap::PanelPermissionAllow;
 use crate::app_bootstrap::PanelPermissionAllowAlways;
 use crate::app_bootstrap::PanelPermissionDeny;
 use crate::app_bootstrap::Quit;
+use crate::in_window_menu::OpenAppMenu;
 use crate::keymap::Chord;
 
 /// A fixed binding and the l10n key of what it does.
@@ -101,6 +102,13 @@ pub(crate) fn fixed_bindings() -> Vec<FixedBinding> {
                        // The reference's Find File… key (#5).
                        fixed(KeyBinding::new("cmd-shift-f", crate::app_bootstrap::FindFile, None),
                              "menu.edit.find_file"),];
+    // Off macOS, F10 opens the window's application menu (#664), the key
+    // Windows and Linux use to reach a menu bar. A lone Alt is the other
+    // convention, but gpui has no modifier-only bindings.
+    if !crate::in_window_menu::NATIVE_APP_MENUS {
+        out.push(fixed(KeyBinding::new("f10", OpenAppMenu, None),
+                       "keymap.fixed.open_app_menu"));
+    }
     // The Agents menu's keys keep their definition beside the menu; see
     // `agent_menu::agent_menu_key_bindings`.
     out.extend(agent_menu_key_bindings().into_iter().map(|binding| {

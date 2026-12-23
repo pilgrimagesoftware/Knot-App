@@ -26,6 +26,7 @@ use crate::app_bootstrap::PanelOpenPermissionSelector;
 use crate::app_bootstrap::PanelPermissionAllow;
 use crate::app_bootstrap::PanelPermissionAllowAlways;
 use crate::app_bootstrap::PanelPermissionDeny;
+use crate::in_window_menu::OpenAppMenu;
 use crate::workspace_window::SidebarMenuTargets;
 use crate::workspace_window::WorkspaceViewMode;
 use crate::workspace_window::WorkspaceWindow;
@@ -127,6 +128,9 @@ impl Render for WorkspaceWindow {
             }))
             .capture_key_down(cx.listener(|view, event, _, cx| view.key_hints_key_down(event, cx)))
             .track_focus(&self.root_focus)
+            .on_action(cx.listener(|view, _: &OpenAppMenu, window, cx| {
+                view.app_menu.open(window, cx);
+            }))
             .on_action(cx.listener(|view, _: &PanelPermissionAllow, _, cx| {
                 view.answer_selected_permission(knot_acp::PermissionDecision::Allow);
                 cx.notify();
