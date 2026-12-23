@@ -169,6 +169,8 @@ panel:
     title: "Earlier conversation summarized"
     show: "Show summary"
     hide: "Hide summary"
+    copy: "Copy summary"
+    copied: "Copied summary to clipboard"
   error_registration: "The agent could not be registered: %{error}"
   error_answer: "The agent could not answer: %{error}"
   turn_stopped_max_tokens: "Turn stopped: the model reached its output token limit."

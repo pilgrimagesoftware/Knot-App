@@ -28,6 +28,9 @@ doesn't advertise it, so the summary arrives as an ordinary
   disclosure button opens it to the text and closes it again. The button is a
   tab stop, and Enter or Space toggles it.
 - Opened summaries are stored by message index, the same way pins are.
+- Find searches summaries, collapsed ones too, and opens one when its match
+  becomes current (#663). The opened summary is drawn as Markdown, can be
+  selected like a reply, and has a copy control like a prompt.
 
 Advertising `session.compaction` and rendering `compaction_update` is a larger
 change (live compaction progress as well as replay). It is out of scope.

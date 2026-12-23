@@ -1,7 +1,7 @@
 {
   "expect_used": 97,
   "let_underscore_must_use": 145,
-  "pedantic": 1484,
+  "pedantic": 1483,
   "print_stderr": 133,
   "print_stdout": 16,
   "unwrap_used": 81
