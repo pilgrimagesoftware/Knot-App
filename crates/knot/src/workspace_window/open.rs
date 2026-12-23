@@ -243,6 +243,7 @@ impl WorkspaceWindow {
                         .expect("failed to start terminal session runtime"),
                     sidebar_resize,
                     root_focus: cx.focus_handle(),
+                    app_menu: crate::in_window_menu::AppMenuButton::new(cx),
                     key_hints: Default::default(),
                     shift_held: false,
                     terminal_font: TerminalFont::default(),

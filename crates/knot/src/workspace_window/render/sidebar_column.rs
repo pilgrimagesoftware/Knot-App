@@ -67,8 +67,8 @@ impl WorkspaceWindow {
                                       .gap_2()
                                       .items_center()
                                       .child(div().flex_shrink_0().child(app_titlebar_icon()))
-                                      .children(crate::in_window_menu::menu_button("workspace-app-menu",
-                                                                                   Some(self.root_focus.clone())))
+                                      .children(self.app_menu.render("workspace-app-menu",
+                                                                     Some(self.root_focus.clone())))
                                       .when(!compact, |row| {
                                           // `min_w_0` as well as `flex_1`: a
                                           // flex child keeps `min-width:
