@@ -5,6 +5,14 @@
 /// than stalling every keystroke.
 pub(crate) const FIND_REGEX_SIZE_LIMIT: usize = 1 << 20;
 
+/// Frames a find keeps trying to scroll to a match inside a reply or a
+/// context summary whose Markdown is still being parsed (#663). One just
+/// opened or laid out for the first time, over `TextView`'s 4 KiB
+/// synchronous limit, parses on a background task and renders no text until
+/// it lands; about a second at 60 Hz covers that, and a find that never sees
+/// the text gives up instead of polling for ever.
+pub(crate) const FIND_REVEAL_FRAMES: usize = 60;
+
 /// Matches the file finder and `@` ranking keep (#5): the reference's
 /// `maxResults`.
 pub(crate) const FUZZY_MAX_RESULTS: usize = 50;

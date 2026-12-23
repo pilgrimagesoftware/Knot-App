@@ -44,6 +44,7 @@ use super::drag::drop_line as drop_line_element;
 use super::drag::drop_line_edge;
 use crate::app_support::app_titlebar_icon;
 use crate::command_center::CommandCenterWindow;
+use crate::in_window_menu::OpenAppMenu;
 use crate::workspace_manager::WorkspaceDrag;
 use crate::workspace_manager::WorkspaceDragPreview;
 use crate::workspace_manager::WorkspaceManager;
@@ -202,7 +203,11 @@ impl WorkspaceManager {
 }
 
 impl Render for WorkspaceManager {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // Never focus nowhere: see `root_focus`.
+        if window.focused(cx).is_none() {
+            window.focus(&self.root_focus.clone(), cx);
+        }
         // One lock for both reads: the current workspace was being re-read
         // per row, taking the store lock once per workspace in the middle of
         // building the element tree.
@@ -229,6 +234,10 @@ impl Render for WorkspaceManager {
 
         v_flex()
             .size_full()
+            .track_focus(&self.root_focus)
+            .on_action(cx.listener(|view, _: &OpenAppMenu, window, cx| {
+                view.app_menu.open(window, cx);
+            }))
             .bg(cx.theme().background)
             .child(
                 TitleBar::new()
@@ -238,6 +247,10 @@ impl Render for WorkspaceManager {
                             .gap_2()
                             .items_center()
                             .child(app_titlebar_icon())
+                            // No action context: the manager registers no
+                            // handlers of its own, so every item it can
+                            // offer is app-wide.
+                            .children(self.app_menu.render("workspace-manager-app-menu", None))
                             .child(knot_core::l10n::t("workspace_manager.title")),
                     ),
             )

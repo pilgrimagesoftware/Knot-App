@@ -40,6 +40,8 @@ pub(crate) struct PanelCallbacks {
     pub(crate) on_toggle_pin:          Rc<dyn Fn(usize)>,
     /// Recalls the prompt whose turn is running, by its index (#561).
     pub(crate) on_recall:              RecallCallback,
+    /// Opens or closes one context summary, by its index (#610).
+    pub(crate) on_toggle_summary:      Rc<dyn Fn(usize)>,
     /// The question card's controls, when the window lends them.
     pub(crate) question:               Option<super::question_card::QuestionHooks>,
 }
@@ -61,6 +63,7 @@ impl PanelCallbacks {
                on_reply:               Rc::new(|_, _, _| {}),
                on_toggle_pin:          Rc::new(|_| {}),
                on_recall:              Rc::new(|_, _, _| {}),
+               on_toggle_summary:      Rc::new(|_| {}),
                question:               None, }
     }
 
@@ -110,6 +113,13 @@ impl PanelCallbacks {
                               on_recall: impl Fn(usize, &mut Window, &mut App) + 'static)
                               -> Self {
         self.on_recall = Rc::new(on_recall);
+        self
+    }
+
+    /// Adds the context summary's open/close control (#610). A no-op by
+    /// default, for the reason given on [`Self::with_shell`].
+    pub(crate) fn with_context_summary(mut self, on_toggle: impl Fn(usize) + 'static) -> Self {
+        self.on_toggle_summary = Rc::new(on_toggle);
         self
     }
 }

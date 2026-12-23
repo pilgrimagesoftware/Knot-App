@@ -38,6 +38,9 @@ mod menus;
 
 pub(crate) use actions::*;
 pub(crate) use mcp_server::start_mcp_server;
+// Built here for `set_app_menus`; re-exported for the in-window menu tests.
+#[cfg(test)]
+pub(crate) use menus::app_menus;
 pub(crate) use menus::set_app_menus;
 
 /// What [`open_workspace_manager`] needs to build the window, grouped so it
@@ -187,12 +190,15 @@ fn open_manager_window(store: Arc<Mutex<knot_agents::AgentStore>>,
                                                       }
                                                   });
                                  WorkspaceManager { store,
-                                                    messages,
-                                                    name_input,
-                                                    workspace_dialog_id: None,
-                                                    error: None,
-                                                    _name_subscription: name_subscription,
-                                                    drag: Default::default() }
+                                             messages,
+                                             name_input,
+                                             workspace_dialog_id: None,
+                                             error: None,
+                                             _name_subscription: name_subscription,
+                                             drag: Default::default(),
+                                             root_focus: cx.focus_handle(),
+                                             app_menu:
+                                                 crate::in_window_menu::AppMenuButton::new(cx) }
                              });
                 cx.new(|cx| Root::new(view, window, cx))
             }) {

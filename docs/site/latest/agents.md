@@ -171,8 +171,8 @@ the way Restart Agent does when the conversation is kept. If the destination's w
 agent appears there immediately; if not, it starts the next time that workspace is opened. A turn
 in progress when the agent moves is interrupted.
 
-Open In… opens the agent's folder in VS Code, Zed, Xcode, Finder or Terminal; an application that is
-not installed fails quietly. Zed is opened through the command-line tool inside `Zed.app`, so the
+Open In… opens the agent's folder in VS Code, Zed, Xcode, Finder, Ghostty or Warp; an application
+that is not installed fails quietly. Ghostty falls back to Terminal.app if it isn't installed. Zed is opened through the command-line tool inside `Zed.app`, so the
 folder opens in a new Zed window whether or not Zed is running, and without the `zed` shell command
 installed. If that tool is missing, Knot asks macOS to open the folder in Zed instead.
 
@@ -267,6 +267,12 @@ The card counts the subagent's tool calls under its header (`5 tool calls · 3 c
 open it to see them in order, with any text the subagent wrote between them, each call a card you
 can open on its own. Knot reads this from Claude Code; an agent that doesn't say which calls are a
 subagent's shows them in the conversation as before.
+
+When you resume a Claude agent whose conversation ran out of context, the summary Claude Code wrote
+of the earlier part shows as one collapsed line, "Earlier conversation summarized", where it was
+written. Click the line, or Tab to it and press Enter or Space, to read the summary; do it again to
+hide it. An open summary can be selected like a reply, and the copy button beside its line copies
+all of it.
 
 An active turn shows a turn-in-progress indicator as the conversation's last row,
 below any permission prompt. Beside it, the turn's running time and roughly how many tokens it has
@@ -412,7 +418,9 @@ every match is highlighted; the bar shows which match you are on, like `2 of 5`.
 Shift-Return, or the arrow buttons, step to the next and previous match and scroll the
 conversation to it. The `.*` button switches to regular expressions (for example `v\d+\.\d+`);
 add `(?-i)` to a pattern to match case. Replies are searched as they read, so a link's address and
-Markdown formatting don't match. Tool calls, shell output and notices are not searched.
+Markdown formatting don't match. A resumed conversation's summary of its earlier part is searched
+too, even collapsed: stepping to a match inside it opens it. Tool calls, shell output and notices
+are not searched.
 Escape closes the bar and puts you back in the composer.
 
 ### Inserting a saved prompt

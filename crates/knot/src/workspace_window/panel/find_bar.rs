@@ -1,7 +1,8 @@
 //! The conversation's find bar (#251): ⌘F opens it above an agent's
 //! conversation, and it finds what is typed - as text, or as a regular
-//! expression - across the prompts and replies, highlights every match and
-//! steps between them.
+//! expression - across the prompts, replies and context summaries,
+//! highlights every match and steps between them. A match in a collapsed
+//! summary opens it when it becomes current (#663).
 //!
 //! Contract: `openspec/specs/acp-panel-ui/spec.md`, "Finding text in the
 //! conversation".
@@ -41,7 +42,9 @@ use gpui_kit::px;
 use gpui_kit::rgb;
 use uuid::Uuid;
 
-use crate::consts::{FIND_CURRENT_ALPHA, FIND_CURRENT_COLOR, FIND_MATCH_ALPHA, FIND_MATCH_COLOR};
+use crate::consts::{
+    FIND_CURRENT_ALPHA, FIND_CURRENT_COLOR, FIND_MATCH_ALPHA, FIND_MATCH_COLOR, FIND_REVEAL_FRAMES,
+};
 use crate::panel_state::PanelState;
 use crate::panel_view::{
     FindColors, FindHighlight, FindMatch, FindMode, FindQuery, PanelList, PlainTexts,
@@ -110,6 +113,10 @@ pub(in crate::workspace_window) struct FindFrame {
     /// locks the conversation's state, which the caller holds while this
     /// runs.
     pub(in crate::workspace_window) revealed: bool,
+    /// The collapsed context summary the current match was just found in,
+    /// which the caller opens before the list draws (#663) - reported for
+    /// the same reason as `revealed`.
+    pub(in crate::workspace_window) expand:   Option<usize>,
 }
 
 /// What the bar shows beside the field.
@@ -242,7 +249,8 @@ impl WorkspaceWindow {
                 Query::Empty | Query::Ready(_) => FindStatus::Empty,
             };
             return Some(FindFrame { status,
-                                    revealed: false });
+                                    revealed: false,
+                                    expand: None });
         };
         let searched = Searched::of(state, find.generation);
         if find.searched != Some(searched) {
@@ -267,7 +275,9 @@ impl WorkspaceWindow {
                                         current,
                                         colors: find_colors() };
         let revealed = std::mem::take(&mut find.reveal) && current.is_some();
+        let mut expand = None;
         if revealed && let Some(found) = current {
+            expand = collapsed_summary(state, found.message);
             reveal_match(panel, found, &highlight, window);
         }
         *panel.find.borrow_mut() = Some(highlight);
@@ -276,7 +286,20 @@ impl WorkspaceWindow {
                                          total:   find.matches.len(), },
             None => FindStatus::NoMatches,
         };
-        Some(FindFrame { status, revealed })
+        Some(FindFrame { status,
+                         revealed,
+                         expand })
+    }
+
+    /// Opens the context summary at message `index` in `id`'s conversation,
+    /// to show the match find just found in it (#663). Not while the
+    /// conversation's state is locked: this locks it.
+    pub(in crate::workspace_window) fn expand_context_summary(&self, id: Uuid, index: usize) {
+        if let Some(slot) = self.panel_sessions.get(&id)
+           && let crate::panel_session::PanelSessionSlot::Ready(handle) = &*slot.lock()
+        {
+            handle.expand_context_summary(index);
+        }
     }
 
     /// Stops `id`'s conversation following new output, so it stays on the
@@ -417,16 +440,51 @@ fn find_colors() -> FindColors {
                  current: gpui_kit::Hsla::from(rgb(FIND_CURRENT_COLOR)).opacity(FIND_CURRENT_ALPHA), }
 }
 
+/// `index`, when it is a context summary drawn collapsed: one a match was
+/// found in has to open before the match can be seen (#663).
+fn collapsed_summary(state: &PanelState, index: usize) -> Option<usize> {
+    let summary = matches!(state.messages.get(index),
+                           Some(crate::panel_state::PanelMessage::ContextSummary(_)));
+    (summary && !state.is_context_summary_expanded(index)).then_some(index)
+}
+
 /// Scrolls the conversation to `found`'s message, then - once that row is
-/// laid out - to the line inside a reply that holds it.
+/// laid out - to the line inside a reply or a summary that holds it.
 fn reveal_match(panel: &PanelList, found: FindMatch, highlight: &FindHighlight,
                 window: &mut Window) {
     panel.list
          .scroll_to(ListOffset { item_ix:        found.message,
                                  offset_in_item: px(0.), });
-    let markdown = panel.markdown.clone();
-    let highlight = highlight.clone();
-    window.on_next_frame(move |_, cx| markdown.reveal(found, &highlight, cx));
+    reveal_when_rendered(panel.clone(),
+                         found,
+                         highlight.clone(),
+                         FIND_REVEAL_FRAMES,
+                         window);
+}
+
+/// Scrolls to the line holding `found` on the next frame, and on each one
+/// after while its Markdown has no text to find it in yet - a summary just
+/// opened, or a long reply laid out for the first time, parses on a
+/// background task - for at most `frames` frames. Stops as soon as the find
+/// has moved on to another match or query, so a late parse cannot pull the
+/// conversation back.
+fn reveal_when_rendered(panel: PanelList, found: FindMatch, highlight: FindHighlight,
+                        frames: usize, window: &mut Window) {
+    window.on_next_frame(move |window, cx| {
+              let still_current =
+                  panel.find
+                       .borrow()
+                       .as_ref()
+                       .is_some_and(|find| {
+                           find.generation == highlight.generation && find.current == Some(found)
+                       });
+              if still_current
+                 && !panel.markdown.reveal(found, &highlight, cx)
+                 && let Some(frames) = frames.checked_sub(1)
+              {
+                  reveal_when_rendered(panel, found, highlight, frames, window);
+              }
+          });
 }
 
 #[cfg(test)]

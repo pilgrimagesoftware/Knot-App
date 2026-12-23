@@ -55,4 +55,30 @@ impl Settings {
         entry.startup_prompt = startup_prompt;
         self.persist_bench()
     }
+
+    /// Point bench entry `id` at `folder`: the way back for an entry whose
+    /// folder was moved or deleted (#611). Answers whether the entry was
+    /// there: an unknown id - one removed elsewhere while its toast was open -
+    /// changes nothing, writes nothing and answers `false`, so the caller does
+    /// not deploy from an entry that is gone.
+    ///
+    /// # Errors
+    ///
+    /// When the bench document cannot be written. The entry then keeps its old
+    /// folder in memory too, so these settings never hold a folder their bench
+    /// document does not (#664).
+    pub fn set_bench_agent_folder(&mut self, id: Uuid, folder: impl Into<String>) -> Result<bool> {
+        let Some(index) = self.bench_agents.iter().position(|b| b.id == id)
+        else {
+            return Ok(false);
+        };
+        // The document is written from `bench_agents`, so the new folder has to
+        // be in place for the write; a failed write puts the old one back.
+        let previous = std::mem::replace(&mut self.bench_agents[index].folder, folder.into());
+        if let Err(error) = self.persist_bench() {
+            self.bench_agents[index].folder = previous;
+            return Err(error);
+        }
+        Ok(true)
+    }
 }

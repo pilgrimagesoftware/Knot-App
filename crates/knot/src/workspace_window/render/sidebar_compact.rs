@@ -29,20 +29,22 @@ use crate::workspace_window::key_hints::with_key_hint;
 /// [`super::sidebar`] owns.
 pub(crate) struct CompactAgentRow {
     /// The agent, which keys its state dot.
-    pub id:            uuid::Uuid,
+    pub id:             uuid::Uuid,
     /// Already clamped to a single grapheme by the caller.
-    pub avatar:        String,
+    pub avatar:         String,
     /// What its dot shows, not running included (#559).
-    pub state:         crate::app_state::ShownState,
+    pub state:          crate::app_state::ShownState,
     /// When the agent last went idle, for the dot's tooltip.
-    pub idle_since:    Option<std::time::SystemTime>,
+    pub idle_since:     Option<std::time::SystemTime>,
     /// Why the agent is waiting on the user, for the dot's tooltip.
-    pub input_reason:  Option<String>,
+    pub input_reason:   Option<String>,
     /// The usage limit that stopped it, for the dot's tooltip.
-    pub session_limit: Option<knot_agents::SessionLimit>,
-    pub is_shell:      bool,
+    pub session_limit:  Option<knot_agents::SessionLimit>,
+    pub is_shell:       bool,
+    /// Git in its folder waits on the trust banner (#605).
+    pub awaiting_trust: bool,
     /// The row's key hint while ⌘ is held (`key_hints`).
-    pub hint:          Option<String>,
+    pub hint:           Option<String>,
 }
 
 /// What a compact row's tooltip is built from (#253): with the name and the
@@ -98,6 +100,7 @@ pub(crate) fn compact_agent_row_body(row: CompactAgentRow, cx: &gpui_kit::App) -
                           input_reason,
                           session_limit,
                           is_shell,
+                          awaiting_trust,
                           hint, } = row;
     let dot = (!is_shell).then(|| {
                              status_dot(id,
@@ -123,7 +126,16 @@ pub(crate) fn compact_agent_row_body(row: CompactAgentRow, cx: &gpui_kit::App) -
                     .justify_center()
                     .text_2xl()
                     .child(avatar)
-                    .children(dot);
+                    .children(dot)
+                    // On the corner opposite the dot, so neither hides the
+                    // other.
+                    .children(awaiting_trust.then(|| {
+                                                super::trust_banner::trust_attention_marker(id,
+                                                                                            cx)
+                                                    .absolute()
+                                                    .top_0()
+                                                    .right_0()
+                                            }));
     // The hint goes on a box around the tile rather than on the tile, which
     // clips to its bounds and would cut the badge off.
     let framed = with_key_hint(div().relative().child(tile), hint.as_deref(), true, cx);

@@ -5,6 +5,7 @@
 //! so nothing launches; its conversation is written straight into the
 //! connected fake session's state.
 
+use std::fmt::Write as _;
 use std::sync::Arc;
 
 use gpui_kit::Entity;
@@ -102,14 +103,7 @@ impl Fixture {
     }
 
     fn search(&mut self, query: &str) {
-        let agent = self.agent;
-        let input = self.view
-                        .read_with(&self.window, |view, _| view.panel_find_input(agent))
-                        .expect("the find bar is open");
-        let query = query.to_owned();
-        input.update_in(&mut self.window, |state, window, cx| {
-                 state.set_value(query, window, cx)
-             });
+        self.type_query(query);
         self.window.run_until_parked();
     }
 
@@ -136,6 +130,47 @@ impl Fixture {
         self.view.read_with(&self.window, |view, _| {
                      view.panel_lists[&agent].list.logical_scroll_top().item_ix
                  })
+    }
+
+    fn summary_expanded(&mut self, index: usize) -> bool {
+        let agent = self.agent;
+        self.view.read_with(&self.window, |view, _| {
+                     view.panel_sessions.get(&agent).is_some_and(|slot| {
+                         matches!(&*slot.lock(), PanelSessionSlot::Ready(handle)
+                                  if handle.state().lock().is_context_summary_expanded(index))
+                     })
+                 })
+    }
+
+    /// Types `query` into the find field without letting background work
+    /// run, so a parse it starts has not landed yet.
+    fn type_query(&mut self, query: &str) {
+        let agent = self.agent;
+        let input = self.view
+                        .read_with(&self.window, |view, _| view.panel_find_input(agent))
+                        .expect("the find bar is open");
+        let query = query.to_owned();
+        input.update_in(&mut self.window, |state, window, cx| {
+                 state.set_value(query, window, cx);
+             });
+    }
+
+    /// Delivers one frame: tests have no frame loop, so callbacks waiting on
+    /// the next frame run only when asked. Whether any ran.
+    fn next_frame(&mut self) -> bool {
+        self.window.update(gpui_kit::Window::simulate_next_frame) > 0
+    }
+
+    /// Lets background work land and delivers frames until nothing waits
+    /// on one, or `FIND_REVEAL_FRAMES` have gone by.
+    fn settle(&mut self) {
+        for _ in 0..crate::consts::FIND_REVEAL_FRAMES {
+            self.window.run_until_parked();
+            if !self.next_frame() {
+                break;
+            }
+        }
+        self.window.run_until_parked();
     }
 
     fn toggle_regex(&mut self) {
@@ -241,6 +276,96 @@ fn stepping_takes_the_conversation_to_the_match(cx: &mut TestAppContext) {
     fixture.press("enter");
 
     assert_eq!(fixture.top_message(), target);
+}
+
+/// A match inside a collapsed context summary is found, and stepping to it
+/// opens the summary and takes the conversation there (#663).
+#[gpui_kit::test]
+fn a_match_in_a_collapsed_summary_opens_it(cx: &mut TestAppContext) {
+    let mut messages: Vec<PanelMessage> =
+        (0..60).map(|n| PanelMessage::User(format!("filler {n}")))
+               .collect();
+    messages[0] = PanelMessage::ContextSummary("## Earlier\n\nThe **needle** was in the \
+                                                 summary."
+                                                          .into());
+    messages[59] = PanelMessage::User("needle in a prompt".into());
+    let mut fixture = window_with(cx, messages);
+    assert!(!fixture.summary_expanded(0));
+
+    fixture.press("cmd-f");
+    fixture.search("needle");
+    assert_eq!(fixture.position().map(|(_, total)| total),
+               Some(2),
+               "the collapsed summary's match is counted");
+    if fixture.position() != Some((Some(1), 2)) {
+        fixture.press("enter");
+    }
+
+    assert_eq!(fixture.position(), Some((Some(1), 2)));
+    assert!(fixture.summary_expanded(0), "the summary opened");
+    assert_eq!(fixture.top_message(), 0);
+    assert!(fixture.window
+                   .debug_bounds("panel-context-summary-text-0")
+                   .is_some(),
+            "and its text is drawn");
+
+    // "A summary find opened stays open".
+    fixture.press("enter");
+    assert_eq!(fixture.position(), Some((Some(2), 2)));
+    assert!(fixture.summary_expanded(0), "stepping on leaves it open");
+    fixture.press("escape");
+    assert!(fixture.summary_expanded(0),
+            "closing the find leaves it open");
+}
+
+/// A summary past `TextView`'s 4 KiB synchronous limit, with "needle" only
+/// in its last paragraph: opened, it renders no text until a background
+/// parse lands, and the match is below the first screen.
+fn long_summary() -> String {
+    let mut summary = String::new();
+    for paragraph in 0..40 {
+        writeln!(summary,
+                 "Paragraph {paragraph}: {}\n",
+                 "what the agent did before the context was compacted. ".repeat(3))
+            .expect("writing to a String cannot fail");
+    }
+    summary.push_str("The **needle** is at the end.");
+    assert!(summary.len() > 4 * 1024,
+            "the summary has to parse on a background task to exercise the retry");
+    summary
+}
+
+/// The scroll inside row 0: how far into the summary the conversation is.
+fn offset_into_first_row(fixture: &mut Fixture) -> f32 {
+    let agent = fixture.agent;
+    fixture.view.read_with(&fixture.window, |view, _| {
+                    let top = view.panel_lists[&agent].list.logical_scroll_top();
+                    assert_eq!(top.item_ix, 0, "the conversation is at the summary");
+                    f32::from(top.offset_in_item)
+                })
+}
+
+/// Stepping to a match deep in a long collapsed summary opens it and, once
+/// the parse lands, scrolls inside it to the match (#663) - the first frame
+/// after opening has no text to find it in.
+#[gpui_kit::test]
+fn a_match_deep_in_a_long_summary_is_scrolled_to(cx: &mut TestAppContext) {
+    let mut messages: Vec<PanelMessage> =
+        (0..60).map(|n| PanelMessage::User(format!("filler {n}")))
+               .collect();
+    messages[0] = PanelMessage::ContextSummary(long_summary());
+    let mut fixture = window_with(cx, messages);
+    fixture.press("cmd-f");
+
+    // The first frame after the summary opens comes before its parse lands.
+    fixture.type_query("needle");
+    fixture.next_frame();
+    fixture.settle();
+
+    assert_eq!(fixture.position(), Some((Some(1), 1)));
+    assert!(fixture.summary_expanded(0));
+    assert!(offset_into_first_row(&mut fixture) > 0.,
+            "the view scrolled into the summary, to its last paragraph");
 }
 
 /// Esc closes the bar and gives the composer its focus back.

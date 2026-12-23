@@ -253,6 +253,22 @@ fn a_working_agent_is_still_held_past_the_grace(cx: &mut TestAppContext) {
     }
 }
 
+/// #625: an agent in error cannot answer the brief it read, so the brief
+/// does not hold its restart - at once, without waiting out the grace - and
+/// the new conversation gets the brief back.
+#[gpui_kit::test]
+fn an_agent_in_error_is_not_held_by_an_unanswered_brief(cx: &mut TestAppContext) {
+    let mut fixture = window_with_agents(2, cx);
+    let (lead, agent) = (fixture.agents[0], fixture.agents[1]);
+    fixture.view.update(&mut fixture.window, |view, cx| {
+                    let since = report_then_read(view, lead, agent, AgentState::Error);
+                    assert!(view.restart_for_fresh_context_at(since, cx));
+                    assert_eq!(view.messages.lock().unread_count(agent),
+                               1,
+                               "the new conversation gets the brief back");
+                });
+}
+
 /// A reply inside the grace releases the restart at once, and the answered
 /// brief stays read rather than being handed to the new conversation.
 #[gpui_kit::test]

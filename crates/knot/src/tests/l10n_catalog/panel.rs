@@ -1,6 +1,6 @@
 //! Catalog coverage for the agent panel's copy: slash lookup, shell
-//! passthrough, transcript errors, chrome, the artifact panel's actions and
-//! harness notices.
+//! passthrough, transcript errors, chrome, the artifact panel's actions,
+//! harness notices and the context summary.
 
 /// The slash lookup's own copy: the popup's key hint, and the description
 /// beside every built-in command. A missing key ships the key itself as the
@@ -150,4 +150,20 @@ fn harness_notices_resolve_and_keep_their_summary() {
                                            &[("summary", "Tests passed")]);
     assert_ne!(finished, "panel.harness.task_finished");
     assert!(finished.contains("Tests passed"), "{finished}");
+}
+
+/// A replayed context summary's toggle (#610): its label and both tooltips,
+/// and its copy control and the note it raises (#663).
+#[test]
+fn context_summary_labels_resolve() {
+    for key in ["panel.context_summary.title",
+                "panel.context_summary.show",
+                "panel.context_summary.hide",
+                "panel.context_summary.copy",
+                "panel.context_summary.copied"]
+    {
+        let value = knot_core::l10n::t(key);
+        assert_ne!(value, key, "{key} is missing from the catalog");
+        assert!(!value.is_empty(), "{key} resolves to an empty string");
+    }
 }

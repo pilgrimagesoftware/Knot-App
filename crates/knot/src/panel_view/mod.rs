@@ -9,13 +9,17 @@
 //! itself, and `message`, `response_actions`, `rows`, `summary_row` and
 //! `tool_call` are the pieces it puts together. `pins` and `pin_strip` draw
 //! the messages the user pinned (#526), and `recall` a prompt's recall control
-//! (#561). `panel_list` is the list a pane keeps
+//! (#561), and `context_summary` a compaction summary's collapsed
+//! entry (#610). `copy_control` is the copy button the three share.
+//! `panel_list` is the list a pane keeps
 //! across frames, and `markdown_rows` the reply state that has to outlive a row
 //! scrolling away.
 //!
 //! Contract: `openspec/specs/acp-panel-ui/spec.md`.
 
 mod callbacks;
+mod context_summary;
+mod copy_control;
 mod find;
 mod find_text;
 mod markdown_rows;

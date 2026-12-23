@@ -7,8 +7,8 @@ use jiff::tz::TimeZone;
 use knot_core::l10n::{t, t_with};
 use knot_core::schedule::{IdleAction, Schedule, SkipReason};
 
-use super::{idle_line, schedule_line, when_text};
-use crate::scheduled_starts::ScheduleOutcome;
+use super::{idle_line, missed_key, schedule_line, when_text};
+use crate::scheduled_starts::{Absence, ScheduleOutcome};
 use crate::workspace_window::idle::IdleCountdown;
 
 /// Friday 2026-11-13.
@@ -51,7 +51,7 @@ fn a_scheduled_agent_shows_its_next_run() {
 
 #[test]
 fn a_recent_missed_run_is_named_and_an_old_one_gives_way_to_the_next() {
-    let missed = Some(ScheduleOutcome::Missed(la(13, 9, 0).timestamp()));
+    let missed = Some(ScheduleOutcome::Missed(la(13, 9, 0).timestamp(), Absence::Unknown));
     let daily = schedule("daily 09:00");
 
     let soon_after = schedule_line(Some(&daily), missed, &la(13, 9, 40)).expect("a line");
@@ -63,6 +63,18 @@ fn a_recent_missed_run_is_named_and_an_old_one_gives_way_to_the_next() {
     assert_eq!(much_later,
                t_with("agent.schedule_next",
                       &[("when", &when_text(&la(14, 9, 0), &la(13, 12, 0)))]));
+}
+
+/// #621: a run the computer slept through says so.
+#[test]
+fn a_run_missed_while_asleep_names_the_sleep() {
+    let missed = Some(ScheduleOutcome::Missed(la(13, 9, 0).timestamp(), Absence::Asleep));
+    let line =
+        schedule_line(Some(&schedule("daily 09:00")), missed, &la(13, 9, 40)).expect("a line");
+    assert_eq!(line,
+               t_with("agent.schedule_missed_asleep",
+                      &[("when", &when_text(&la(13, 9, 0), &la(13, 9, 40)))]));
+    assert_ne!(missed_key(Absence::Asleep), missed_key(Absence::Unknown));
 }
 
 #[test]

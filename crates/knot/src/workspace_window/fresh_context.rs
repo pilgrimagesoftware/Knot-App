@@ -14,7 +14,8 @@
 //! idle and the user has not touched its pane: an idle agent is prompted by
 //! nothing, so it never answers, and the held nudge and the held restart would
 //! wait on each other for good (#618). The restart reopens the brief, so the
-//! new conversation has it.
+//! new conversation has it. An agent in error is not held at all: it
+//! cannot answer, and the restart is what recovers it (#625).
 
 use std::time::SystemTime;
 
@@ -42,21 +43,17 @@ impl WorkspaceWindow {
             // store lock itself, and `parking_lot` locks are not reentrant.
             let store = self.store.lock();
             let messages = self.messages.lock();
+            let sender_present = |sender| store.agent(sender).is_some();
             workspace_agent_ids(&store, self.workspace_id).into_iter()
                                                           .filter(|id| {
                                                               store.agent(*id).is_some_and(|agent| {
+                                                                  let activity = self.agent_idle
+                                                                                     .get(id)
+                                                                                     .and_then(AgentIdle::last_user_activity);
                                                                   ready_for_fresh_context(agent)
-                                                                  // A brief read and not answered is work
-                                                                  // in hand: wait for the reply (#405),
-                                                                  // but not forever (#618).
-                                                                  && (reply_overdue(agent,
-                                                                                    self.agent_idle
-                                                                                        .get(id)
-                                                                                        .and_then(AgentIdle::last_user_activity),
-                                                                                    now)
-                                                                      || !messages.has_unanswered(*id, |sender| {
-                                                                          store.agent(sender).is_some()
-                                                                      }))
+                                                                  && !held_for_reply(agent, activity, now, || {
+                                                                      messages.has_unanswered(*id, sender_present)
+                                                                  })
                                                               })
                                                           })
                                                           .collect::<Vec<Uuid>>()
@@ -73,6 +70,26 @@ impl WorkspaceWindow {
 /// that a restart would cut short.
 pub(super) fn ready_for_fresh_context(agent: &Agent) -> bool {
     agent.fresh_context_requested && !matches!(agent.state, AgentState::Running | AgentState::Input)
+}
+
+/// Whether a reply `agent` owes holds its fresh-context restart: a brief it
+/// read and has not answered is work in hand (#405), so the restart waits
+/// for the reply, but not forever (#618, see [`reply_overdue`]).
+/// `owes_reply` is asked only when the answer depends on it.
+///
+/// An agent in [`AgentState::Error`] is never held: it cannot reply, and the
+/// restart is what recovers it (#625). Running and Input agents are held
+/// here as before, though [`ready_for_fresh_context`] already keeps them
+/// waiting.
+fn held_for_reply(agent: &Agent, last_user_activity: Option<SystemTime>, now: SystemTime,
+                  owes_reply: impl FnOnce() -> bool)
+                  -> bool {
+    match agent.state {
+        AgentState::Error => false,
+        AgentState::Idle | AgentState::Running | AgentState::Input => {
+            !reply_overdue(agent, last_user_activity, now) && owes_reply()
+        }
+    }
 }
 
 /// Whether `agent` has been idle and untouched for

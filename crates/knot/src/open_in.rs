@@ -24,7 +24,8 @@ pub(crate) enum OpenInApp {
     Zed,
     Xcode,
     Finder,
-    Terminal,
+    Ghostty,
+    Warp,
 }
 
 /// A submenu entry: an application, or the divider between the editors and
@@ -43,7 +44,8 @@ impl OpenInApp {
             Self::Zed => "zed",
             Self::Xcode => "xcode",
             Self::Finder => "finder",
-            Self::Terminal => "terminal",
+            Self::Ghostty => "ghostty",
+            Self::Warp => "warp",
         }
     }
 
@@ -55,7 +57,8 @@ impl OpenInApp {
             Self::Zed => "Zed",
             Self::Xcode => "Xcode",
             Self::Finder => "Finder",
-            Self::Terminal => "Terminal",
+            Self::Ghostty => "Ghostty",
+            Self::Warp => "Warp",
         }
     }
 
@@ -66,8 +69,9 @@ impl OpenInApp {
          Self::Zed,
          Self::Xcode,
          Self::Finder,
-         Self::Terminal].into_iter()
-                        .find(|app| app.id() == id)
+         Self::Ghostty,
+         Self::Warp].into_iter()
+                    .find(|app| app.id() == id)
     }
 
     /// The `open` arguments for this application, ahead of the folder
@@ -84,28 +88,40 @@ impl OpenInApp {
             Self::Xcode => &["-a", "Xcode"],
             // Plain `open <folder>` hands a directory to Finder.
             Self::Finder => &[],
-            Self::Terminal => &["-b", GHOSTTY_BUNDLE_ID],
+            Self::Ghostty => &["-b", GHOSTTY_BUNDLE_ID],
+            Self::Warp => &["-b", WARP_BUNDLE_ID],
         }
     }
 }
 
-/// The submenu's contents: the editors, a divider, then the two system
-/// applications. The reference's order, with Zed added beside the other
+/// The submenu's contents: the editors, a divider, then Finder and the
+/// terminals. The reference's order, with Zed added beside the other
 /// cross-platform editor rather than after the Apple one - Zed is an
-/// addition of this port's own, not something `OpenWithProvider` has.
+/// addition of this port's own, not something `OpenWithProvider` has. Warp,
+/// another addition (#653), follows Ghostty rather than replacing it:
+/// Ghostty is the default terminal, Warp an explicit second choice.
+///
+/// The entry is labelled "Ghostty", which is what it opens, not "Terminal":
+/// beside Warp, "Terminal" read as Apple's Terminal (#664).
 pub(crate) fn open_in_entries() -> Vec<OpenInEntry> {
     vec![OpenInEntry::App(OpenInApp::VsCode),
          OpenInEntry::App(OpenInApp::Zed),
          OpenInEntry::App(OpenInApp::Xcode),
          OpenInEntry::Separator,
          OpenInEntry::App(OpenInApp::Finder),
-         OpenInEntry::App(OpenInApp::Terminal),]
+         OpenInEntry::App(OpenInApp::Ghostty),
+         OpenInEntry::App(OpenInApp::Warp),]
 }
 
 const GHOSTTY_BUNDLE_ID: &str = "com.mitchellh.ghostty";
 
 /// Read from the installed application's `Info.plist`, not recalled.
 const ZED_BUNDLE_ID: &str = "dev.zed.Zed";
+
+/// Warp's stable channel, read from the installed application's
+/// `Info.plist`, not recalled. The preview channel has its own id and is
+/// not offered.
+const WARP_BUNDLE_ID: &str = "dev.warp.Warp-Stable";
 
 /// Zed's command-line tool, relative to its application bundle - the binary
 /// `zed` on `PATH` links to once the user installs it.
@@ -115,9 +131,10 @@ const ZED_CLI_IN_BUNDLE: &str = "Contents/MacOS/cli";
 /// Opens `folder` in `app`, quietly doing nothing if the platform is not
 /// macOS or the application is not installed.
 ///
-/// "Terminal" prefers Ghostty and falls back to Terminal.app, matching the
+/// Ghostty falls back to Terminal.app when it is not installed, matching the
 /// reference - which checks for Ghostty first because that is the terminal
-/// Knot itself embeds.
+/// Knot itself embeds. The fallback keeps the entry working on a Mac without
+/// Ghostty, so it stays even though the label now names Ghostty.
 ///
 /// Zed goes through its own CLI rather than `open`, so it gets a window of
 /// its own - see [`open_in_zed`].
@@ -128,7 +145,7 @@ pub(crate) fn open_folder(app: OpenInApp, folder: &str) {
     }
 
     let opened = run_open(app.open_arguments(), folder);
-    if !opened && app == OpenInApp::Terminal {
+    if !opened && app == OpenInApp::Ghostty {
         run_open(&["-a", "Terminal"], folder);
     }
 }
@@ -314,7 +331,8 @@ mod tests {
                         OpenInEntry::App(OpenInApp::Xcode),
                         OpenInEntry::Separator,
                         OpenInEntry::App(OpenInApp::Finder),
-                        OpenInEntry::App(OpenInApp::Terminal)]);
+                        OpenInEntry::App(OpenInApp::Ghostty),
+                        OpenInEntry::App(OpenInApp::Warp)]);
     }
 
     /// The ids the menu-bar action carries survive a round trip, which is
@@ -325,7 +343,8 @@ mod tests {
                     OpenInApp::Zed,
                     OpenInApp::Xcode,
                     OpenInApp::Finder,
-                    OpenInApp::Terminal]
+                    OpenInApp::Ghostty,
+                    OpenInApp::Warp]
         {
             assert_eq!(OpenInApp::from_id(app.id()), Some(app));
         }
@@ -345,8 +364,27 @@ mod tests {
         assert_eq!(OpenInApp::Zed.open_arguments(), ["-b", "dev.zed.Zed"]);
         assert_eq!(OpenInApp::Xcode.open_arguments(), ["-a", "Xcode"]);
         assert!(OpenInApp::Finder.open_arguments().is_empty());
-        assert_eq!(OpenInApp::Terminal.open_arguments(),
+        assert_eq!(OpenInApp::Ghostty.open_arguments(),
                    ["-b", "com.mitchellh.ghostty"]);
+        // Warp by bundle id too, from its Info.plist (#653).
+        assert_eq!(OpenInApp::Warp.open_arguments(),
+                   ["-b", "dev.warp.Warp-Stable"]);
+    }
+
+    /// Warp is its own entry, not a fallback behind Ghostty: picking it
+    /// must open Warp, and Ghostty keeps its Terminal.app fallback (#653).
+    #[test]
+    fn warp_follows_ghostty_in_the_submenu() {
+        let entries = open_in_entries();
+        let position = |app| {
+            entries.iter()
+                   .position(|entry| *entry == OpenInEntry::App(app))
+        };
+        assert_eq!(position(OpenInApp::Warp).map(|warp| warp - 1),
+                   position(OpenInApp::Ghostty));
+        assert_eq!(OpenInApp::Warp.label(), "Warp");
+        // Labelled for what it opens, not "Terminal" (#664).
+        assert_eq!(OpenInApp::Ghostty.label(), "Ghostty");
     }
 
     /// `--new` goes to Zed's CLI, which knows it, along with the folder

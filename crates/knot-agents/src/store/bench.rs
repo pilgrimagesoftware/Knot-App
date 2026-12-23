@@ -7,9 +7,9 @@ use super::{AgentStore, CreateOptions};
 
 impl AgentStore {
     /// Create an agent from `bench`, in `workspace_id` when given, or `None`
-    /// when its folder no longer exists - the caller then prunes the entry,
-    /// per `agent-lifecycle`'s "Bench deployment". The entry itself is not
-    /// consumed: one entry deploys any number of times.
+    /// when its folder no longer exists - the caller then reports it and
+    /// keeps the entry, per `agent-lifecycle`'s "Bench deployment". The entry
+    /// itself is not consumed: one entry deploys any number of times.
     pub fn deploy_bench(&mut self, bench: &BenchAgent, workspace_id: Option<Uuid>,
                         folder_exists: impl FnOnce(&Path) -> bool)
                         -> Option<Uuid> {
