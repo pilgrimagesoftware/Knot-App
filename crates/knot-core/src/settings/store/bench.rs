@@ -65,8 +65,8 @@ impl Settings {
     /// # Errors
     ///
     /// When the bench document cannot be written. The entry then keeps its old
-    /// folder in memory too, so a later deploy cannot start from a folder the
-    /// bench never recorded (#664).
+    /// folder in memory too, so these settings never hold a folder their bench
+    /// document does not (#664).
     pub fn set_bench_agent_folder(&mut self, id: Uuid, folder: impl Into<String>) -> Result<bool> {
         let Some(index) = self.bench_agents.iter().position(|b| b.id == id)
         else {
