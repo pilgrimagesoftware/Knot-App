@@ -686,6 +686,29 @@ submenus never show an earlier snapshot.
 - **THEN** Knot > Settings…, Personas, Prompts and Bench, and Help > Report an
   Issue… are there and open their windows
 
+#### Scenario: An item the window can't handle is disabled
+
+- **WHEN** the user opens the menu button in the workspace manager on Windows or
+  Linux
+- **THEN** File > New Agent… and Edit > Find File… are drawn disabled, as the
+  macOS bar draws them with no workspace window focused, because nothing there
+  handles them
+- **AND** in a workspace window with an agent selected, both are enabled
+
+An item SHALL be drawn disabled when its action has no handler on the
+dispatch path from where the button dispatches it, nor an app-wide one: the
+question macOS asks before drawing a menu item enabled.
+
+#### Scenario: F10 opens the menus
+
+- **WHEN** the user presses F10 in a workspace window or the workspace manager
+  on Windows or Linux, wherever focus is in it
+- **THEN** the menu button's dropdown opens, with the arrow keys moving through
+  it, and F10 again closes it
+
+F10 SHALL be a fixed binding off macOS only. A lone Alt, the other
+convention, needs a modifier-only binding, which gpui does not have.
+
 #### Scenario: No menu button on macOS
 
 - **WHEN** Knot runs on macOS
