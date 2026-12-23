@@ -19,7 +19,7 @@ on:
 
 jobs:
   release:
-    uses: pilgrimagesoftware/github-actions/.github/workflows/rust-release.yaml@945accd8252d8a0ae47462b79feaeca4ac77acf6 # master
+    uses: pilgrimagesoftware/github-actions/.github/workflows/rust-release.yaml@81ec97e9cfea91553587c0fe3839d11b0e00050c # master
     with:
       tag: ${{ inputs.tag }}
       # `--exclude knot` keeps the test *binary* for the `knot` crate from
@@ -54,7 +54,7 @@ jobs:
 
   # Writes the released version and the DMG's checksum into the Homebrew tap's
   # `Casks/knot-ai.rb`, rendered from packaging/homebrew/knot-ai.rb.in. Needs
-  # the `pilgrimagesoftware/homebrew-tap` repo and the PSW CI GitHub App
+  # the `pilgrimagesoftware/homebrew-tap` repo and the knot-ci GitHub App
   # installed on it with contents: write.
   homebrew:
     needs: package
@@ -103,8 +103,8 @@ jobs:
           mkdir -p tap-repo/Casks
           cp tap/Casks/knot-ai.rb tap-repo/Casks/knot-ai.rb
           cd tap-repo
-          git config user.name "psw-ci[bot]"
-          git config user.email "psw-ci[bot]@users.noreply.github.com"
+          git config user.name "knot-ci[bot]"
+          git config user.email "367936505+knot-ci[bot]@users.noreply.github.com"
           git add Casks/knot-ai.rb
           git diff --cached --quiet && { echo "cask already current"; exit 0; }
           git commit -m "chore(knot-ai): update to ${TAG#v}"
