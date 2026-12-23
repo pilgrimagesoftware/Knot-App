@@ -10,6 +10,7 @@ use std::sync::Arc;
 
 use gpui_kit::Bounds;
 use gpui_kit::Entity;
+use gpui_kit::FocusHandle;
 use gpui_kit::Pixels;
 use gpui_kit::Subscription;
 use gpui_kit::component::input::InputState;
@@ -42,6 +43,14 @@ pub(crate) struct WorkspaceManager {
     pub(crate) _name_subscription:  Subscription,
     /// Where a dragged row would land, and where each row was last painted.
     pub(crate) drag:                RowDrag,
+    /// The view's root element, focused whenever nothing else is. gpui
+    /// dispatches a key with focus nowhere from the dispatch-tree root,
+    /// above this view, where
+    /// [`OpenAppMenu`](crate::in_window_menu::OpenAppMenu)'s handler would
+    /// never hear F10 (#664).
+    pub(crate) root_focus:          FocusHandle,
+    /// The title bar's application-menu button off macOS.
+    pub(crate) app_menu:            crate::in_window_menu::AppMenuButton,
 }
 
 /// A drag-to-reorder in progress, as far as the manager needs to know it.

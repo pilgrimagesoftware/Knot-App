@@ -64,12 +64,15 @@ pub(super) fn manager(
                                                           }
                                                       });
                                      WorkspaceManager { store,
-                                                        messages,
-                                                        name_input,
-                                                        workspace_dialog_id: None,
-                                                        error: None,
-                                                        _name_subscription: name_subscription,
-                                                        drag: Default::default() }
+                                                 messages,
+                                                 name_input,
+                                                 workspace_dialog_id: None,
+                                                 error: None,
+                                                 _name_subscription: name_subscription,
+                                                 drag: Default::default(),
+                                                 root_focus: cx.focus_handle(),
+                                                 app_menu:
+                                                     crate::in_window_menu::AppMenuButton::new(cx) }
                                  });
                     *created = Some(view.clone());
                     cx.new(|cx| Root::new(view, window, cx))

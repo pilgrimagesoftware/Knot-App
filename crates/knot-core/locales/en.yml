@@ -558,6 +558,7 @@ keymap:
     permission_deny: "Deny permission"
     permission_selector: "Permission mode selector"
     find: "Find in conversation"
+    open_app_menu: "Open the menu"
     undo: "Undo"
     redo: "Redo"
     cut: "Cut"
