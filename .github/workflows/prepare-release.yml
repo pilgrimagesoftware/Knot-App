@@ -9,15 +9,16 @@ on:
 
 jobs:
   prepare:
-    uses: pilgrimagesoftware/github-actions/.github/workflows/rust-prepare-release.yaml@945accd8252d8a0ae47462b79feaeca4ac77acf6 # master
+    uses: pilgrimagesoftware/github-actions/.github/workflows/rust-prepare-release.yaml@81ec97e9cfea91553587c0fe3839d11b0e00050c # master
     with:
       project-number: 5
       base-branch: main
       reviewer: paulyhedral
       release-label: release
-      # `cargo set-version` bumps every workspace member, and the lockfile
-      # follows; the default (Cargo.toml CHANGELOG.md) would leave those out of
-      # the release commit.
+      # `cargo set-version` bumps `[workspace.package] version` in the root
+      # Cargo.toml, and the lockfile follows; the default (Cargo.toml
+      # CHANGELOG.md) would leave the lockfile out of the release commit.
+      # `crates/*/Cargo.toml` stays listed in case a crate ever pins its own.
       commit-files: "Cargo.toml Cargo.lock crates/*/Cargo.toml CHANGELOG.md"
       # Merge the release PR on its own once main's required checks pass.
       auto-merge: true

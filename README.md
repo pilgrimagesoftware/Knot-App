@@ -4,9 +4,9 @@
 
 # Knot
 
-Knot is a desktop app for running and tying together multiple AI coding agents. Each agent gets its own terminal session, workspace, status, and MCP connection.
+Knot is a desktop app for running and tying together multiple AI coding agents. Each agent gets its own ACP or terminal session, workspace, status, and MCP connection.
 
-This repository is moving Knot from its original Swift/macOS implementation to a cross-platform Rust application built with [GPUI-Kit](https://github.com/longbridge/gpui-kit). The Swift app remains in the repository as the behavioral reference while the Rust port is developed crate by crate.
+This repository is forked from its original Swift/macOS implementation to a cross-platform Rust application built with [GPUI-Kit](https://github.com/longbridge/gpui-kit).
 
 ![Rust](https://img.shields.io/badge/Rust-2024-orange)
 ![GPUI-Kit](https://img.shields.io/badge/UI-GPUI--Kit-blue)
@@ -15,20 +15,20 @@ This repository is moving Knot from its original Swift/macOS implementation to a
 
 ## Current State
 
-The Rust application currently provides a GPUI shell with workspace and agent management, PTY-backed terminal sessions, agent activity tracking, MCP messaging, agent hooks, persisted settings, repository discovery, and Git operations.
+The Rust application currently provides a GPUI shell with workspace and agent management, graphical ACP or PTY-backed terminal sessions, agent activity tracking, MCP messaging, agent hooks, persisted settings, repository discovery, and Git operations.
 
-The port is in progress. The Rust UI and backend are usable for the implemented slices, while several features from the Swift app are still being ported.
+The Rust UI and backend is feature-complete, while some features from the Swift app are still being ported.
 
 ## Features
 
-- Run multiple AI coding agents in separate terminal sessions.
+- Run multiple AI coding agents in separate sessions. Agents that support ACP use a native graphical UI, while others use an emulated terminal.
 - Create, rename, select, close, restart, and reattach agents and workspaces.
 - Track working, idle, awaiting-input, and error states.
 - Coordinate agents through a local MCP server and agent-to-agent messaging.
 - Persist agents, workspaces, personas, and settings.
 - Discover repositories and linked Git worktrees.
 - Parse Git status, diffs, and change statistics.
-- Support Claude Code, Codex, Gemini CLI, GitHub Copilot, OpenCode, shell agents, and custom commands through the launch configuration.
+- Support Claude Code, Codex, Gemini/Antigravity CLI, GitHub Copilot, OpenCode, shell agents, and custom commands through the launch configuration.
 
 ## Repository Layout
 

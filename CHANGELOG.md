@@ -1,4 +1,14 @@
 
+## 1.49.1 - 2026-12-28
+
+### Fixed
+- Open links reliably and keep the URL label off them
+- Keep links clickable through stray scrolls
+- Fit the URL label's gap to each link's own text
+- Update zbus for RUSTSEC-2026-0724
+
+
+
 ## 1.49.0 - 2026-12-23
 
 ### Added

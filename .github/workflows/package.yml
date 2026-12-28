@@ -54,13 +54,13 @@ jobs:
           fetch-tags: true
 
       - name: Toolchain
-        uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+        uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410 # v2.0.2
         with:
           target: aarch64-apple-darwin
           cache-key: package
 
       - name: Install cargo-packager and cargo-cyclonedx
-        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2.91.6
         with:
           # Both are pinned. cargo-packager builds and signs what users
           # install, so a new release of it is taken deliberately, not on the
@@ -228,7 +228,7 @@ jobs:
             libssl-dev libzstd-dev
 
       - name: Toolchain
-        uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+        uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410 # v2.0.2
         with:
           target: ${{ matrix.target }}
           cache-key: archive-${{ matrix.target }}

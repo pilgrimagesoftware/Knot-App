@@ -25,6 +25,11 @@ ones, with no min-content floor.
   the two multi-line input commits, the two submit-chord fixes, and the new
   table commits that gives each wrap-layout column a `flex-basis` of its
   min-content width and grows it by `max - min`.
+- Added for #644: branch `knot/link-click-slop-0.12.0`, the branch above plus
+  three commits. A press selects text only once the pointer, or the text under
+  it, has moved more than 3px, so a click that moves slightly still opens a
+  link. 0.13.0 does not have this either. A link's tooltip is also rebuilt
+  when the hovered link changes, so its gap fits that link's text.
 - Drop the two link-hover commits. Knot draws the URL through
   `TextView::link_tooltip`. The link's Markdown title is no longer shown, since
   the builder receives only the URL. gpui-kit
@@ -49,5 +54,5 @@ ones, with no min-content floor.
   that it keeps hyphenated words and "C++" whole, so their column stays wide
   enough for them.
 - Exit condition: an upstream release with the relaxed input bound, the
-  submit-chord fixes and a min-content table floor.
+  submit-chord fixes, a min-content table floor and a click tolerance on links.
 - Keep the 0.7 branches: older commits resolve them.
