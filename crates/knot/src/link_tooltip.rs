@@ -16,6 +16,7 @@ use gpui_kit::Context;
 use gpui_kit::InteractiveElement;
 use gpui_kit::IntoElement;
 use gpui_kit::ParentElement;
+use gpui_kit::Pixels;
 use gpui_kit::Render;
 use gpui_kit::SharedString;
 use gpui_kit::Styled;
@@ -24,10 +25,13 @@ use gpui_kit::component::ActiveTheme;
 use gpui_kit::div;
 use gpui_kit::px;
 
-use crate::consts::LINK_TOOLTIP_GAP;
 use crate::consts::LINK_TOOLTIP_MAX_WIDTH;
 
-struct LinkLabel(SharedString);
+struct LinkLabel {
+    text:        SharedString,
+    /// The height of the link's own line, which the label stays clear of.
+    line_height: Pixels,
+}
 
 impl Render for LinkLabel {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -46,18 +50,20 @@ impl Render for LinkLabel {
                          .overflow_hidden()
                          .whitespace_nowrap()
                          .text_ellipsis()
-                         .child(self.0.clone());
+                         .child(self.text.clone());
         // gpui puts a tooltip's corner at the pointer, and flips it above the
-        // pointer at the window's bottom edge: the gap clears the link's line
-        // on whichever side the label ends up.
-        div().py(px(LINK_TOOLTIP_GAP)).child(label)
+        // pointer at the window's bottom edge: a line's height
+        // on both sides clears the link wherever in its line the pointer is.
+        div().py(self.line_height).child(label)
     }
 }
 
-/// The label for a link to `url`.
-pub(crate) fn link_label(url: &SharedString, _window: &mut Window, cx: &mut App) -> AnyView {
+/// The label for a link to `url`. gpui-kit calls this while it lays the link
+/// out, so the window's line height is that of the link's text.
+pub(crate) fn link_label(url: &SharedString, window: &mut Window, cx: &mut App) -> AnyView {
     let text = tooltip_text(url);
-    cx.new(|_| LinkLabel(text)).into()
+    let line_height = window.line_height();
+    cx.new(|_| LinkLabel { text, line_height }).into()
 }
 
 /// What the tooltip shows for `url`: the address with every character that

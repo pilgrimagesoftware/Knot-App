@@ -9,6 +9,7 @@ use gpui_kit::Modifiers;
 use gpui_kit::MouseButton;
 use gpui_kit::ParentElement;
 use gpui_kit::Render;
+use gpui_kit::ScrollEvent;
 use gpui_kit::Styled;
 use gpui_kit::TestAppContext;
 use gpui_kit::VisualTestContext;
@@ -20,8 +21,6 @@ use gpui_kit::div;
 use gpui_kit::point;
 use gpui_kit::px;
 
-use crate::consts::LINK_TOOLTIP_GAP;
-
 /// One Markdown paragraph that opens with a link, the way a response draws
 /// one.
 ///
@@ -30,6 +29,7 @@ struct LinkProbe {
     shown:     bool,
     /// Draws the paragraph at the bottom of the window, not the top.
     at_bottom: bool,
+    font_size: f32,
 }
 
 impl Render for LinkProbe {
@@ -49,7 +49,7 @@ impl Render for LinkProbe {
                 &crate::markdown_view::MarkdownStyle::new(
                     cx.theme(),
                     "Helvetica".into(),
-                    px(14.),
+                    px(self.font_size),
                 ),
             )
               }))
@@ -66,7 +66,8 @@ fn window_and_probe(cx: &mut TestAppContext) -> (VisualTestContext, gpui_kit::En
                        gpui_kit::init(cx);
                        cx.open_window(WindowOptions::default(), |window, cx| {
                              let view = cx.new(|_| LinkProbe { shown:     true,
-                                                               at_bottom: false, });
+                                                               at_bottom: false,
+                                                               font_size: 14., });
                              probe = Some(view.clone());
                              cx.new(|cx| Root::new(view, window, cx))
                          })
@@ -143,6 +144,22 @@ fn a_click_that_moves_a_little_still_opens_the_link(cx: &mut TestAppContext) {
     assert_eq!(cx.opened_url().as_deref(), Some("https://example.com/docs"));
 }
 
+/// A trackpad can report a scroll that scrolls nothing during a click.
+#[gpui_kit::test]
+fn an_empty_scroll_during_a_click_still_opens_the_link(cx: &mut TestAppContext) {
+    let mut cx = window(cx);
+    let (press, release) = (point(px(20.), px(10.)), point(px(22.), px(11.)));
+
+    cx.simulate_mouse_down(press, MouseButton::Left, Modifiers::none());
+    cx.simulate_mouse_move(release, MouseButton::Left, Modifiers::none());
+    cx.simulate_event(ScrollEvent { position: release,
+                                    ..Default::default() });
+    cx.run_until_parked();
+    cx.simulate_mouse_up(release, MouseButton::Left, Modifiers::none());
+
+    assert_eq!(cx.opened_url().as_deref(), Some("https://example.com/docs"));
+}
+
 /// Dragging across a link selects its text and does not open it.
 #[gpui_kit::test]
 fn dragging_across_a_link_does_not_open_it(cx: &mut TestAppContext) {
@@ -158,23 +175,32 @@ fn dragging_across_a_link_does_not_open_it(cx: &mut TestAppContext) {
 }
 
 /// The label stays clear of the line the pointer is on, below it or, at the
-/// window's bottom edge, above it (#644).
+/// window's bottom edge, above it - at the largest text size too (#644).
 #[gpui_kit::test]
 fn the_label_does_not_cover_the_link(cx: &mut TestAppContext) {
     let (mut cx, probe) = window_and_probe(cx);
-    point_at(&mut cx, 10., 10.);
-    let below = cx.debug_bounds("link-url-tooltip").expect("a label");
-    assert!(below.top() >= px(10. + LINK_TOOLTIP_GAP), "{below:?}");
-
-    probe.update(&mut cx, |probe, cx| {
-             probe.at_bottom = true;
-             cx.notify();
-         });
-    cx.run_until_parked();
-    let y = f32::from(cx.update(|window, _| window.viewport_size().height)) - 10.;
-    point_at(&mut cx, 10., y);
-    let above = cx.debug_bounds("link-url-tooltip").expect("a label");
-    assert!(above.bottom() <= px(y - LINK_TOOLTIP_GAP), "{above:?}");
+    let height = f32::from(cx.update(|window, _| window.viewport_size().height));
+    for font_size in [14., 24.] {
+        for at_bottom in [false, true] {
+            probe.update(&mut cx, |probe, cx| {
+                     (probe.font_size, probe.at_bottom) = (font_size, at_bottom);
+                     cx.notify();
+                 });
+            // Off the link first, so the label is placed afresh.
+            point_at(&mut cx, 390., height / 2.);
+            // The edge of the line nearest where the label has to clear it.
+            let y = if at_bottom { height - 2. } else { 2. };
+            point_at(&mut cx, 10., y);
+            let label = cx.debug_bounds("link-url-tooltip").expect("a label");
+            let clear = if at_bottom {
+                label.bottom() <= px(height - font_size)
+            }
+            else {
+                label.top() >= px(font_size)
+            };
+            assert!(clear, "{font_size}px, at bottom {at_bottom}: {label:?}");
+        }
+    }
 }
 
 /// The text under a still pointer goes away - the agent switched by

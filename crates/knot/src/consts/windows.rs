@@ -43,7 +43,3 @@ pub(crate) const PROMPT_EDITOR_WINDOW_MIN_HEIGHT: f32 = 400.;
 /// The widest a link's URL label grows before the URL is cut short with an
 /// ellipsis.
 pub(crate) const LINK_TOOLTIP_MAX_WIDTH: f32 = 480.;
-
-/// How far above or below the pointer a link's URL label starts: about a line
-/// of text, so the label does not cover the link being clicked.
-pub(crate) const LINK_TOOLTIP_GAP: f32 = 20.;

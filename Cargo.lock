@@ -2474,7 +2474,7 @@ dependencies = [
 [[package]]
 name = "gpui-base"
 version = "0.12.0"
-source = "git+https://github.com/pilgrimagesoftware/gpui-kit?rev=5ed55f33d261044ff62eb7bd1c595d8c742cb220#5ed55f33d261044ff62eb7bd1c595d8c742cb220"
+source = "git+https://github.com/pilgrimagesoftware/gpui-kit?rev=22824fa884d4f83ab594acf0fba87d050c8d379c#22824fa884d4f83ab594acf0fba87d050c8d379c"
 dependencies = [
  "aho-corasick",
  "anyhow",

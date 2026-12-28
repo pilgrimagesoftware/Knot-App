@@ -113,7 +113,7 @@ gpui-terminal = { git = "https://github.com/pilgrimagesoftware/gpui-terminal", t
 # `docs/adr/0011-gpui-base-fork-on-0-12.md` records the commits and the exit
 # condition.
 [patch.crates-io]
-gpui-base = { git = "https://github.com/pilgrimagesoftware/gpui-kit", rev = "5ed55f33d261044ff62eb7bd1c595d8c742cb220" }
+gpui-base = { git = "https://github.com/pilgrimagesoftware/gpui-kit", rev = "22824fa884d4f83ab594acf0fba87d050c8d379c" }
 # `gpui-pre` and `gpui-pre-macos` add native alternate menu items
 # (`MenuItem::alternate`, `NSMenuItem.alternate`), so the Agents menu shows
 # Restart with New Conversation in Restart Agent's place while Shift is held
