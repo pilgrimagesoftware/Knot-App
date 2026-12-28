@@ -30,11 +30,17 @@ struct LinkProbe {
     /// Draws the paragraph at the bottom of the window, not the top.
     at_bottom: bool,
     font_size: f32,
+    /// Draws the paragraph as a heading.
+    heading:   bool,
 }
 
 impl Render for LinkProbe {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let column = div().size_full().flex().flex_col().w(px(400.));
+        let column = div().size_full()
+                          .flex()
+                          .flex_col()
+                          .w(px(800.))
+                          .text_size(px(self.font_size));
         let column = if self.at_bottom {
             column.justify_end()
         }
@@ -44,7 +50,8 @@ impl Render for LinkProbe {
         column.children(self.shown.then(|| {
                   crate::markdown_view::markdown_view(
                 "link-probe",
-                "[the docs](https://example.com/docs) and then some plain words",
+                format!("{}[the docs](https://example.com/docs) and then some plain words",
+                        if self.heading { "# " } else { "" }),
                 "Helvetica".into(),
                 &crate::markdown_view::MarkdownStyle::new(
                     cx.theme(),
@@ -67,7 +74,8 @@ fn window_and_probe(cx: &mut TestAppContext) -> (VisualTestContext, gpui_kit::En
                        cx.open_window(WindowOptions::default(), |window, cx| {
                              let view = cx.new(|_| LinkProbe { shown:     true,
                                                                at_bottom: false,
-                                                               font_size: 14., });
+                                                               font_size: 14.,
+                                                               heading:   false, });
                              probe = Some(view.clone());
                              cx.new(|cx| Root::new(view, window, cx))
                          })
@@ -175,31 +183,36 @@ fn dragging_across_a_link_does_not_open_it(cx: &mut TestAppContext) {
 }
 
 /// The label stays clear of the line the pointer is on, below it or, at the
-/// window's bottom edge, above it - at the largest text size too (#644).
+/// window's bottom edge, above it (#644). Every step hovers the same URL, so
+/// a label kept from smaller text would show.
 #[gpui_kit::test]
 fn the_label_does_not_cover_the_link(cx: &mut TestAppContext) {
     let (mut cx, probe) = window_and_probe(cx);
     let height = f32::from(cx.update(|window, _| window.viewport_size().height));
-    for font_size in [14., 24.] {
-        for at_bottom in [false, true] {
-            probe.update(&mut cx, |probe, cx| {
-                     (probe.font_size, probe.at_bottom) = (font_size, at_bottom);
-                     cx.notify();
-                 });
-            // Off the link first, so the label is placed afresh.
-            point_at(&mut cx, 390., height / 2.);
-            // The edge of the line nearest where the label has to clear it.
-            let y = if at_bottom { height - 2. } else { 2. };
-            point_at(&mut cx, 10., y);
-            let label = cx.debug_bounds("link-url-tooltip").expect("a label");
-            let clear = if at_bottom {
-                label.bottom() <= px(height - font_size)
-            }
-            else {
-                label.top() >= px(font_size)
-            };
-            assert!(clear, "{font_size}px, at bottom {at_bottom}: {label:?}");
+    for (font_size, heading, at_bottom, line_height) in [(14., false, false, 22.),
+                                                         (24., false, false, 38.),
+                                                         (24., false, true, 38.),
+                                                         (24., true, false, 58.)]
+    {
+        probe.update(&mut cx, |probe, cx| {
+                 (probe.font_size, probe.heading, probe.at_bottom) =
+                     (font_size, heading, at_bottom);
+                 cx.notify();
+             });
+        // Off the link first, so the label is placed afresh.
+        point_at(&mut cx, 390., height / 2.);
+        // The edge of the line farthest from where the label goes.
+        let y = if at_bottom { height - 2. } else { 2. };
+        point_at(&mut cx, 10., y);
+        let label = cx.debug_bounds("link-url-tooltip").expect("a label");
+        let clear = if at_bottom {
+            label.bottom() <= px(height - line_height)
         }
+        else {
+            label.top() >= px(line_height)
+        };
+        assert!(clear,
+                "{font_size}px, heading {heading}, at bottom {at_bottom}: {label:?}");
     }
 }
 

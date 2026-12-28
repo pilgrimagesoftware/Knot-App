@@ -26,9 +26,10 @@ ones, with no min-content floor.
   table commits that gives each wrap-layout column a `flex-basis` of its
   min-content width and grows it by `max - min`.
 - Added for #644: branch `knot/link-click-slop-0.12.0`, the branch above plus
-  two commits. A press selects text only once the pointer, or the text under
+  three commits. A press selects text only once the pointer, or the text under
   it, has moved more than 3px, so a click that moves slightly still opens a
-  link. 0.13.0 does not have this either.
+  link. 0.13.0 does not have this either. A link's tooltip is also rebuilt
+  when the hovered link changes, so its gap fits that link's text.
 - Drop the two link-hover commits. Knot draws the URL through
   `TextView::link_tooltip`. The link's Markdown title is no longer shown, since
   the builder receives only the URL. gpui-kit
