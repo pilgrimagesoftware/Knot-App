@@ -1,4 +1,4 @@
-//! A link's URL beside the pointer while it rests on the link (#326), in
+//! A link's URL near the pointer while it rests on the link (#326), in
 //! every Markdown surface: a panel response, the Markdown pane, anywhere a
 //! `TextView` draws a link.
 //!
@@ -24,6 +24,7 @@ use gpui_kit::component::ActiveTheme;
 use gpui_kit::div;
 use gpui_kit::px;
 
+use crate::consts::LINK_TOOLTIP_GAP;
 use crate::consts::LINK_TOOLTIP_MAX_WIDTH;
 
 struct LinkLabel(SharedString);
@@ -31,21 +32,25 @@ struct LinkLabel(SharedString);
 impl Render for LinkLabel {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
-        div().debug_selector(|| "link-url-tooltip".into())
-             .max_w(px(LINK_TOOLTIP_MAX_WIDTH))
-             .px_2()
-             .py_1()
-             .rounded_md()
-             .border_1()
-             .border_color(theme.border)
-             .bg(theme.popover)
-             .text_color(theme.popover_foreground)
-             .text_xs()
-             .shadow_md()
-             .overflow_hidden()
-             .whitespace_nowrap()
-             .text_ellipsis()
-             .child(self.0.clone())
+        let label = div().debug_selector(|| "link-url-tooltip".into())
+                         .max_w(px(LINK_TOOLTIP_MAX_WIDTH))
+                         .px_2()
+                         .py_1()
+                         .rounded_md()
+                         .border_1()
+                         .border_color(theme.border)
+                         .bg(theme.popover)
+                         .text_color(theme.popover_foreground)
+                         .text_xs()
+                         .shadow_md()
+                         .overflow_hidden()
+                         .whitespace_nowrap()
+                         .text_ellipsis()
+                         .child(self.0.clone());
+        // gpui puts a tooltip's corner at the pointer, and flips it above the
+        // pointer at the window's bottom edge: the gap clears the link's line
+        // on whichever side the label ends up.
+        div().py(px(LINK_TOOLTIP_GAP)).child(label)
     }
 }
 
