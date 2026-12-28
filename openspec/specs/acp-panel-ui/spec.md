@@ -1570,16 +1570,24 @@ written: a link's address and Markdown syntax SHALL NOT match.
 ### Requirement: A link shows where it goes
 
 While the pointer rests on a link in rendered Markdown, in a panel response
-or the Markdown pane, the link's URL SHALL be shown beside the pointer. It
-SHALL be hidden once the pointer leaves the link, including onto plain text
+or the Markdown pane, the link's URL SHALL be shown near the pointer, clear
+of the line the pointer is on. It SHALL be hidden once the pointer leaves the link, including onto plain text
 in the same paragraph. The label SHALL take no input: the link under it SHALL
-stay clickable, and pointing at a link inside a response SHALL still reveal
+stay clickable, including when the pointer moves slightly between press and
+release, and pointing at a link inside a response SHALL still reveal
 that response's action bar.
 
 #### Scenario: Resting on a link
 
 - **WHEN** the pointer rests on a link to `https://example.com/docs`
-- **THEN** `https://example.com/docs` is shown beside the pointer
+- **THEN** `https://example.com/docs` is shown near the pointer
+- **AND** the label does not cover the line the pointer is on
+
+#### Scenario: Clicking with an unsteady hand
+
+- **WHEN** the pointer moves a pixel or two between pressing and releasing on
+  a link
+- **THEN** the link opens and no text is selected
 
 #### Scenario: Leaving the link
 

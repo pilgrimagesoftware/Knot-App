@@ -1,4 +1,4 @@
-//! A link's URL beside the pointer while it rests on the link (#326), in
+//! A link's URL near the pointer while it rests on the link (#326), in
 //! every Markdown surface: a panel response, the Markdown pane, anywhere a
 //! `TextView` draws a link.
 //!
@@ -16,6 +16,7 @@ use gpui_kit::Context;
 use gpui_kit::InteractiveElement;
 use gpui_kit::IntoElement;
 use gpui_kit::ParentElement;
+use gpui_kit::Pixels;
 use gpui_kit::Render;
 use gpui_kit::SharedString;
 use gpui_kit::Styled;
@@ -26,33 +27,43 @@ use gpui_kit::px;
 
 use crate::consts::LINK_TOOLTIP_MAX_WIDTH;
 
-struct LinkLabel(SharedString);
+struct LinkLabel {
+    text:        SharedString,
+    /// The height of the link's own line, which the label stays clear of.
+    line_height: Pixels,
+}
 
 impl Render for LinkLabel {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
-        div().debug_selector(|| "link-url-tooltip".into())
-             .max_w(px(LINK_TOOLTIP_MAX_WIDTH))
-             .px_2()
-             .py_1()
-             .rounded_md()
-             .border_1()
-             .border_color(theme.border)
-             .bg(theme.popover)
-             .text_color(theme.popover_foreground)
-             .text_xs()
-             .shadow_md()
-             .overflow_hidden()
-             .whitespace_nowrap()
-             .text_ellipsis()
-             .child(self.0.clone())
+        let label = div().debug_selector(|| "link-url-tooltip".into())
+                         .max_w(px(LINK_TOOLTIP_MAX_WIDTH))
+                         .px_2()
+                         .py_1()
+                         .rounded_md()
+                         .border_1()
+                         .border_color(theme.border)
+                         .bg(theme.popover)
+                         .text_color(theme.popover_foreground)
+                         .text_xs()
+                         .shadow_md()
+                         .overflow_hidden()
+                         .whitespace_nowrap()
+                         .text_ellipsis()
+                         .child(self.text.clone());
+        // gpui puts a tooltip's corner at the pointer, and flips it above the
+        // pointer at the window's bottom edge: a line's height
+        // on both sides clears the link wherever in its line the pointer is.
+        div().py(self.line_height).child(label)
     }
 }
 
-/// The label for a link to `url`.
-pub(crate) fn link_label(url: &SharedString, _window: &mut Window, cx: &mut App) -> AnyView {
+/// The label for a link to `url`. gpui-kit calls this while it lays the link
+/// out, so the window's line height is that of the link's text.
+pub(crate) fn link_label(url: &SharedString, window: &mut Window, cx: &mut App) -> AnyView {
     let text = tooltip_text(url);
-    cx.new(|_| LinkLabel(text)).into()
+    let line_height = window.line_height();
+    cx.new(|_| LinkLabel { text, line_height }).into()
 }
 
 /// What the tooltip shows for `url`: the address with every character that

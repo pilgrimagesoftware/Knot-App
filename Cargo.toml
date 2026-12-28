@@ -105,14 +105,15 @@ markdown = "1.0.0"
 # pin: two `gpui` versions in one build are two incompatible `Entity` types.
 gpui-terminal = { git = "https://github.com/pilgrimagesoftware/gpui-terminal", tag = "v0.4.0" }
 
-# `gpui-base` fork, branch `knot/table-columns-0.12.0`, on `v0.12.0`:
+# `gpui-base` fork, branch `knot/link-click-slop-0.12.0`, on `v0.12.0`:
 # auto-grow and row sizing on any multi-line input mode (the panel composer is
-# an `EditorState`), the Shift+Enter submit-chord fixes (#565), and Markdown
-# table columns that start at their min-content width (#400).
+# an `EditorState`), the Shift+Enter submit-chord fixes (#565), Markdown table
+# columns that start at their min-content width (#400), and clicks that move a
+# little still opening a link rather than selecting its text (#644).
 # `docs/adr/0011-gpui-base-fork-on-0-12.md` records the commits and the exit
 # condition.
 [patch.crates-io]
-gpui-base = { git = "https://github.com/pilgrimagesoftware/gpui-kit", rev = "94a1833ccb514ba0121f82313fcea828fd4eb02f" }
+gpui-base = { git = "https://github.com/pilgrimagesoftware/gpui-kit", rev = "2c82855f5fac4be460e8bed5b611169d07d59c11" }
 # `gpui-pre` and `gpui-pre-macos` add native alternate menu items
 # (`MenuItem::alternate`, `NSMenuItem.alternate`), so the Agents menu shows
 # Restart with New Conversation in Restart Agent's place while Shift is held
