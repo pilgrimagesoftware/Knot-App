@@ -76,7 +76,7 @@ mod tests {
                 session_limit:           None,
                 status_text:             String::new(),
                 working_dir:             None,
-                fresh_context_requested: false,
+                fresh_context_requested: None,
                 is_registered:           false,
                 is_pending_start:        false,
                 terminal_title:          String::new(),

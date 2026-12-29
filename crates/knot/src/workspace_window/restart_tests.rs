@@ -207,7 +207,9 @@ impl Fixture {
 fn a_fresh_context_request_restarts_an_idle_agent_once(cx: &mut TestAppContext) {
     let mut fixture = window_with_conversations(2, cx);
     let (asked, other) = (fixture.agents[0], fixture.agents[1]);
-    fixture.store.lock().request_fresh_context(asked);
+    fixture.store
+           .lock()
+           .request_fresh_context(asked, Uuid::new_v4());
 
     assert!(fixture.restart_for_fresh_context());
 
@@ -226,7 +228,7 @@ fn a_fresh_context_request_waits_for_a_working_agent(cx: &mut TestAppContext) {
     {
         let mut store = fixture.store.lock();
         store.set_state(id, knot_agents::AgentState::Running);
-        store.request_fresh_context(id);
+        store.request_fresh_context(id, Uuid::new_v4());
     }
 
     assert!(!fixture.restart_for_fresh_context());

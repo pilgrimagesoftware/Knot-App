@@ -21,7 +21,7 @@ fn a_task_completed_without_a_reply_holds_no_later_reset() {
 
     body(&fx.dispatch("b"));
 
-    assert!(fx.agents.agent(fx.worker).unwrap().fresh_context_requested,
+    assert!(fx.agents.agent(fx.worker).unwrap().awaits_fresh_context(),
             "the fresh-context restart is requested");
     assert!(!fx.messages.has_unanswered(fx.worker, |_| true),
             "and nothing the worker read holds it: a dispatched goal is never owed");

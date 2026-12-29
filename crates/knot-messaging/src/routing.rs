@@ -104,6 +104,9 @@ pub struct CheckOptions {
     pub include_read: bool,
     /// Only messages sent at or after this time.
     pub since:        Option<std::time::SystemTime>,
+    /// A message to leave out, and so leave unread, whatever else is asked
+    /// for: a task held for the conversation it is to start in (#627).
+    pub withhold:     Option<Uuid>,
 }
 
 impl Default for CheckOptions {
@@ -111,18 +114,21 @@ impl Default for CheckOptions {
     fn default() -> Self {
         Self { mark_as_read: true,
                include_read: false,
-               since:        None, }
+               since:        None,
+               withhold:     None, }
     }
 }
 
 /// Returns `agent_id`'s messages as `options` ask, oldest first, marking
 /// the unread ones *it returns* read unless `options.mark_as_read` is
-/// false - one that `since` left out was never shown, so it stays unread.
+/// false - one that `since` or `withhold` left out was never shown, so it
+/// stays unread.
 /// Each comes back as it was before this call, so a caller can tell the
 /// newly read from the already read.
 pub fn check(store: &mut MessageStore, agent_id: Uuid, options: CheckOptions) -> Vec<Message> {
     let found: Vec<Message> = store.for_agent(agent_id, options.include_read, options.since)
                                    .into_iter()
+                                   .filter(|m| options.withhold != Some(m.id))
                                    .cloned()
                                    .collect();
     if options.mark_as_read {
@@ -178,7 +184,7 @@ mod tests {
                 session_limit:           None,
                 status_text:             String::new(),
                 working_dir:             None,
-                fresh_context_requested: false,
+                fresh_context_requested: None,
                 is_registered:           true,
                 is_pending_start:        false,
                 terminal_title:          String::new(),

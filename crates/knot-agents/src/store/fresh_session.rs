@@ -20,7 +20,7 @@ pub(super) fn forget_conversation(agent: &mut Agent) {
     agent.resume_session_id = None;
     agent.fork_session = false;
     // A fresh conversation is what a dispatched task asked for (#331).
-    agent.fresh_context_requested = false;
+    agent.fresh_context_requested = None;
 }
 
 impl AgentStore {

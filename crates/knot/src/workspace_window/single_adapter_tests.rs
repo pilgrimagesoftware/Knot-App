@@ -12,6 +12,7 @@ use std::sync::Arc;
 
 use gpui_kit::TestAppContext;
 use parking_lot::Mutex;
+use uuid::Uuid;
 
 use super::shortcuts_tests::window_with_agents;
 use crate::panel_session::{PanelPhase, PanelSessionSlot};
@@ -71,7 +72,9 @@ fn a_fresh_context_restart_retires_the_start_it_replaces(cx: &mut TestAppContext
     let agent = fixture.agents[0];
     fixture.view.update(&mut fixture.window, |view, cx| {
                     let slot = plant_connecting(view, agent);
-                    view.store.lock().request_fresh_context(agent);
+                    view.store
+                        .lock()
+                        .request_fresh_context(agent, Uuid::new_v4());
                     assert!(view.restart_for_fresh_context(cx),
                             "a connecting agent is not Running, so the restart goes ahead");
                     assert_retired(&slot, "a fresh-context restart");

@@ -11,7 +11,7 @@ fn running_agent_with_a_session(store: &mut AgentStore) -> Uuid {
     store.set_session_id(id, "s1".to_string());
     let token = store.agent(id).expect("the agent exists").restart_token;
     assert!(store.set_acp_session_id_if_current(id, token, "a1".to_string()));
-    store.request_fresh_context(id);
+    store.request_fresh_context(id, Uuid::new_v4());
     let agent = store.agent_mut(id).unwrap();
     agent.resume_session_id = Some("s1".to_string());
     agent.fork_session = true;
@@ -32,7 +32,8 @@ fn deactivate_fresh_forgets_the_conversation_and_stops_the_agent() {
     assert!(agent.session_id.is_none() && agent.acp_session_id.is_none());
     assert!(agent.resume_session_id.is_none());
     assert!(!agent.fork_session);
-    assert!(!agent.fresh_context_requested, "aligned with restart");
+    assert!(agent.fresh_context_requested.is_none(),
+            "aligned with restart");
     assert_ne!(agent.restart_token, token);
 }
 
