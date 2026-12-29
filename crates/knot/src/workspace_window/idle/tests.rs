@@ -207,6 +207,33 @@ fn an_unanswered_brief_keeps_it_awake(cx: &mut TestAppContext) {
                "not reset while it owes a reply");
 }
 
+/// #626: a report sent after the brief but before reading it does not keep the
+/// agent awake for good, and the idle reset hands the brief over in case the
+/// two crossed.
+#[gpui_kit::test]
+fn a_brief_read_after_a_report_is_handed_over_by_an_idle_reset(cx: &mut TestAppContext) {
+    let mut fixture = fixture(IdlePolicy::Custom(rule(30, IdleAction::Reset)), cx);
+    let start = SystemTime::now();
+    {
+        let mut messages = fixture.messages.lock();
+        let brief = knot_messaging::Message::new(fixture.sender, fixture.agent, "please review");
+        messages.add(knot_messaging::Message { timestamp: start - mins(5),
+                                               ..brief });
+        let report = knot_messaging::Message::new(fixture.agent, fixture.sender, "done");
+        messages.add(knot_messaging::Message { timestamp: start - mins(1),
+                                               ..report });
+        messages.mark_read(fixture.agent);
+    }
+    let token = fixture.restart_token();
+    fixture.check(start);
+    fixture.check(start + mins(45));
+
+    assert_ne!(fixture.restart_token(), token, "nothing holds the reset");
+    assert_eq!(fixture.messages.lock().unread_count(fixture.agent),
+               1,
+               "the new conversation gets the brief");
+}
+
 #[gpui_kit::test]
 fn a_process_started_after_the_session_keeps_it_awake(cx: &mut TestAppContext) {
     let mut fixture = fixture(IdlePolicy::Custom(rule(30, IdleAction::Deactivate)), cx);

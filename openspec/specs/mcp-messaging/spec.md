@@ -329,6 +329,13 @@ other than a notice to its sender since it was sent. Any such message SHALL
 settle every message from that sender sent before it, including one the
 recipient had not read yet: a reply is not matched to the message it answers.
 
+An unanswered message holds its recipient back from a fresh-context restart, a
+scheduled run and an idle stop. What a restart into a new conversation reopens
+SHALL be decided by a second, wider rule: the same messages, but counting only
+replies sent since the recipient read them. A reply sent before the read may
+have crossed with the message rather than answered it, so the message SHALL be
+reopened though it holds nothing back.
+
 #### Scenario: A reply settles the brief
 
 - **WHEN** an agent reads a brief and then sends its sender a message
@@ -338,7 +345,15 @@ recipient had not read yet: a reply is not matched to the message it answers.
 
 - **WHEN** an agent sends a brief's sender a message after the brief was sent,
   and only then reads the brief
-- **THEN** the brief is not unanswered
+- **THEN** the brief is not unanswered, and a restart into a new conversation
+  reopens it unless the agent has written to the sender since reading it
+
+#### Scenario: A second brief crosses with a report on the first
+
+- **WHEN** an agent reads a first brief, its sender sends a second, and the
+  agent reports on the first and only then reads the second
+- **THEN** a restart into a new conversation reopens the second brief and not
+  the first
 
 #### Scenario: An older message does not
 

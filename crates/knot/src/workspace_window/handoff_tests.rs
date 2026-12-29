@@ -215,8 +215,9 @@ fn report_then_read(view: &mut super::WorkspaceWindow, lead: Uuid, agent: Uuid,
 }
 
 /// #626, as observed in #618: `agent` reports after `lead`'s brief was sent
-/// and only then reads it. The report settles the brief, so the restart goes
-/// ahead without waiting out the grace, and the brief is not handed over.
+/// and only then reads it. The brief no longer holds the restart, so it goes
+/// ahead without waiting out the grace. The new conversation still gets the
+/// brief: the report may have crossed with it.
 #[gpui_kit::test]
 fn a_report_sent_before_reading_the_brief_does_not_hold_a_fresh_context(cx: &mut TestAppContext) {
     let mut fixture = window_with_agents(2, cx);
@@ -233,7 +234,7 @@ fn a_report_sent_before_reading_the_brief_does_not_hold_a_fresh_context(cx: &mut
                     }
                     view.store.lock().request_fresh_context(agent);
                     assert!(view.restart_for_fresh_context_at(read, cx));
-                    assert_eq!(view.messages.lock().unread_count(agent), 0);
+                    assert_eq!(view.messages.lock().unread_count(agent), 1);
                 });
 }
 

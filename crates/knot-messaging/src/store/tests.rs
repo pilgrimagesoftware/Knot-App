@@ -134,7 +134,9 @@ mod unanswered {
     fn a_read_brief_is_unanswered_until_its_sender_hears_back() {
         let (mut store, sender, agent) = store_with_brief();
         store.mark_read(agent);
-        assert_eq!(store.unanswered_for(agent, |_| true).len(), 1);
+        assert_eq!(store.unanswered_for(agent, |_| true, RepliesFrom::Sent)
+                        .len(),
+                   1);
 
         store.add(Message::new(agent, sender, "done"));
         assert!(!store.has_unanswered(agent, |_| true));
@@ -156,13 +158,41 @@ mod unanswered {
     }
 
     /// #626: the agent reported, then checked its inbox. The read is later
-    /// than the reply, and the brief must not be owed for good.
+    /// than the reply, and the brief must not hold the agent for good. A reset
+    /// still hands it over: the report may have been about something else.
     #[test]
-    fn a_reply_sent_before_the_brief_is_read_answers_it() {
+    fn a_reply_sent_before_the_brief_is_read_stops_it_holding_the_agent() {
         let reply_sent = SystemTime::now() - Duration::from_secs(1);
         let brief_sent = reply_sent - Duration::from_secs(300);
-        let (store, agent) = store_with_brief_and_reply(brief_sent, reply_sent);
+        let (mut store, agent) = store_with_brief_and_reply(brief_sent, reply_sent);
         assert!(!store.has_unanswered(agent, |_| true));
+        assert_eq!(store.reopen_unanswered(agent, |_| true).len(), 1);
+    }
+
+    /// #626 review: a second brief sent while the agent works on the first
+    /// crosses with its report on the first. Reset after reading the second,
+    /// it must get that one back, and not the one it did answer.
+    #[test]
+    fn a_brief_that_crossed_with_a_report_is_reopened() {
+        let start = SystemTime::now() - Duration::from_secs(600);
+        let at = |secs| start + Duration::from_secs(secs);
+        let mut store = MessageStore::new();
+        let (sender, agent) = (Uuid::new_v4(), Uuid::new_v4());
+        store.add(Message { timestamp: at(0),
+                            is_read: true,
+                            read_at: Some(at(10)),
+                            ..Message::new(sender, agent, "first") });
+        store.add(Message { timestamp: at(20),
+                            is_read: true,
+                            read_at: Some(at(40)),
+                            ..Message::new(sender, agent, "second") });
+        store.add(Message { timestamp: at(30),
+                            ..Message::new(agent, sender, "report on the first") });
+
+        let reopened = store.reopen_unanswered(agent, |_| true);
+
+        assert_eq!(reopened.len(), 1);
+        assert_eq!(reopened[0].content, "second");
     }
 
     #[test]
@@ -228,7 +258,7 @@ mod unanswered {
         store.mark_task(goal_id);
         store.mark_read(agent);
 
-        let owed = store.unanswered_for(agent, |_| true);
+        let owed = store.unanswered_for(agent, |_| true, RepliesFrom::Sent);
         assert_eq!(owed.len(), 1, "only the plain brief is owed");
         assert_eq!(owed[0].content, "the brief");
     }

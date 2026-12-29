@@ -782,7 +782,8 @@ session id for resuming.
 ### Requirement: A new conversation inherits the old one's open threads
 
 When an agent is restarted into a new conversation, the system SHALL mark the
-messages it held unanswered as unread again, and SHALL open the new
+messages it has not answered since reading them (see `mcp-messaging`, "A read
+message is owed a reply") as unread again, and SHALL open the new
 conversation's first turn with a note giving the agent's last status and the
 senders and send times of those messages. A restart that keeps the
 conversation SHALL do neither.
