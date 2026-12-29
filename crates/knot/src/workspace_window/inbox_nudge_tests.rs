@@ -43,3 +43,21 @@ fn an_unread_message_keeps_its_nudge(cx: &mut TestAppContext) {
                     assert_eq!(view.panel_prompt_queues[&id].len(), 2);
                 });
 }
+
+/// #627: a task held for a fresh conversation is unread, but a nudge would
+/// only start a turn in the old one, which is not shown it.
+#[gpui_kit::test]
+fn a_held_task_does_not_keep_a_nudge(cx: &mut TestAppContext) {
+    let mut fixture = window_with_agents(2, cx);
+    let (id, sender) = (fixture.agents[0], fixture.agents[1]);
+
+    fixture.view.update(&mut fixture.window, |view, _| {
+                    let task = knot_messaging::Message::new(sender, id, "the task's goal");
+                    view.store.lock().request_fresh_context(id, task.id);
+                    view.messages.lock().add(task);
+                    view.panel_prompt_queues.insert(id, nudge_behind_a_prompt());
+
+                    assert!(view.drop_read_nudges());
+                    assert_eq!(view.panel_prompt_queues[&id].len(), 1);
+                });
+}

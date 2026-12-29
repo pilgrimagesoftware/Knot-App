@@ -825,7 +825,9 @@ has been idle, and untouched by the user in its pane, for a grace period: an
 idle agent is prompted by nothing, so a reply it has not sent by then never
 comes, and its inbox nudge waits for the restart (#618). The grace SHALL count
 from the later of the agent's last turn ending and the user's last activity
-in its pane, so a user reading or answering the agent keeps it held. An agent that is working or awaiting input SHALL stay held. A
+in its pane, so a user reading or answering the agent keeps it held. For an
+agent with no turn ended since it was last restarted, it SHALL count from when
+the task asking for the restart was sent instead of from a turn ending. An agent that is working or awaiting input SHALL stay held. A
 restart the user asks for SHALL NOT wait.
 
 #### Scenario: The reset waits for the reply
@@ -841,6 +843,14 @@ restart the user asks for SHALL NOT wait.
   with a `resetContext` restart due
 - **THEN** once it has been idle for the grace period it is restarted on a new
   conversation, with the brief back in its inbox
+
+#### Scenario: An agent restarted with its conversation is not held forever
+
+- **WHEN** an agent holding an unanswered brief is restarted keeping its
+  conversation, and a `resetContext` task is dispatched to it before it has
+  another turn
+- **THEN** it is restarted on a new conversation once the grace period has
+  passed since the dispatch
 
 #### Scenario: The user in the pane keeps the hold
 

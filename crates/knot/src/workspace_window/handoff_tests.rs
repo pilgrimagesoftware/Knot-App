@@ -85,7 +85,9 @@ fn a_fresh_context_waits_for_the_reply(cx: &mut TestAppContext) {
     let (sender, agent) = (fixture.agents[0], fixture.agents[1]);
     read_brief(&mut fixture, sender, agent);
     fixture.view.update(&mut fixture.window, |view, cx| {
-                    view.store.lock().request_fresh_context(agent);
+                    view.store
+                        .lock()
+                        .request_fresh_context(agent, Uuid::new_v4());
                     assert!(!view.restart_for_fresh_context(cx),
                             "a brief read and not answered holds the reset");
 
@@ -112,7 +114,9 @@ fn a_completed_tasks_goal_does_not_hold_a_fresh_context(cx: &mut TestAppContext)
                         messages.mark_task(goal_id);
                         messages.mark_read(agent);
                     }
-                    view.store.lock().request_fresh_context(agent);
+                    view.store
+                        .lock()
+                        .request_fresh_context(agent, Uuid::new_v4());
                     assert!(view.restart_for_fresh_context(cx));
                 });
 }
@@ -126,7 +130,9 @@ fn a_brief_from_a_removed_agent_does_not_hold_a_fresh_context(cx: &mut TestAppCo
     let gone = Uuid::new_v4();
     read_brief(&mut fixture, gone, agent);
     fixture.view.update(&mut fixture.window, |view, cx| {
-                    view.store.lock().request_fresh_context(agent);
+                    view.store
+                        .lock()
+                        .request_fresh_context(agent, Uuid::new_v4());
                     assert!(view.restart_for_fresh_context(cx));
                 });
 }
@@ -186,7 +192,9 @@ fn the_notice_holds_no_reset_of_the_sender(cx: &mut TestAppContext) {
     fixture.view.update(&mut fixture.window, |view, cx| {
                     view.restart_agents(&[agent], false, cx);
                     view.messages.lock().mark_read(lead);
-                    view.store.lock().request_fresh_context(lead);
+                    view.store
+                        .lock()
+                        .request_fresh_context(lead, Uuid::new_v4());
                     assert!(view.restart_for_fresh_context(cx));
                 });
 }
@@ -207,7 +215,7 @@ fn report_then_read(view: &mut super::WorkspaceWindow, lead: Uuid, agent: Uuid,
     }
     let mut store = view.store.lock();
     store.set_state(agent, AgentState::Running);
-    store.request_fresh_context(agent);
+    store.request_fresh_context(agent, Uuid::new_v4());
     store.set_state(agent, state);
     store.agent(agent)
          .and_then(|agent| agent.idle_since)
@@ -232,7 +240,9 @@ fn a_report_sent_before_reading_the_brief_does_not_hold_a_fresh_context(cx: &mut
                                                ..Message::new(agent, lead, "my report") });
                         messages.mark_read(agent);
                     }
-                    view.store.lock().request_fresh_context(agent);
+                    view.store
+                        .lock()
+                        .request_fresh_context(agent, Uuid::new_v4());
                     assert!(view.restart_for_fresh_context_at(read, cx));
                     assert_eq!(view.messages.lock().unread_count(agent), 1);
                 });
@@ -328,5 +338,34 @@ fn user_activity_in_the_pane_keeps_the_hold(cx: &mut TestAppContext) {
                     assert!(view.restart_for_fresh_context_at(touched + FRESH_CONTEXT_REPLY_GRACE,
                                                               cx),
                             "untouched for the grace since: restart");
+                });
+}
+
+/// #627: a restart that keeps the conversation leaves the agent idle with no
+/// turn end to count the grace from. The brief it still owes must not hold the
+/// fresh context for good: the task waiting for it would never be delivered.
+#[gpui_kit::test]
+fn an_agent_restarted_with_its_conversation_is_not_held_forever(cx: &mut TestAppContext) {
+    let mut fixture = window_with_agents(2, cx);
+    let (lead, agent) = (fixture.agents[0], fixture.agents[1]);
+    read_brief(&mut fixture, lead, agent);
+    fixture.view.update(&mut fixture.window, |view, cx| {
+                    view.restart_agents(&[agent], true, cx);
+                    let task = Message::new(lead, agent, "the task's goal");
+                    let (task_id, sent) = (task.id, task.timestamp);
+                    {
+                        let mut messages = view.messages.lock();
+                        messages.add(task);
+                        messages.mark_task(task_id);
+                    }
+                    view.store.lock().request_fresh_context(agent, task_id);
+
+                    assert!(!view.restart_for_fresh_context_at(sent, cx),
+                            "the reply may still come");
+                    assert!(view.restart_for_fresh_context_at(sent + FRESH_CONTEXT_REPLY_GRACE,
+                                                              cx));
+                    assert_eq!(view.messages.lock().unread_count(agent),
+                               2,
+                               "the new conversation gets the brief and the task");
                 });
 }

@@ -99,6 +99,9 @@ pub struct SendMessageResponse {
 #[derive(Debug, Serialize)]
 pub struct CheckMessagesResponse {
     pub messages: Vec<MessageInfo>,
+    /// Said when a task is held back from `messages` (#627).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub notice:   Option<&'static str>,
 }
 
 #[derive(Debug, Serialize)]

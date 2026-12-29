@@ -43,7 +43,7 @@ impl AgentStore {
                             idle_since: None,
                             awaiting_reason: None,
                             session_limit: None,
-                            fresh_context_requested: false,
+                            fresh_context_requested: None,
                             status_text: String::new(),
                             working_dir: None,
                             is_registered: false,

@@ -191,6 +191,15 @@ impl MessageStore {
                             })
     }
 
+    /// When message `id` was sent, or `None` if it is not held here.
+    #[must_use]
+    pub fn sent_at(&self, id: Uuid) -> Option<SystemTime> {
+        self.messages
+            .iter()
+            .find(|m| m.id == id)
+            .map(|m| m.timestamp)
+    }
+
     pub fn has_unread(&self, agent_id: Uuid) -> bool {
         self.messages.iter().any(|m| m.to == agent_id && !m.is_read)
     }
