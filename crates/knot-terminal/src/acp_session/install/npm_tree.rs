@@ -8,7 +8,9 @@
 //! That group is also out of reach of whatever ends Knot: a Ctrl-C in the
 //! launching terminal goes to Knot's group only, and exiting runs no
 //! destructors. So every live group is recorded in [`RUNNING`], and the quit
-//! paths end them through [`stop_running_npm`].
+//! paths end them through [`stop_running_npm`]. Closing that terminal is not
+//! one of them: Knot leaves SIGHUP alone so that `nohup` works, and a running
+//! npm call then finishes by itself.
 
 use std::collections::BTreeSet;
 
@@ -77,8 +79,9 @@ impl NpmTree {
 
     /// Kills the group without blocking the async caller, which drop does.
     pub(super) async fn kill(self) {
-        // The only error is a panic in the drop, already reported by the
-        // panic hook.
+        // An error is a panic in the drop, already reported by the panic
+        // hook, or the runtime shutting down before the closure ran, which
+        // drops the closure and `self` with it.
         tokio::task::spawn_blocking(move || drop(self)).await
                                                        .unwrap_or_default();
     }

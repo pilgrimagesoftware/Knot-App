@@ -19,6 +19,10 @@ knot-activity = { path = "../knot-activity" }
 knot-agent-launch = { path = "../knot-agent-launch" }
 knot-agents = { path = "../knot-agents" }
 knot-core = { path = "../knot-core" }
+
+# Killing npm's process group. Windows uses `taskkill`, and an unused
+# dependency fails its CI job.
+[target.'cfg(unix)'.dependencies]
 knot-processes = { path = "../knot-processes" }
 
 [dev-dependencies]
