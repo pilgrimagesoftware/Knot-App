@@ -62,7 +62,9 @@ pub fn unpack_from(archive: impl Read, dest: &Path, bundle: &OsStr) -> Result<Pa
             }
             _ => return Err(refused(&path, "not a file, folder or symlink")),
         }
-        total = total.saturating_add(entry.header().size().map_err(bad)?);
+        // Not the header's size: a PAX `size` record overrides that one, and
+        // it's the overriding size that gets written.
+        total = total.saturating_add(entry.size());
         if total > MAX_UNPACKED_BYTES {
             return Err(UpdateError::BadArchive(format!("it unpacks to more than \
                                                         {MAX_UNPACKED_BYTES} bytes")));

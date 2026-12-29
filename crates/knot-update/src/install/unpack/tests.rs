@@ -19,6 +19,8 @@ enum Entry<'a> {
     Open(&'a str, EntryType),
     /// A file whose header declares `u64` bytes but carries no body.
     Huge(&'a str, u64),
+    /// A PAX extended header holding one record, for the entry after it.
+    Pax(&'a [u8]),
 }
 
 fn header(name: &str, kind: EntryType, size: u64) -> tar::Header {
@@ -60,6 +62,13 @@ fn archive(entries: &[Entry<'_>]) -> (tempfile::TempDir, PathBuf, PathBuf) {
                 (header, &[])
             }
             Entry::Huge(name, size) => (header(name, EntryType::Regular, size), &[]),
+            Entry::Pax(record) => {
+                // `tar` ignores the record unless its header is ustar or GNU.
+                let mut header = tar::Header::new_ustar();
+                header.set_entry_type(EntryType::XHeader);
+                header.set_size(record.len() as u64);
+                (header, record)
+            }
         };
         header.set_cksum();
         builder.append(&header, data).expect("append");
@@ -158,6 +167,26 @@ fn refuses_an_entry_below_a_link() {
 }
 
 #[test]
+fn an_entry_below_a_link_is_judged_by_the_volumes_own_case_rules() {
+    let (root, result) = unpack_entries(&[Entry::Dir("Knot.app/"),
+                                          Entry::Dir("Knot.app/d/e/"),
+                                          Entry::Link("Knot.app/d/e/s", "../.."),
+                                          Entry::File("Knot.app/d/e/S/f", b"x")]);
+    // Asked of the volume, not the platform: macOS has both kinds.
+    std::fs::write(root.path().join("probe"), b"").expect("probe");
+    if root.path().join("PROBE").exists() {
+        // `S` is the link `s`.
+        assert!(matches!(result, Err(UpdateError::BadArchive(_))),
+                "{result:?}");
+        assert!(!root.path().join("dest/Knot.app/f").exists());
+    }
+    else {
+        // `S` is a folder of its own.
+        assert!(result.expect("unpacked").join("d/e/S/f").is_file());
+    }
+}
+
+#[test]
 fn unpacks_framework_style_chained_links() {
     let (_root, result) =
         unpack_entries(&[Entry::Dir("Knot.app/"),
@@ -189,6 +218,21 @@ fn refuses_an_entry_declaring_more_than_the_cap() {
     // Refused from the header alone: there's no body to read.
     let (root, result) = unpack_entries(&[Entry::Dir("Knot.app/"),
                                           Entry::Huge("Knot.app/big", MAX_UNPACKED_BYTES + 1)]);
+
+    assert!(matches!(result, Err(UpdateError::BadArchive(_))),
+            "{result:?}");
+    assert!(!root.path().join("dest/Knot.app/big").exists());
+}
+
+#[test]
+fn refuses_a_pax_size_over_the_cap() {
+    // The file's own header says 0 bytes; the record before it overrides that.
+    // A record starts with its own length, which is 19 with a 10-digit size.
+    let record = format!("19 size={}\n", MAX_UNPACKED_BYTES + 1);
+    assert_eq!(record.len(), 19, "the record's length prefix");
+    let (root, result) = unpack_entries(&[Entry::Dir("Knot.app/"),
+                                          Entry::Pax(record.as_bytes()),
+                                          Entry::File("Knot.app/big", b"")]);
 
     assert!(matches!(result, Err(UpdateError::BadArchive(_))),
             "{result:?}");
