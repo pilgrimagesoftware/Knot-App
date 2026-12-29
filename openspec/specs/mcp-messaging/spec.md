@@ -325,13 +325,49 @@ and SHALL be rejected when the named assignee is locked. `list-agents` and
 A message SHALL be unanswered when its recipient has read it, it was sent
 directly by another agent that still exists, it is not a broadcast, a
 dispatched task's goal or a notice, and the recipient has sent no message
-other than a notice to its sender since reading it. Any such message SHALL
-settle every message from that sender read before it.
+other than a notice to its sender since it was sent. Any such message SHALL
+settle every message from that sender sent before it, including one the
+recipient had not read yet: a reply is not matched to the message it answers.
+
+An unanswered message holds its recipient back from a fresh-context restart, a
+scheduled run and an idle stop. What a restart into a new conversation reopens
+SHALL be decided by a second, wider rule: the same messages, but counting only
+replies sent since the recipient read them. A reply sent before the read may
+have crossed with the message rather than answered it, so the message SHALL be
+reopened though it holds nothing back, but only once: an agent with nothing to
+add writes to nobody, and would get it back on every reset. A message with no
+reply since it was sent SHALL be reopened on every such restart.
 
 #### Scenario: A reply settles the brief
 
 - **WHEN** an agent reads a brief and then sends its sender a message
 - **THEN** the brief is no longer unanswered
+
+#### Scenario: A reply sent before the read settles the brief
+
+- **WHEN** an agent sends a brief's sender a message after the brief was sent,
+  and only then reads the brief
+- **THEN** the brief is not unanswered, and a restart into a new conversation
+  reopens it once, unless the agent has written to the sender since reading it
+
+#### Scenario: Nothing to add after the brief comes back
+
+- **WHEN** such a brief has been reopened by one restart, and the new
+  conversation reads it, writes to nobody and is restarted into another
+- **THEN** the brief stays read and its sender gets no second notice
+
+#### Scenario: A second brief crosses with a report on the first
+
+- **WHEN** an agent reads a first brief, its sender sends a second, and the
+  agent reports on the first and only then reads the second
+- **THEN** a restart into a new conversation reopens the second brief and not
+  the first
+
+#### Scenario: An older message does not
+
+- **WHEN** an agent's last message to a sender is older than the brief that
+  sender then sends, and the agent reads the brief
+- **THEN** the brief is unanswered
 
 #### Scenario: Writing to someone else does not
 

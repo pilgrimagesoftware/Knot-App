@@ -4,7 +4,7 @@
 //! fails the whole archive rather than being skipped: a release archive
 //! has no reason to contain any of them, so one means it's damaged or
 //! hostile. `tar`'s own `unpack_in` adds a second check that nothing is
-//! written through a link it created.
+//! written outside the staging folder.
 
 use std::ffi::OsStr;
 use std::fs::File;
@@ -23,7 +23,8 @@ const WRITE_BY_OTHERS: u32 = 0o022;
 /// Unpacks `archive` into `dest` and returns the bundle's path there.
 ///
 /// Every entry must sit under `bundle` (`Knot.app/...`) and be a file,
-/// folder or symlink; a symlink must point inside the bundle. Archives
+/// folder or symlink, and none may sit below a symlink. A symlink must point
+/// inside the bundle, with any `..` at the start of its target. Archives
 /// expanding past [`MAX_UNPACKED_BYTES`] are refused. No entry is left
 /// writable by group or others.
 ///
@@ -50,6 +51,7 @@ pub fn unpack_from(archive: impl Read, dest: &Path, bundle: &OsStr) -> Result<Pa
         let mut entry = entry.map_err(bad)?;
         let path = entry.path().map_err(bad)?.into_owned();
         check_path(&path, bundle)?;
+        check_parents(&path, dest)?;
         match entry.header().entry_type() {
             EntryType::Regular | EntryType::Directory => {}
             EntryType::Symlink => {
@@ -60,7 +62,9 @@ pub fn unpack_from(archive: impl Read, dest: &Path, bundle: &OsStr) -> Result<Pa
             }
             _ => return Err(refused(&path, "not a file, folder or symlink")),
         }
-        total = total.saturating_add(entry.header().size().map_err(bad)?);
+        // Not the header's size: a PAX `size` record overrides that one, and
+        // it's the overriding size that gets written.
+        total = total.saturating_add(entry.size());
         if total > MAX_UNPACKED_BYTES {
             return Err(UpdateError::BadArchive(format!("it unpacks to more than \
                                                         {MAX_UNPACKED_BYTES} bytes")));
@@ -92,22 +96,44 @@ fn check_path(path: &Path, bundle: &OsStr) -> Result<()> {
     Ok(())
 }
 
+/// No folder above `path` is a symlink already unpacked into `dest`.
+///
+/// `unpack_in` allows an entry below a link that stays in the staging folder,
+/// but [`check_link`] counts depth from the entry's path, so that path has to
+/// be where the entry really lands. Asking the filesystem, rather than
+/// remembering link names, also catches a name that differs only in case on a
+/// case-insensitive volume.
+fn check_parents(path: &Path, dest: &Path) -> Result<()> {
+    if path.ancestors()
+           .skip(1)
+           .filter(|parent| !parent.as_os_str().is_empty())
+           .any(|parent| dest.join(parent).is_symlink())
+    {
+        return Err(refused(path, "below a symlink"));
+    }
+    Ok(())
+}
+
 /// A relative target that, resolved from the link's folder, stays inside the
 /// bundle.
 ///
-/// The check is lexical: it doesn't follow a target through another link
-/// earlier in the archive (#595). That gap is backstopped by `unpack_in`,
-/// which won't write through a link it created, by the archive's signed
-/// digest, and by `codesign --strict`, which rejects a bundle whose links
-/// leave it.
+/// `..` is allowed only at the start of the target. After a name it would be
+/// resolved from wherever that name leads, and the name may be a link, before
+/// or after this one in the archive. With the leading `..`s counted from a
+/// real folder (see [`check_parents`]) and only names after them, a target can
+/// leave the bundle only through another link that does, and none can.
 fn check_link(link: &Path, target: &Path) -> Result<()> {
     // Depth below the bundle of the folder holding the link: `Knot.app/a/l`
     // is at depth 1 (`a`).
     let mut depth = link.components().count().saturating_sub(2);
+    let mut named = false;
     for component in target.components() {
         match component {
-            Component::Normal(_) => depth += 1,
+            Component::Normal(_) => named = true,
             Component::CurDir => {}
+            Component::ParentDir if named => {
+                return Err(refused(link, "a symlink with `..` after a name in its target"));
+            }
             Component::ParentDir if depth > 0 => depth -= 1,
             _ => return Err(refused(link, "a symlink pointing outside the app bundle")),
         }
