@@ -4585,6 +4585,7 @@ dependencies = [
  "knot-agent-launch",
  "knot-agents",
  "knot-core",
+ "knot-processes",
  "parking_lot 0.13.0",
  "serde_json",
  "tempfile",

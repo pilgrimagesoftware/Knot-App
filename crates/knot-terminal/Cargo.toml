@@ -19,6 +19,7 @@ knot-activity = { path = "../knot-activity" }
 knot-agent-launch = { path = "../knot-agent-launch" }
 knot-agents = { path = "../knot-agents" }
 knot-core = { path = "../knot-core" }
+knot-processes = { path = "../knot-processes" }
 
 [dev-dependencies]
 tempfile.workspace = true
