@@ -340,3 +340,32 @@ fn user_activity_in_the_pane_keeps_the_hold(cx: &mut TestAppContext) {
                             "untouched for the grace since: restart");
                 });
 }
+
+/// #627: a restart that keeps the conversation leaves the agent idle with no
+/// turn end to count the grace from. The brief it still owes must not hold the
+/// fresh context for good: the task waiting for it would never be delivered.
+#[gpui_kit::test]
+fn an_agent_restarted_with_its_conversation_is_not_held_forever(cx: &mut TestAppContext) {
+    let mut fixture = window_with_agents(2, cx);
+    let (lead, agent) = (fixture.agents[0], fixture.agents[1]);
+    read_brief(&mut fixture, lead, agent);
+    fixture.view.update(&mut fixture.window, |view, cx| {
+                    view.restart_agents(&[agent], true, cx);
+                    let task = Message::new(lead, agent, "the task's goal");
+                    let (task_id, sent) = (task.id, task.timestamp);
+                    {
+                        let mut messages = view.messages.lock();
+                        messages.add(task);
+                        messages.mark_task(task_id);
+                    }
+                    view.store.lock().request_fresh_context(agent, task_id);
+
+                    assert!(!view.restart_for_fresh_context_at(sent, cx),
+                            "the reply may still come");
+                    assert!(view.restart_for_fresh_context_at(sent + FRESH_CONTEXT_REPLY_GRACE,
+                                                              cx));
+                    assert_eq!(view.messages.lock().unread_count(agent),
+                               2,
+                               "the new conversation gets the brief and the task");
+                });
+}

@@ -24,3 +24,10 @@ pub const TASK_STATUS: &str = "task-status";
 /// refused. Long enough to read the dialog; short enough that an agent
 /// whose user is away gets an answer it can act on.
 pub const CONFIRMATION_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(120);
+
+/// What `check-messages` says while it holds back a task that is to start on
+/// a fresh conversation (#627). It has to stop the agent polling: only its
+/// turn ending lets the restart happen.
+pub const TASK_HELD_NOTICE: &str = "A task is waiting for you and is not listed here, because it is to start in a new \
+     conversation. Finish what you are doing, including anything these messages ask for, then end \
+     your turn. Knot will restart you and deliver the task. Checking again will not show it.";

@@ -195,7 +195,9 @@ Check-messages SHALL return the caller's unread messages and, by default, mark
 them read. A caller MAY request a non-destructive read that leaves the flags
 unchanged, MAY ask for messages already read as well, and MAY limit the
 result to messages sent at or after a given time. A check SHALL mark read
-only the unread messages it returned. Unread queries SHALL report whether any
+only the unread messages it returned. A task waiting for its assignee's fresh
+conversation is held back from every check until then; see `mcp-tools`' "A task
+may start its assignee on a fresh conversation". Unread queries SHALL report whether any
 unread message exists and SHALL be able to return the most recent unread
 message id.
 

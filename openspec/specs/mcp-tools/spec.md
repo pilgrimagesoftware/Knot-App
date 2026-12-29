@@ -521,11 +521,11 @@ input. The system SHALL NOT nudge the assignee to read its inbox until that
 restart has happened. `plan-tasks` and `task-status` SHALL report
 `resetContext` on each task that carries it.
 
-If the assignee marks the task's message read before that restart, the system
-SHALL withdraw the restart: the assignee has taken the task in the
-conversation it has, and restarting would lose that work (#627). Reading
-other messages, or a `check-messages` call with `markAsRead` false, SHALL NOT
-withdraw it.
+Until that restart, `check-messages` SHALL leave the task's message out of its
+result and unread, whatever options it is called with, and SHALL return a
+`notice` telling the assignee that a task is waiting and that it is delivered
+once the assignee ends its turn (#627). Other messages SHALL be returned as
+usual. Any restart into a new conversation SHALL release the task.
 
 #### Scenario: An idle assignee starts fresh
 
@@ -538,18 +538,18 @@ withdraw it.
 - **WHEN** a `resetContext` task is dispatched to an agent that is Working
 - **THEN** the agent is not restarted until it stops working
 
-#### Scenario: The task is read before the restart
+#### Scenario: The assignee checks its inbox before the restart
 
-- **WHEN** an assignee with a `resetContext` restart due reads the task with
-  `check-messages`
-- **THEN** it keeps its conversation, and is not restarted when it goes idle
-  or when the task is reported
+- **WHEN** an assignee with a `resetContext` restart due calls
+  `check-messages`, with or without `markAsRead` or `includeRead`
+- **THEN** the result has a `notice` and does not list the task, which stays
+  unread, and any other message is listed as usual
 
-#### Scenario: Something else is read before the restart
+#### Scenario: The held task is delivered once
 
-- **WHEN** that assignee's `check-messages` call leaves the task's message
-  unread
-- **THEN** the restart is still due
+- **WHEN** that restart has happened and the agent calls `check-messages`
+- **THEN** the task is listed, with no `notice`, and a further call does not
+  list it again
 
 #### Scenario: A task without it keeps the conversation
 

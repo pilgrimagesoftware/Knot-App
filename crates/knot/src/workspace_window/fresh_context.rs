@@ -7,10 +7,10 @@
 //! previous step would lose that work, so the restart waits until it is not
 //! Working or awaiting input. The task meanwhile waits in its inbox, and the
 //! inbox nudge holds off until the restart has happened, so the agent reads
-//! it in the new conversation rather than the old one. If it reads the task
-//! in the old one anyway - the user prompted it, or it checked its inbox as
-//! its last step ended - `check-messages` withdraws the request: a restart
-//! would then wipe the conversation doing the task (#627).
+//! it in the new conversation rather than the old one. `check-messages`
+//! holds the task back until then too, for an agent that looks without being
+//! nudged (#627), so every path here must end in a restart: a task held for
+//! one that never comes is never delivered.
 //!
 //! A brief the agent read and has not answered also holds the restart
 //! (#405), but only for [`FRESH_CONTEXT_REPLY_GRACE`] once the agent is
@@ -53,8 +53,11 @@ impl WorkspaceWindow {
                                                                   let activity = self.agent_idle
                                                                                      .get(id)
                                                                                      .and_then(AgentIdle::last_user_activity);
+                                                                  let requested_at =
+                                                                      agent.fresh_context_requested
+                                                                           .and_then(|task| messages.sent_at(task));
                                                                   ready_for_fresh_context(agent)
-                                                                  && !held_for_reply(agent, activity, now, || {
+                                                                  && !held_for_reply(agent, requested_at, activity, now, || {
                                                                       messages.has_unanswered(*id, sender_present)
                                                                   })
                                                               })
@@ -84,13 +87,14 @@ pub(super) fn ready_for_fresh_context(agent: &Agent) -> bool {
 /// restart is what recovers it (#625). Running and Input agents are held
 /// here as before, though [`ready_for_fresh_context`] already keeps them
 /// waiting.
-fn held_for_reply(agent: &Agent, last_user_activity: Option<SystemTime>, now: SystemTime,
+fn held_for_reply(agent: &Agent, requested_at: Option<SystemTime>,
+                  last_user_activity: Option<SystemTime>, now: SystemTime,
                   owes_reply: impl FnOnce() -> bool)
                   -> bool {
     match agent.state {
         AgentState::Error => false,
         AgentState::Idle | AgentState::Running | AgentState::Input => {
-            !reply_overdue(agent, last_user_activity, now) && owes_reply()
+            !reply_overdue(agent, requested_at, last_user_activity, now) && owes_reply()
         }
     }
 }
@@ -99,11 +103,17 @@ fn held_for_reply(agent: &Agent, last_user_activity: Option<SystemTime>, now: Sy
 /// [`FRESH_CONTEXT_REPLY_GRACE`] as of `now`, so a reply it still owes no
 /// longer holds its fresh-context restart (#618). The grace counts from the
 /// later of its last turn ending and `last_user_activity` in its pane: a
-/// user reading or answering its output is the reply #405 waits for. Only
+/// user reading or answering its output is the reply #405 waits for. An agent
+/// restarted with its conversation kept has had no turn end since, so it
+/// counts from `requested_at`, when the waiting task was sent; with nothing to
+/// count from it would be held for good (#627). Only
 /// [`AgentState::Idle`]: an agent mid-turn may still answer.
-fn reply_overdue(agent: &Agent, last_user_activity: Option<SystemTime>, now: SystemTime) -> bool {
+fn reply_overdue(agent: &Agent, requested_at: Option<SystemTime>,
+                 last_user_activity: Option<SystemTime>, now: SystemTime)
+                 -> bool {
     agent.state == AgentState::Idle
     && agent.idle_since
+            .or(requested_at)
             .map(|since| idle_start(since, &[last_user_activity]))
             .and_then(|start| now.duration_since(start).ok())
             .is_some_and(|idle| idle >= FRESH_CONTEXT_REPLY_GRACE)

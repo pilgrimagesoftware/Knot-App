@@ -4,6 +4,7 @@ use knot_messaging::{CheckOptions, DeliveryNotifier, MessageStore, broadcast, ch
 
 use crate::ActivationQueue;
 use crate::args::{optional_bool, optional_str, require_str};
+use crate::consts;
 use crate::lookup::{agent_not_found, find_in_workspace, workspace_members};
 use crate::responses::{
     BroadcastResponse, CheckMessagesResponse, MessageInfo, SendMessageResponse, success,
@@ -62,11 +63,11 @@ pub fn send_message(agents: &AgentStore, messages: &mut MessageStore,
     }
 }
 
-/// Reading a task that asked for a fresh conversation, in the conversation
-/// the agent already has, withdraws that request: the agent is doing the task
-/// here, and the restart would wipe it (#627). A check that leaves messages
-/// unread withdraws nothing, since the task is still waiting.
-pub fn check_messages(agents: &mut AgentStore, messages: &mut MessageStore,
+/// A task that asked for a fresh conversation is left out until that
+/// conversation starts, in every mode, and a notice says it is waiting (#627).
+/// Read in the old conversation it would be done there, and then either wiped
+/// by the restart or never given the clean start its plan asked for.
+pub fn check_messages(agents: &AgentStore, messages: &mut MessageStore,
                       arguments: &serde_json::Value)
                       -> ToolCallResult {
     let agent_id_str = match require_str(arguments, "agentId") {
@@ -89,15 +90,10 @@ pub fn check_messages(agents: &mut AgentStore, messages: &mut MessageStore,
     let options =
         CheckOptions { mark_as_read: optional_bool(arguments, "markAsRead").unwrap_or(true),
                        include_read: optional_bool(arguments, "includeRead").unwrap_or(false),
-                       since };
+                       since,
+                       withhold: agent.fresh_context_requested };
 
-    let agent_id = agent.id;
-    let found = check(messages, agent_id, options);
-    if options.mark_as_read {
-        for message in found.iter().filter(|message| !message.is_read) {
-            agents.withdraw_fresh_context(agent_id, message.id);
-        }
-    }
+    let found = check(messages, agent.id, options);
     let infos = found.into_iter()
                      .map(|m| {
                          let sender_name = agents.agent(m.from)
@@ -111,7 +107,9 @@ pub fn check_messages(agents: &mut AgentStore, messages: &mut MessageStore,
                      })
                      .collect();
 
-    success(&CheckMessagesResponse { messages: infos })
+    success(&CheckMessagesResponse { messages: infos,
+                                     notice:   agent.awaits_fresh_context()
+                                                    .then_some(consts::TASK_HELD_NOTICE), })
 }
 
 pub fn broadcast_message(agents: &AgentStore, messages: &mut MessageStore,

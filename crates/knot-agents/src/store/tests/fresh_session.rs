@@ -100,21 +100,3 @@ fn a_late_session_id_after_a_plain_deactivate_is_kept() {
     assert_eq!(store.agent(id).unwrap().acp_session_id.as_deref(),
                Some("a2"));
 }
-
-/// #627: only the message that asked for the fresh context withdraws it.
-#[test]
-fn only_the_task_that_asked_withdraws_a_fresh_context() {
-    let mut store = AgentStore::new();
-    let id = store.create("/tmp/a", CreateOptions::default());
-    let task = Uuid::new_v4();
-    store.request_fresh_context(id, task);
-
-    let before = store.revision();
-    store.withdraw_fresh_context(id, Uuid::new_v4());
-    assert_eq!(store.agent(id).unwrap().fresh_context_requested, Some(task));
-    assert_eq!(store.revision(), before, "nothing changed");
-
-    store.withdraw_fresh_context(id, task);
-    assert_eq!(store.agent(id).unwrap().fresh_context_requested, None);
-    assert_ne!(store.revision(), before, "the window hears of it");
-}

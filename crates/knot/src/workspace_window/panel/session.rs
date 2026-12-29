@@ -349,7 +349,8 @@ impl WorkspaceWindow {
     }
 
     /// Drops the queued inbox nudges of every agent that has no unread
-    /// message left, and says whether any went - for the repaint poll's
+    /// message left to read - a task held for a fresh conversation (#627) is
+    /// not one - and says whether any went - for the repaint poll's
     /// dirty check, since a row leaving the queue changes the frame (#24).
     ///
     /// A nudge queued behind a busy or connecting session waits for that
@@ -359,14 +360,20 @@ impl WorkspaceWindow {
     /// for nothing.
     pub(in crate::workspace_window) fn drop_read_nudges(&mut self) -> bool {
         let read = {
-            let messages = self.messages.lock();
+            let (store, messages) = (self.store.lock(), self.messages.lock());
             self.panel_prompt_queues
                 .iter()
                 .filter(|(_, queue)| {
                     queue.iter()
                          .any(|prompt| prompt.origin == PromptOrigin::InboxNudge)
                 })
-                .filter(|(id, _)| messages.latest_unread_id(**id).is_none())
+                .filter(|(id, _)| {
+                    let held = store.agent(**id)
+                                    .and_then(|agent| agent.fresh_context_requested);
+                    messages.unread_for(**id)
+                            .iter()
+                            .all(|message| held == Some(message.id))
+                })
                 .map(|(id, _)| *id)
                 .collect::<Vec<_>>()
         };

@@ -130,10 +130,10 @@ pub struct Agent {
     /// session runs does not change.
     pub working_dir:             Option<String>,
     /// The message carrying a task dispatched to this agent that asked for a
-    /// fresh conversation (#331), until that conversation starts or the
-    /// agent reads the message in this one (#627). While set, the window
-    /// restarts the agent without its conversation the next time it is not
-    /// working, and holds its inbox nudge until then; see
+    /// fresh conversation (#331), until that conversation starts. While
+    /// set, the window restarts the agent without its conversation the next
+    /// time it is not working, and until then neither nudges it nor lets
+    /// `check-messages` show it that message (#627); see
     /// [`crate::AgentStore::request_fresh_context`].
     pub fresh_context_requested: Option<Uuid>,
     pub is_registered:           bool,

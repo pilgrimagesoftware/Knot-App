@@ -1,12 +1,11 @@
 //! `resetContext`: a task that asks for a fresh conversation flags its
 //! assignee on dispatch, never the caller, and waits for the assignee's task
-//! in flight. Reading the task first withdraws it (#627).
-
-use std::time::{Duration, SystemTime};
+//! in flight. Until the restart, `check-messages` holds the task back (#627).
 
 use knot_messaging::Message;
 
 use super::*;
+use crate::consts;
 use crate::messaging::check_messages;
 
 /// #331: a step that asks for a fresh conversation flags its assignee when
@@ -108,68 +107,79 @@ fn reset_pending(fx: &Fixture) -> bool {
 }
 
 /// The worker calls `check-messages` with `options` beside its own id.
-fn worker_checks(fx: &mut Fixture, mut options: serde_json::Value) {
+fn worker_checks(fx: &mut Fixture, mut options: serde_json::Value) -> serde_json::Value {
     options["agentId"] = json!(fx.worker.to_string());
-    body(&check_messages(&mut fx.agents, &mut fx.messages, &options));
+    body(&check_messages(&fx.agents, &mut fx.messages, &options))
 }
 
-/// #627: the worker took the task in the conversation it has, so the restart
-/// would wipe the work rather than precede it.
-#[test]
-fn reading_the_task_withdraws_the_reset() {
-    let mut fx = awaiting_reset();
-
-    worker_checks(&mut fx, json!({}));
-
-    assert!(!reset_pending(&fx));
-    body(&fx.complete("a", "done"));
-    assert!(!reset_pending(&fx), "nor does reporting it bring one back");
+fn contents(checked: &serde_json::Value) -> Vec<&str> {
+    checked["messages"].as_array()
+                       .unwrap()
+                       .iter()
+                       .map(|message| message["content"].as_str().unwrap())
+                       .collect()
 }
 
+/// #627: whichever way the worker looks, the task stays out of sight and
+/// unread, and it is told to end its turn. Anything else still comes through.
 #[test]
-fn a_check_that_marks_nothing_read_keeps_the_reset() {
-    let mut fx = awaiting_reset();
+fn a_task_waiting_for_a_reset_is_held_back_from_every_check() {
+    for options in [json!({}),
+                    json!({"markAsRead": false}),
+                    json!({"includeRead": true})]
+    {
+        let mut fx = awaiting_reset();
+        fx.messages
+          .add(Message::new(fx.lead, fx.worker, "unrelated"));
 
-    worker_checks(&mut fx, json!({"markAsRead": false}));
+        let seen = worker_checks(&mut fx, options.clone());
 
-    assert!(reset_pending(&fx), "the task still waits in the inbox");
+        assert_eq!(contents(&seen), ["unrelated"], "{options}");
+        assert_eq!(seen["notice"], consts::TASK_HELD_NOTICE, "{options}");
+        assert!(fx.messages
+                  .unread_for(fx.worker)
+                  .iter()
+                  .any(|message| message.content == "Port it"),
+                "{options}: the task is still waiting");
+        assert!(reset_pending(&fx), "{options}");
+    }
 }
 
-/// `since` leaves the task out, so the worker has not seen it.
+/// The restart releases the task: the new conversation is given it once.
 #[test]
-fn reading_another_message_keeps_the_reset() {
-    let mut fx = awaiting_reset();
-    let later = SystemTime::now() + Duration::from_secs(3600);
-    let note = Message { timestamp: later,
-                         ..Message::new(fx.lead, fx.worker, "unrelated") };
-    let note_id = note.id;
-    fx.messages.add(note);
-    let since = time::OffsetDateTime::from(later - Duration::from_secs(1))
-        .format(&time::format_description::well_known::Rfc3339)
-        .unwrap();
-
-    worker_checks(&mut fx, json!({"since": since}));
-
-    let unread = fx.messages.unread_for(fx.worker);
-    assert!(unread.iter().all(|message| message.id != note_id),
-            "the unrelated message was read");
-    assert_eq!(unread.len(), 1, "the task was not");
-    assert!(reset_pending(&fx));
-}
-
-/// Withdrawing one task's reset does not use up the next one's.
-#[test]
-fn a_later_reset_task_still_resets() {
+fn the_restart_delivers_the_held_task_once() {
     let mut fx = awaiting_reset();
     worker_checks(&mut fx, json!({}));
-    body(&fx.complete("a", "done"));
+
+    fx.agents.restart(fx.worker).unwrap();
+
+    let first = worker_checks(&mut fx, json!({}));
+    assert_eq!(contents(&first), ["Port it"]);
+    assert!(first.get("notice").is_none());
+    assert_eq!(contents(&worker_checks(&mut fx, json!({}))), [""; 0]);
+}
+
+/// Restart Agent can keep the conversation, which is not the fresh one the
+/// task is waiting for.
+#[test]
+fn a_restart_that_keeps_the_conversation_keeps_the_hold() {
+    let mut fx = awaiting_reset();
+
+    fx.agents.restart_keeping_conversation(fx.worker).unwrap();
+
+    assert_eq!(contents(&worker_checks(&mut fx, json!({}))), [""; 0]);
+    assert!(reset_pending(&fx), "the fresh restart is still to come");
+}
+
+#[test]
+fn a_task_without_reset_context_is_never_held() {
+    let mut fx = fixture();
     let worker = fx.worker.to_string();
-    body(&fx.plan(json!([{"id": "b", "goal": "Review it", "assignee": worker,
-                          "resetContext": true}])));
+    body(&fx.plan(json!([{"id": "a", "goal": "Port it", "assignee": worker}])));
+    body(&fx.dispatch("a"));
 
-    body(&fx.dispatch("b"));
-    // Lists the first task again, already read, and leaves the second unread.
-    worker_checks(&mut fx, json!({"includeRead": true, "markAsRead": false}));
+    let seen = worker_checks(&mut fx, json!({}));
 
-    assert!(reset_pending(&fx));
+    assert_eq!(contents(&seen), ["Port it"]);
+    assert!(seen.get("notice").is_none());
 }

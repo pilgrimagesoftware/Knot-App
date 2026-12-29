@@ -390,7 +390,7 @@ impl McpToolCatalog {
                                                             self.notifier.as_ref(),
                                                             self.activation.lock().as_ref(),
                                                             &arguments),
-            consts::CHECK_MESSAGES => messaging::check_messages(&mut self.agents.lock(),
+            consts::CHECK_MESSAGES => messaging::check_messages(&self.agents.lock(),
                                                                 &mut self.messages.lock(),
                                                                 &arguments),
             consts::BROADCAST_MESSAGE => messaging::broadcast_message(&self.agents.lock(),

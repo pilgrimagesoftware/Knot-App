@@ -146,7 +146,7 @@ pub fn dispatch_task(ctx: DispatchContext<'_>, arguments: &serde_json::Value) ->
     }
     // After delivery, for the same reason: the task waits in the inbox
     // through the restart, and the window nudges the agent to read it once
-    // it is back. Reading it before then withdraws the request (#627).
+    // it is back. `check-messages` holds it back until then (#627).
     if dispatchable.fresh_context {
         ctx.agents.request_fresh_context(recipient, goal_message);
     }
