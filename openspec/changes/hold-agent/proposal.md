@@ -21,7 +21,8 @@ pick up your work", from a button beside Copy, Reply and Pin.
   handed to the agent. That prompt goes first and the inbox after it.
 - Nothing Knot does by itself replaces or answers a held conversation: a
   fresh-context restart waits, a scheduled start is skipped, the idle policy
-  does not stop the agent, and Autopilot does not reply for the user.
+  does not stop the agent, and Autopilot does not reply for the user. Another
+  agent cannot close it.
 - A held agent shows a "Held" line on its sidebar row and a strip above its
   composer with a Release button. `list-agents` reports `held`, so an
   orchestrator can tell a held agent from a stuck one.
@@ -36,11 +37,15 @@ Each has a recommendation; `design.md` has the reasoning.
    yes. Without it, Release scrolls away with the response.
 3. **Autopilot on a held agent**: drop its reply, or let it answer.
    Recommended: drop it.
+4. **`close-agent` on a held agent**: refuse it, with a message saying the user
+   is reading that agent and to try again after release, or let the creator
+   close it. Recommended: refuse.
 
 ## Impact
 
 - `knot-agents`: a runtime `held` flag on `Agent`, never saved.
 - `knot-messaging`, `knot-mcp-tools`: `check-messages` withholding and notice;
+  `close-agent` refuses a held target;
   `held` in `list-agents` and `describe-agents`.
 - `knot-core`: a `Held` skip reason for scheduled starts; new `en.yml` keys.
 - `knot`: the button, the strip, the sidebar line, and the checks in the

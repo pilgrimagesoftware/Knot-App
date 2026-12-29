@@ -2,7 +2,7 @@
 
 ## 0. Approval
 
-- [ ] 0.1 Paul decides the three choices in `proposal.md`; the deltas are
+- [ ] 0.1 Paul decides the four choices in `proposal.md`; the deltas are
       updated to match
 
 ## 1. State
@@ -20,9 +20,13 @@
 - [ ] 2.2 A held agent with a fresh restart due gets the hold notice, never
       the one promising a restart
 - [ ] 2.3 `held` in `list-agents` and `describe-agents`
-- [ ] 2.4 Tests: withheld and still unread with each option, read messages
+- [ ] 2.4 `close-agent` refuses a held target, after the ownership check
+- [ ] 2.5 Tests: withheld and still unread with each option, read messages
       still listed with `includeRead`, listed after release, the notice for
       hold alone and for hold plus restart
+- [ ] 2.6 Tests: `close-agent` on a held agent removes neither it nor its
+      companions, and works after release; a caller that did not create it
+      still gets the permission message
 
 ## 3. Window
 

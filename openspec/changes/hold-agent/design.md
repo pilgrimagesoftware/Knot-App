@@ -36,9 +36,9 @@ the MCP server's thread and see only the store. A store write also moves
 `AgentStore::revision`, which the repaint poll already watches, so the sidebar
 redraws without a new dirty flag.
 
-Restart and deactivation clear it, as they clear `working_dir`. Only the user
-can cause either while the agent is held (see below), so clearing it there
-never overrides them. It is not in `SavedAgent`.
+Restart and deactivation clear it, as they clear `working_dir`. With the checks
+below, only the user can cause either while the agent is held, so clearing it
+there never overrides them. It is not in `SavedAgent`.
 
 ## The user's prompt goes first
 
@@ -110,6 +110,56 @@ up two more.
   one. Classification still runs, so the agent is still marked as awaiting
   input.
 - **Startup prompt**: goes only to a new session, which is never held.
+
+## Decision 4: `close-agent` on a held agent
+
+`close-agent` lets an agent remove one it created, and the conversation goes
+with it. An orchestrator does this routinely when a builder reports finished,
+which is also when the user is likely to be reading that builder's report.
+
+Recommended: refuse it. The result is `success: false`, the shape
+`close-agent` already uses for a target the caller did not create, with a
+message such as:
+
+> Agent 'Builder 1' was not closed: the user is reading its conversation and
+> has put it on hold. Try again after the user releases it.
+
+The check goes after the ownership check, so a caller that may not close the
+agent still gets that answer. The cost is that the caller has to try again;
+`held` in `list-agents` tells it when. Closing it at release instead would
+need a pending-close state, and would remove the agent just as the user's
+answer reached it.
+
+**Companions**: closing a creator removes its companions too, but a companion
+cannot be held. Companions are shells on every path that creates one: MCP
+`create-agent` rejects any other type, and the agent editor forces `shell`. A
+shell has no conversation, so no Hold button. Closing a creator that is not
+held therefore closes its companions as it does today. A held creator is
+refused before anything is removed, so its companions stay too.
+
+## Every path that ends or replaces a session
+
+From the callers of the store's `remove`, `deactivate`, `deactivate_fresh`,
+`restart` and `restart_keeping_conversation`, and of the window's
+`teardown_session` and `restart_agents`, at 3da101d6.
+
+Without the user:
+
+| Path | While held |
+|---|---|
+| Fresh-context restart (`fresh_context.rs`) | Waits |
+| Scheduled start (`scheduling.rs`) | Skipped |
+| Idle deactivate or reset (`idle.rs`) | Does not happen |
+| MCP `close-agent` (`agents/lifecycle.rs`) | Refused (decision 4) |
+| A shell's process exits (`repaint.rs`) | Cannot apply: shells only |
+
+An adapter that crashes or exits ends the session but not the agent. The
+conversation stays on screen and the agent stays held.
+
+By the user, and so not blocked: Restart and Restart All, Deactivate and
+Deactivate All with their new-session variants, Remove and Close All, Bench,
+Move to Workspace, an edit that restarts the agent, deleting the workspace,
+and quitting. Each ends the hold.
 
 ## Where the user sees and ends it
 

@@ -112,6 +112,30 @@ or queued, and the conversation SHALL note that it was not sent.
   held
 - **THEN** no prompt is sent, then or after release, and a notice says so
 
+### Requirement: Another agent cannot close a held agent
+
+`close-agent` SHALL fail, and remove nothing, when its target is held and the
+caller created it. The message SHALL say that the user is reading the agent's
+conversation and that the caller can try again after the user releases it.
+Removal by the user SHALL NOT be blocked by a hold.
+
+#### Scenario: The creator closes a held agent
+
+- **WHEN** an agent calls `close-agent` on a held agent it created
+- **THEN** the call fails with that message, and the agent, its conversation
+  and its companions stay
+
+#### Scenario: After release
+
+- **WHEN** the user has released the agent and its creator calls `close-agent`
+  again
+- **THEN** the agent is closed
+
+#### Scenario: The user removes a held agent
+
+- **WHEN** the user removes a held agent from the sidebar
+- **THEN** it is removed as usual
+
 ### Requirement: A hold is visible
 
 While an agent is held, its sidebar row SHALL show a detail line saying so,
