@@ -208,10 +208,12 @@ fn an_unanswered_brief_keeps_it_awake(cx: &mut TestAppContext) {
 }
 
 /// #626: a report sent after the brief but before reading it does not keep the
-/// agent awake for good, and the idle reset hands the brief over in case the
-/// two crossed.
+/// agent awake for good. The idle reset hands the brief over in case the two
+/// crossed, but only the first one does: an agent with nothing to add writes to
+/// nobody, and would otherwise be handed it, and its sender told, on every
+/// idle period.
 #[gpui_kit::test]
-fn a_brief_read_after_a_report_is_handed_over_by_an_idle_reset(cx: &mut TestAppContext) {
+fn a_brief_read_after_a_report_is_handed_over_by_one_idle_reset(cx: &mut TestAppContext) {
     let mut fixture = fixture(IdlePolicy::Custom(rule(30, IdleAction::Reset)), cx);
     let start = SystemTime::now();
     {
@@ -228,10 +230,27 @@ fn a_brief_read_after_a_report_is_handed_over_by_an_idle_reset(cx: &mut TestAppC
     fixture.check(start);
     fixture.check(start + mins(45));
 
-    assert_ne!(fixture.restart_token(), token, "nothing holds the reset");
+    let first_reset = fixture.restart_token();
+    assert_ne!(first_reset, token, "nothing holds the reset");
     assert_eq!(fixture.messages.lock().unread_count(fixture.agent),
                1,
                "the new conversation gets the brief");
+
+    // The new conversation reads the brief and writes to nobody.
+    let id = fixture.agent;
+    fixture.messages.lock().mark_read(id);
+    fixture.view.update(&mut fixture.window, |view, _| {
+                    view.note_user_activity_at(id, start + mins(46));
+                });
+    fixture.check(start + mins(46));
+    fixture.check(start + mins(90));
+
+    assert_ne!(fixture.restart_token(), first_reset, "reset a second time");
+    let messages = fixture.messages.lock();
+    assert_eq!(messages.unread_count(id), 0, "not handed over again");
+    assert_eq!(messages.unread_count(fixture.sender),
+               2,
+               "the report and one notice, not two");
 }
 
 #[gpui_kit::test]

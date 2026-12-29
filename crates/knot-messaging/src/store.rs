@@ -19,9 +19,11 @@ enum RepliesFrom {
     Sent,
     /// When the brief was read: for whether a reset hands it over. Counting
     /// from the send would lose a brief that crossed with a report on an
-    /// earlier one (#405). The cost is that a brief answered before it was
-    /// read comes back after a reset, until the agent writes to its sender
-    /// again.
+    /// earlier one (#405). A brief answered before it was read therefore
+    /// comes back too, but only once: an agent with nothing to add writes to
+    /// nobody, and would get it back on every idle reset. The remaining cost
+    /// is that a crossed brief can be lost on a second reset, if the agent
+    /// wrote nothing to its sender in between.
     Read,
 }
 
@@ -149,17 +151,26 @@ impl MessageStore {
     /// Marks the messages `agent_id` has not answered since reading them
     /// unread again and hands them back, for a conversation that is about to
     /// be replaced: the new one finds them in its inbox, whole, rather than
-    /// not at all (#405). Counts replies from [`RepliesFrom::Read`].
+    /// not at all (#405). Counts replies from [`RepliesFrom::Read`], and hands
+    /// over a message with a reply since [`RepliesFrom::Sent`] only once.
     pub fn reopen_unanswered(&mut self, agent_id: Uuid, sender_present: impl Fn(Uuid) -> bool)
                              -> Vec<Message> {
-        let ids: Vec<Uuid> = self.unanswered_for(agent_id, sender_present, RepliesFrom::Read)
-                                 .iter()
-                                 .map(|m| m.id)
-                                 .collect();
-        let mut reopened = Vec::with_capacity(ids.len());
-        for m in self.messages.iter_mut().filter(|m| ids.contains(&m.id)) {
+        let due: Vec<(Uuid, bool)> =
+            self.unanswered_for(agent_id, sender_present, RepliesFrom::Read)
+                .iter()
+                .map(|m| (m, self.answered(m, RepliesFrom::Sent)))
+                .filter(|(m, despite_reply)| !(*despite_reply && m.reopened_despite_reply))
+                .map(|(m, despite_reply)| (m.id, despite_reply))
+                .collect();
+        let mut reopened = Vec::with_capacity(due.len());
+        for m in &mut self.messages {
+            let Some((_, despite_reply)) = due.iter().find(|(id, _)| *id == m.id)
+            else {
+                continue;
+            };
             m.is_read = false;
             m.read_at = None;
+            m.reopened_despite_reply |= *despite_reply;
             reopened.push(m.clone());
         }
         reopened

@@ -159,7 +159,8 @@ mod unanswered {
 
     /// #626: the agent reported, then checked its inbox. The read is later
     /// than the reply, and the brief must not hold the agent for good. A reset
-    /// still hands it over: the report may have been about something else.
+    /// still hands it over, once: the report may have been about something
+    /// else.
     #[test]
     fn a_reply_sent_before_the_brief_is_read_stops_it_holding_the_agent() {
         let reply_sent = SystemTime::now() - Duration::from_secs(1);
@@ -167,6 +168,36 @@ mod unanswered {
         let (mut store, agent) = store_with_brief_and_reply(brief_sent, reply_sent);
         assert!(!store.has_unanswered(agent, |_| true));
         assert_eq!(store.reopen_unanswered(agent, |_| true).len(), 1);
+
+        store.mark_read(agent);
+        assert!(store.reopen_unanswered(agent, |_| true).is_empty(),
+                "the second reset leaves it read");
+    }
+
+    /// The limit is for a brief with a reply: one that got none comes back on
+    /// every reset, and those do not use up its one handover despite a reply.
+    #[test]
+    fn a_brief_with_no_reply_is_reopened_on_every_reset() {
+        let now = SystemTime::now();
+        let mut store = MessageStore::new();
+        let (sender, agent) = (Uuid::new_v4(), Uuid::new_v4());
+        store.add(Message { timestamp: now - Duration::from_secs(300),
+                            ..Message::new(sender, agent, "the brief") });
+        for reset in 1..=3 {
+            store.mark_read(agent);
+            assert_eq!(store.reopen_unanswered(agent, |_| true).len(),
+                       1,
+                       "reset {reset}");
+        }
+
+        // Clearly before the read below: at the same instant it would count as
+        // sent since the read.
+        store.add(Message { timestamp: now - Duration::from_secs(1),
+                            ..Message::new(agent, sender, "about something else") });
+        store.mark_read(agent);
+        assert_eq!(store.reopen_unanswered(agent, |_| true).len(),
+                   1,
+                   "the first handover despite a reply");
     }
 
     /// #626 review: a second brief sent while the agent works on the first

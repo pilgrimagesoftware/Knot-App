@@ -334,7 +334,9 @@ scheduled run and an idle stop. What a restart into a new conversation reopens
 SHALL be decided by a second, wider rule: the same messages, but counting only
 replies sent since the recipient read them. A reply sent before the read may
 have crossed with the message rather than answered it, so the message SHALL be
-reopened though it holds nothing back.
+reopened though it holds nothing back, but only once: an agent with nothing to
+add writes to nobody, and would get it back on every reset. A message with no
+reply since it was sent SHALL be reopened on every such restart.
 
 #### Scenario: A reply settles the brief
 
@@ -346,7 +348,13 @@ reopened though it holds nothing back.
 - **WHEN** an agent sends a brief's sender a message after the brief was sent,
   and only then reads the brief
 - **THEN** the brief is not unanswered, and a restart into a new conversation
-  reopens it unless the agent has written to the sender since reading it
+  reopens it once, unless the agent has written to the sender since reading it
+
+#### Scenario: Nothing to add after the brief comes back
+
+- **WHEN** such a brief has been reopened by one restart, and the new
+  conversation reads it, writes to nobody and is restarted into another
+- **THEN** the brief stays read and its sender gets no second notice
 
 #### Scenario: A second brief crosses with a report on the first
 
