@@ -67,7 +67,9 @@ fn check_messages_marks_read_by_default() {
                  None,
                  &json!({"from": from.to_string(), "to": to.to_string(), "content": "hi"}));
 
-    let result = check_messages(&agents, &mut messages, &json!({"agentId": to.to_string()}));
+    let result = check_messages(&mut agents,
+                                &mut messages,
+                                &json!({"agentId": to.to_string()}));
 
     assert_eq!(result.is_error, None);
     assert!(!messages.has_unread(to));
@@ -85,7 +87,7 @@ fn check_messages_without_mark_as_read_leaves_unread() {
                  None,
                  &json!({"from": from.to_string(), "to": to.to_string(), "content": "hi"}));
 
-    check_messages(&agents,
+    check_messages(&mut agents,
                    &mut messages,
                    &json!({"agentId": to.to_string(), "markAsRead": false}));
 
@@ -301,13 +303,17 @@ fn include_read_returns_a_brief_already_read() {
                  &NoopNotifier,
                  None,
                  &json!({"from": from.to_string(), "to": to.to_string(), "content": "the brief"}));
-    check_messages(&agents, &mut messages, &json!({"agentId": to.to_string()}));
+    check_messages(&mut agents,
+                   &mut messages,
+                   &json!({"agentId": to.to_string()}));
 
-    let plain = check_messages(&agents, &mut messages, &json!({"agentId": to.to_string()}));
+    let plain = check_messages(&mut agents,
+                               &mut messages,
+                               &json!({"agentId": to.to_string()}));
     assert!(listed(&plain).is_empty(),
             "read messages stay out by default");
 
-    let all = check_messages(&agents,
+    let all = check_messages(&mut agents,
                              &mut messages,
                              &json!({"agentId": to.to_string(), "includeRead": true}));
     let found = listed(&all);
@@ -328,7 +334,7 @@ fn since_leaves_out_what_was_sent_before_it() {
                  None,
                  &json!({"from": from.to_string(), "to": to.to_string(), "content": "old"}));
 
-    let result = check_messages(&agents,
+    let result = check_messages(&mut agents,
                                 &mut messages,
                                 &json!({"agentId": to.to_string(),
                                         "includeRead": true,
@@ -346,7 +352,7 @@ fn a_since_that_is_not_a_time_is_an_error() {
     let to = registered(&mut agents, "/tmp/b");
     let mut messages = MessageStore::new();
 
-    let result = check_messages(&agents,
+    let result = check_messages(&mut agents,
                                 &mut messages,
                                 &json!({"agentId": to.to_string(), "since": "yesterday"}));
 

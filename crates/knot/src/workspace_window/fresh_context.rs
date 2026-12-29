@@ -7,7 +7,10 @@
 //! previous step would lose that work, so the restart waits until it is not
 //! Working or awaiting input. The task meanwhile waits in its inbox, and the
 //! inbox nudge holds off until the restart has happened, so the agent reads
-//! it in the new conversation rather than the old one.
+//! it in the new conversation rather than the old one. If it reads the task
+//! in the old one anyway - the user prompted it, or it checked its inbox as
+//! its last step ended - `check-messages` withdraws the request: a restart
+//! would then wipe the conversation doing the task (#627).
 //!
 //! A brief the agent read and has not answered also holds the restart
 //! (#405), but only for [`FRESH_CONTEXT_REPLY_GRACE`] once the agent is
@@ -69,7 +72,7 @@ impl WorkspaceWindow {
 /// Whether `agent` asked for a fresh conversation and has no turn under way
 /// that a restart would cut short.
 pub(super) fn ready_for_fresh_context(agent: &Agent) -> bool {
-    agent.fresh_context_requested && !matches!(agent.state, AgentState::Running | AgentState::Input)
+    agent.awaits_fresh_context() && !matches!(agent.state, AgentState::Running | AgentState::Input)
 }
 
 /// Whether a reply `agent` owes holds its fresh-context restart: a brief it

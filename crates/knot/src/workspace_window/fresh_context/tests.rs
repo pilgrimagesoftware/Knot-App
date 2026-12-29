@@ -3,6 +3,7 @@
 use std::time::{Duration, SystemTime};
 
 use knot_agents::{AgentState, AgentStore, CreateOptions};
+use uuid::Uuid;
 
 use super::{held_for_reply, ready_for_fresh_context, reply_overdue};
 use crate::consts::FRESH_CONTEXT_REPLY_GRACE;
@@ -19,7 +20,7 @@ fn only_a_requested_agent_with_no_turn_under_way_is_restarted() {
         let id = store.create("/tmp/a", CreateOptions::default());
         store.set_state(id, state);
         if requested {
-            store.request_fresh_context(id);
+            store.request_fresh_context(id, Uuid::new_v4());
         }
 
         assert_eq!(ready_for_fresh_context(store.agent(id).unwrap()),
@@ -33,7 +34,7 @@ fn only_a_requested_agent_with_no_turn_under_way_is_restarted() {
 fn a_fresh_restart_clears_the_request() {
     let mut store = AgentStore::new();
     let id = store.create("/tmp/a", CreateOptions::default());
-    store.request_fresh_context(id);
+    store.request_fresh_context(id, Uuid::new_v4());
 
     store.restart(id).unwrap();
 

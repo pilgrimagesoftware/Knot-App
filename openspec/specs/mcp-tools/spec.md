@@ -521,6 +521,12 @@ input. The system SHALL NOT nudge the assignee to read its inbox until that
 restart has happened. `plan-tasks` and `task-status` SHALL report
 `resetContext` on each task that carries it.
 
+If the assignee marks the task's message read before that restart, the system
+SHALL withdraw the restart: the assignee has taken the task in the
+conversation it has, and restarting would lose that work (#627). Reading
+other messages, or a `check-messages` call with `markAsRead` false, SHALL NOT
+withdraw it.
+
 #### Scenario: An idle assignee starts fresh
 
 - **WHEN** a `resetContext` task is dispatched to an idle agent
@@ -531,6 +537,19 @@ restart has happened. `plan-tasks` and `task-status` SHALL report
 
 - **WHEN** a `resetContext` task is dispatched to an agent that is Working
 - **THEN** the agent is not restarted until it stops working
+
+#### Scenario: The task is read before the restart
+
+- **WHEN** an assignee with a `resetContext` restart due reads the task with
+  `check-messages`
+- **THEN** it keeps its conversation, and is not restarted when it goes idle
+  or when the task is reported
+
+#### Scenario: Something else is read before the restart
+
+- **WHEN** that assignee's `check-messages` call leaves the task's message
+  unread
+- **THEN** the restart is still due
 
 #### Scenario: A task without it keeps the conversation
 

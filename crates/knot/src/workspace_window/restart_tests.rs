@@ -207,7 +207,9 @@ impl Fixture {
 fn a_fresh_context_request_restarts_an_idle_agent_once(cx: &mut TestAppContext) {
     let mut fixture = window_with_conversations(2, cx);
     let (asked, other) = (fixture.agents[0], fixture.agents[1]);
-    fixture.store.lock().request_fresh_context(asked);
+    fixture.store
+           .lock()
+           .request_fresh_context(asked, Uuid::new_v4());
 
     assert!(fixture.restart_for_fresh_context());
 
@@ -226,7 +228,7 @@ fn a_fresh_context_request_waits_for_a_working_agent(cx: &mut TestAppContext) {
     {
         let mut store = fixture.store.lock();
         store.set_state(id, knot_agents::AgentState::Running);
-        store.request_fresh_context(id);
+        store.request_fresh_context(id, Uuid::new_v4());
     }
 
     assert!(!fixture.restart_for_fresh_context());
@@ -237,4 +239,23 @@ fn a_fresh_context_request_waits_for_a_working_agent(cx: &mut TestAppContext) {
            .set_state(id, knot_agents::AgentState::Idle);
     assert!(fixture.restart_for_fresh_context());
     assert_eq!(fixture.acp_session(id), None);
+}
+
+/// #627: the agent read its task in the conversation it has, so going idle
+/// afterwards must not restart it.
+#[gpui_kit::test]
+fn a_withdrawn_fresh_context_restarts_nobody(cx: &mut TestAppContext) {
+    let mut fixture = window_with_conversations(1, cx);
+    let id = fixture.agents[0];
+    let task = Uuid::new_v4();
+    {
+        let mut store = fixture.store.lock();
+        store.request_fresh_context(id, task);
+        store.set_state(id, knot_agents::AgentState::Running);
+        store.withdraw_fresh_context(id, task);
+        store.set_state(id, knot_agents::AgentState::Idle);
+    }
+
+    assert!(!fixture.restart_for_fresh_context());
+    assert_eq!(fixture.acp_session(id).as_deref(), Some("acp-0"));
 }

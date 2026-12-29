@@ -129,11 +129,13 @@ pub struct Agent {
     /// Git is read from [`Agent::effective_folder`]; where the agent's
     /// session runs does not change.
     pub working_dir:             Option<String>,
-    /// A task was dispatched to this agent asking for a fresh conversation
-    /// (#331). The window restarts it without its conversation the next
-    /// time it is not working, and holds its inbox nudge until then; see
+    /// The message carrying a task dispatched to this agent that asked for a
+    /// fresh conversation (#331), until that conversation starts or the
+    /// agent reads the message in this one (#627). While set, the window
+    /// restarts the agent without its conversation the next time it is not
+    /// working, and holds its inbox nudge until then; see
     /// [`crate::AgentStore::request_fresh_context`].
-    pub fresh_context_requested: bool,
+    pub fresh_context_requested: Option<Uuid>,
     pub is_registered:           bool,
     pub is_pending_start:        bool,
     pub terminal_title:          String,
@@ -214,6 +216,13 @@ impl Agent {
 
     pub fn is_shell(&self) -> bool {
         knot_core::agent_type::is_shell(&self.agent_type)
+    }
+
+    /// Whether the agent is due a restart into a fresh conversation; see
+    /// [`Agent::fresh_context_requested`].
+    #[must_use]
+    pub fn awaits_fresh_context(&self) -> bool {
+        self.fresh_context_requested.is_some()
     }
 
     /// The folder the agent's git is read from: its working directory when
@@ -305,7 +314,7 @@ mod tests {
                 session_limit:           None,
                 status_text:             String::new(),
                 working_dir:             None,
-                fresh_context_requested: false,
+                fresh_context_requested: None,
                 is_registered:           false,
                 is_pending_start:        false,
                 terminal_title:          String::new(),

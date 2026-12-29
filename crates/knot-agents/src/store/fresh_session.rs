@@ -20,10 +20,40 @@ pub(super) fn forget_conversation(agent: &mut Agent) {
     agent.resume_session_id = None;
     agent.fork_session = false;
     // A fresh conversation is what a dispatched task asked for (#331).
-    agent.fresh_context_requested = false;
+    agent.fresh_context_requested = None;
 }
 
 impl AgentStore {
+    /// Asks for `id` to start the task in message `task` on a fresh
+    /// conversation (#331); see [`Agent::fresh_context_requested`].
+    /// [`Self::restart`] carries it out and clears it. Moves the revision,
+    /// since the write comes from the MCP server's thread and the window acts
+    /// on it.
+    pub fn request_fresh_context(&mut self, id: Uuid, task: Uuid) {
+        self.set_fresh_context(id, Some(task));
+    }
+
+    /// Withdraws `id`'s fresh-context request if message `task` is what asked
+    /// for it: the agent has read the task in its current conversation, and a
+    /// restart now would wipe the conversation doing the work (#627). A
+    /// request made by any other message stands.
+    pub fn withdraw_fresh_context(&mut self, id: Uuid, task: Uuid) {
+        if self.agent(id)
+               .is_some_and(|agent| agent.fresh_context_requested == Some(task))
+        {
+            self.set_fresh_context(id, None);
+        }
+    }
+
+    fn set_fresh_context(&mut self, id: Uuid, task: Option<Uuid>) {
+        let changed = self.agent(id)
+                          .is_some_and(|agent| agent.fresh_context_requested != task);
+        self.update(id, |agent| agent.fresh_context_requested = task);
+        if changed {
+            self.revise();
+        }
+    }
+
     /// Deactivates `id` as [`Self::deactivate`] does, after forgetting its
     /// conversation, so its next start is a new session rather than a
     /// resume (`agent-lifecycle`: "Deactivate with New Session").

@@ -334,7 +334,7 @@ impl WorkspaceWindow {
                         // An agent waiting on a fresh-context restart reads
                         // its task after it, not before (#331).
                         idle: agent.state == knot_agents::AgentState::Idle
-                              && !agent.fresh_context_requested,
+                              && !agent.awaits_fresh_context(),
                     };
                     app_state::inbox_prompt_message_id(check)
                         .map(|message_id| (agent.id, message_id))

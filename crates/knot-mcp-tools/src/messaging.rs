@@ -62,7 +62,11 @@ pub fn send_message(agents: &AgentStore, messages: &mut MessageStore,
     }
 }
 
-pub fn check_messages(agents: &AgentStore, messages: &mut MessageStore,
+/// Reading a task that asked for a fresh conversation, in the conversation
+/// the agent already has, withdraws that request: the agent is doing the task
+/// here, and the restart would wipe it (#627). A check that leaves messages
+/// unread withdraws nothing, since the task is still waiting.
+pub fn check_messages(agents: &mut AgentStore, messages: &mut MessageStore,
                       arguments: &serde_json::Value)
                       -> ToolCallResult {
     let agent_id_str = match require_str(arguments, "agentId") {
@@ -87,7 +91,13 @@ pub fn check_messages(agents: &AgentStore, messages: &mut MessageStore,
                        include_read: optional_bool(arguments, "includeRead").unwrap_or(false),
                        since };
 
-    let found = check(messages, agent.id, options);
+    let agent_id = agent.id;
+    let found = check(messages, agent_id, options);
+    if options.mark_as_read {
+        for message in found.iter().filter(|message| !message.is_read) {
+            agents.withdraw_fresh_context(agent_id, message.id);
+        }
+    }
     let infos = found.into_iter()
                      .map(|m| {
                          let sender_name = agents.agent(m.from)
