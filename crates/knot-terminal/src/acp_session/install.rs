@@ -16,7 +16,12 @@ use knot_agent_launch::{AdapterEnv, InstallMethod};
 use knot_core::exec_path::resolve_program_on;
 use tokio::process::Command;
 
+#[cfg(unix)]
+use self::npm_tree::NpmTree;
 use crate::consts::{NPM_INSTALL_TIMEOUT, NPM_STDERR_LINES};
+
+#[cfg(unix)]
+pub(super) mod npm_tree;
 
 /// Runs `install` into `env`'s prefix, to completion.
 pub(super) async fn run_install(install: InstallMethod, env: &AdapterEnv) -> AcpResult<()> {
@@ -66,31 +71,45 @@ impl NpmCall<'_> {
         let shown = self.shown;
         let program = installer(self.install, self.env)?;
         let started = |error| (self.fail)(format!("failed to run `{shown}`: {error}"));
-        let child = Command::new(program).args(args)
-                                         // npm runs under `node`, which may itself live only in
-                                         // a directory the GUI's PATH misses.
-                                         .env("PATH", self.env.search_path())
-                                         // What `output()` would set up: no stdin, both
-                                         // outputs captured.
-                                         .stdin(Stdio::null())
-                                         .stdout(Stdio::piped())
-                                         .stderr(Stdio::piped())
-                                         // Dropping the wait below drops the child: this
-                                         // makes that kill it instead of leaving npm
-                                         // running unwatched.
-                                         .kill_on_drop(true)
-                                         .spawn()
-                                         .map_err(started)?;
+        let mut command = Command::new(program);
+        command.args(args)
+               // npm runs under `node`, which may itself live only in
+               // a directory the GUI's PATH misses.
+               .env("PATH", self.env.search_path())
+               // What `output()` would set up: no stdin, both
+               // outputs captured.
+               .stdin(Stdio::null())
+               .stdout(Stdio::piped())
+               .stderr(Stdio::piped())
+               // Dropping the wait below drops the child: this
+               // makes that kill it instead of leaving npm
+               // running unwatched.
+               .kill_on_drop(true);
+        // At the head of its own process group, so the scripts npm starts
+        // can be killed with it; see `npm_tree`.
+        #[cfg(unix)]
+        command.process_group(0);
+        let child = command.spawn().map_err(started)?;
         let pid = child.id();
         // Pinned here rather than moved into `timeout`, so a timed-out child
         // is still alive - and its process tree still traceable - until
-        // after `kill_tree` has run.
+        // after `tree.kill()` has run.
         let wait = child.wait_with_output();
         tokio::pin!(wait);
+        // Declared after `wait`, so dropped before it: a cancelled call kills
+        // npm's group first, then npm.
+        #[cfg(unix)]
+        let tree = NpmTree::new(&npm_tree::RUNNING, pid);
+        #[cfg(windows)]
+        let tree = NpmTree(pid);
         match tokio::time::timeout(self.timeout, &mut wait).await {
-            Ok(output) => output.map_err(started),
+            Ok(Ok(output)) => {
+                tree.finished();
+                Ok(output)
+            }
+            Ok(Err(error)) => Err(started(error)),
             Err(_elapsed) => {
-                kill_tree(pid).await;
+                tree.kill().await;
                 Err((self.fail)(format!("`{shown}` did not finish within {}s and was stopped",
                                         self.timeout.as_secs())))
             }
@@ -127,11 +146,18 @@ async fn kill_tree(pid: Option<u32>) {
                                     .await;
 }
 
-/// On Unix `pid` is npm's `node` itself; `kill_on_drop` kills it, and
-/// nothing more is done here (#597's behaviour, unchanged).
-#[cfg(not(windows))]
-#[allow(clippy::unused_async, reason = "the Windows twin awaits taskkill")]
-async fn kill_tree(_pid: Option<u32>) {}
+/// The Windows twin of `npm_tree::NpmTree`: only a timeout ends the tree.
+#[cfg(windows)]
+struct NpmTree(Option<u32>);
+
+#[cfg(windows)]
+impl NpmTree {
+    fn finished(self) {}
+
+    async fn kill(self) {
+        kill_tree(self.0).await;
+    }
+}
 
 /// `stderr`'s last `lines` lines, trimmed, behind a note of how many were
 /// dropped. npm puts its error summary last, after many KB of notices.

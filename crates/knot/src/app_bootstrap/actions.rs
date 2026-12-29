@@ -136,6 +136,9 @@ pub(crate) fn quit_on_terminal_signals() {
                        _ = interrupt.recv() => {}
                        _ = terminate.recv() => {}
                    }
+                   // npm runs in a process group of its own, so the
+                   // terminal's Ctrl-C did not reach it.
+                   knot_terminal::stop_running_npm();
                    crate::app_log::flush();
                    // 128 + SIGINT, the conventional shell exit code.
                    std::process::exit(130);
