@@ -195,7 +195,7 @@ fn hung_npm(sandbox: &Sandbox) -> PathBuf {
 
 /// Whether `pid` has exited within a few seconds. A zombie counts: it has
 /// exited and only waits for tokio's reaper.
-async fn exits_soon(pid: &str) -> bool {
+pub(super) async fn exits_soon(pid: &str) -> bool {
     for _ in 0..50 {
         let ps = std::process::Command::new("ps").args(["-o", "stat=", "-p", pid])
                                                  .output()

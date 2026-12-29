@@ -289,6 +289,8 @@ mod adapter_update;
 mod install;
 
 pub use adapter_update::{AdapterUpdateStatus, check_adapter_update, update_adapter};
+#[cfg(unix)]
+pub use install::npm_tree::stop_running_npm;
 
 #[cfg(test)]
 mod tests;
