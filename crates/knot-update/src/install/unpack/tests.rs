@@ -126,6 +126,51 @@ fn refuses_a_link_out_of_the_bundle() {
 }
 
 #[test]
+fn refuses_a_link_that_leaves_through_another_link() {
+    let first = || Entry::Link("Knot.app/d/a", "..");
+    // `A` is the same link on a case-insensitive volume.
+    for target in ["a/..", "A/.."] {
+        let second = || Entry::Link("Knot.app/d/b", target);
+        assert_refused(&[Entry::Dir("Knot.app/"),
+                         Entry::Dir("Knot.app/d/"),
+                         first(),
+                         second()]);
+        assert_refused(&[Entry::Dir("Knot.app/"),
+                         Entry::Dir("Knot.app/d/"),
+                         second(),
+                         first()]);
+    }
+}
+
+#[test]
+fn refuses_an_entry_below_a_link() {
+    // `s` is the bundle itself, so `s/l` lands at `Knot.app/l`, where its
+    // target leaves the bundle although its path looks deep enough.
+    let up = || Entry::Link("Knot.app/d/e/s", "../..");
+    assert_refused(&[Entry::Dir("Knot.app/"),
+                     Entry::Dir("Knot.app/d/e/"),
+                     up(),
+                     Entry::Link("Knot.app/d/e/s/l", "../../escaped")]);
+    assert_refused(&[Entry::Dir("Knot.app/"),
+                     Entry::Dir("Knot.app/d/e/"),
+                     up(),
+                     Entry::File("Knot.app/d/e/s/f", b"x")]);
+}
+
+#[test]
+fn unpacks_framework_style_chained_links() {
+    let (_root, result) =
+        unpack_entries(&[Entry::Dir("Knot.app/"),
+                         Entry::Dir("Knot.app/F.framework/Versions/A/"),
+                         Entry::File("Knot.app/F.framework/Versions/A/F", b"code"),
+                         Entry::Link("Knot.app/F.framework/F", "Versions/Current/F"),
+                         Entry::Link("Knot.app/F.framework/Versions/Current", "A")]);
+    let bundle = result.expect("unpacked");
+    assert_eq!(std::fs::read(bundle.join("F.framework/F")).expect("through both links"),
+               b"code");
+}
+
+#[test]
 fn refuses_special_files() {
     assert_refused(&[Entry::Dir("Knot.app/"), Entry::Fifo("Knot.app/pipe")]);
 }
@@ -176,5 +221,14 @@ fn link_depth_is_measured_from_the_links_folder() {
     let link = Path::new("Knot.app/Contents/l");
     assert!(check_link(link, Path::new("..")).is_ok());
     assert!(check_link(link, Path::new("../..")).is_err());
-    assert!(check_link(link, Path::new("a/../../b")).is_ok());
+    assert!(check_link(link, Path::new("../b/c")).is_ok());
+    assert!(check_link(link, Path::new("./../b")).is_ok());
+}
+
+#[test]
+fn refuses_a_target_with_a_parent_after_a_name() {
+    let link = Path::new("Knot.app/Contents/l");
+    for target in ["a/..", "a/./..", "../a/..", "a/../../b"] {
+        assert!(check_link(link, Path::new(target)).is_err(), "{target}");
+    }
 }
