@@ -7,18 +7,22 @@ use uuid::Uuid;
 /// an app restart.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Message {
-    pub id:        Uuid,
-    pub from:      Uuid,
-    pub to:        Uuid,
-    pub content:   String,
-    pub timestamp: SystemTime,
-    pub is_read:   bool,
-    /// When the recipient read it, or `None` while unread. What a reply
-    /// is measured against: a message answered is one the recipient wrote
-    /// back to its sender after reading it (#405).
-    pub read_at:   Option<SystemTime>,
+    pub id:                     Uuid,
+    pub from:                   Uuid,
+    pub to:                     Uuid,
+    pub content:                String,
+    pub timestamp:              SystemTime,
+    pub is_read:                bool,
+    /// When the recipient read it, or `None` while unread. A reset hands
+    /// over the messages not answered since this moment (#405); whether one
+    /// holds the agent back is counted from `timestamp` instead (#626).
+    pub read_at:                Option<SystemTime>,
+    /// Whether a reset has handed it over although a reply had been sent since
+    /// it was sent. That happens once per message (#626).
+    #[serde(default)]
+    pub reopened_despite_reply: bool,
     /// What kind of message it is, which decides whether it is owed a reply.
-    pub kind:      MessageKind,
+    pub kind:                   MessageKind,
 }
 
 /// What a message is, for whether its recipient owes the sender a reply
@@ -68,6 +72,7 @@ impl Message {
                timestamp: SystemTime::now(),
                is_read: false,
                read_at: None,
+               reopened_despite_reply: false,
                kind: MessageKind::Direct }
     }
 

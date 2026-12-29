@@ -782,7 +782,9 @@ session id for resuming.
 ### Requirement: A new conversation inherits the old one's open threads
 
 When an agent is restarted into a new conversation, the system SHALL mark the
-messages it held unanswered as unread again, and SHALL open the new
+messages it has not answered since reading them (see `mcp-messaging`, "A read
+message is owed a reply", which also says when that happens only once) as
+unread again, and SHALL open the new
 conversation's first turn with a note giving the agent's last status and the
 senders and send times of those messages. A restart that keeps the
 conversation SHALL do neither.
@@ -835,9 +837,8 @@ restart the user asks for SHALL NOT wait.
 
 #### Scenario: An idle agent is not held forever
 
-- **WHEN** an agent sends its report, then reads a brief from the same sender,
-  so the brief counts as unanswered, and goes idle with a `resetContext`
-  restart due
+- **WHEN** an agent reads a brief, sends its sender nothing, and goes idle
+  with a `resetContext` restart due
 - **THEN** once it has been idle for the grace period it is restarted on a new
   conversation, with the brief back in its inbox
 
