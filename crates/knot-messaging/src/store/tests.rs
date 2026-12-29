@@ -112,6 +112,8 @@ fn marking_read_prunes_the_history_it_just_created() {
 /// #405: what a reset must not lose - a brief that was read and not yet
 /// answered.
 mod unanswered {
+    use std::time::Duration;
+
     use super::*;
 
     fn store_with_brief() -> (MessageStore, Uuid, Uuid) {
@@ -136,6 +138,39 @@ mod unanswered {
 
         store.add(Message::new(agent, sender, "done"));
         assert!(!store.has_unanswered(agent, |_| true));
+    }
+
+    /// A store where `agent` has read a brief sent at `brief_sent` and has
+    /// written to its sender once, at `reply_sent`. The read is stamped now,
+    /// after both.
+    fn store_with_brief_and_reply(brief_sent: SystemTime, reply_sent: SystemTime)
+                                  -> (MessageStore, Uuid) {
+        let mut store = MessageStore::new();
+        let (sender, agent) = (Uuid::new_v4(), Uuid::new_v4());
+        store.add(Message { timestamp: brief_sent,
+                            ..Message::new(sender, agent, "the brief") });
+        store.add(Message { timestamp: reply_sent,
+                            ..Message::new(agent, sender, "the report") });
+        store.mark_read(agent);
+        (store, agent)
+    }
+
+    /// #626: the agent reported, then checked its inbox. The read is later
+    /// than the reply, and the brief must not be owed for good.
+    #[test]
+    fn a_reply_sent_before_the_brief_is_read_answers_it() {
+        let reply_sent = SystemTime::now() - Duration::from_secs(1);
+        let brief_sent = reply_sent - Duration::from_secs(300);
+        let (store, agent) = store_with_brief_and_reply(brief_sent, reply_sent);
+        assert!(!store.has_unanswered(agent, |_| true));
+    }
+
+    #[test]
+    fn a_reply_older_than_the_brief_does_not_answer_it() {
+        let brief_sent = SystemTime::now() - Duration::from_secs(1);
+        let reply_sent = brief_sent - Duration::from_secs(300);
+        let (store, agent) = store_with_brief_and_reply(brief_sent, reply_sent);
+        assert!(store.has_unanswered(agent, |_| true));
     }
 
     #[test]
@@ -176,7 +211,7 @@ mod unanswered {
         store.mark_read(agent);
         assert!(store.for_agent(agent, false, None).is_empty());
         assert_eq!(store.for_agent(agent, true, None).len(), 1);
-        let later = SystemTime::now() + std::time::Duration::from_secs(60);
+        let later = SystemTime::now() + Duration::from_secs(60);
         assert!(store.for_agent(agent, true, Some(later)).is_empty(),
                 "`since` drops what was sent before it");
     }

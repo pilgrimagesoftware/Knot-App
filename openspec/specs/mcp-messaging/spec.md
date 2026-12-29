@@ -325,13 +325,26 @@ and SHALL be rejected when the named assignee is locked. `list-agents` and
 A message SHALL be unanswered when its recipient has read it, it was sent
 directly by another agent that still exists, it is not a broadcast, a
 dispatched task's goal or a notice, and the recipient has sent no message
-other than a notice to its sender since reading it. Any such message SHALL
-settle every message from that sender read before it.
+other than a notice to its sender since it was sent. Any such message SHALL
+settle every message from that sender sent before it, including one the
+recipient had not read yet: a reply is not matched to the message it answers.
 
 #### Scenario: A reply settles the brief
 
 - **WHEN** an agent reads a brief and then sends its sender a message
 - **THEN** the brief is no longer unanswered
+
+#### Scenario: A reply sent before the read settles the brief
+
+- **WHEN** an agent sends a brief's sender a message after the brief was sent,
+  and only then reads the brief
+- **THEN** the brief is not unanswered
+
+#### Scenario: An older message does not
+
+- **WHEN** an agent's last message to a sender is older than the brief that
+  sender then sends, and the agent reads the brief
+- **THEN** the brief is unanswered
 
 #### Scenario: Writing to someone else does not
 

@@ -835,9 +835,8 @@ restart the user asks for SHALL NOT wait.
 
 #### Scenario: An idle agent is not held forever
 
-- **WHEN** an agent sends its report, then reads a brief from the same sender,
-  so the brief counts as unanswered, and goes idle with a `resetContext`
-  restart due
+- **WHEN** an agent reads a brief, sends its sender nothing, and goes idle
+  with a `resetContext` restart due
 - **THEN** once it has been idle for the grace period it is restarted on a new
   conversation, with the brief back in its inbox
 

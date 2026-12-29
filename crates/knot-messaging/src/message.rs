@@ -13,9 +13,9 @@ pub struct Message {
     pub content:   String,
     pub timestamp: SystemTime,
     pub is_read:   bool,
-    /// When the recipient read it, or `None` while unread. What a reply
-    /// is measured against: a message answered is one the recipient wrote
-    /// back to its sender after reading it (#405).
+    /// When the recipient read it, or `None` while unread. Not what a reply
+    /// is measured against: that is `timestamp`, since a reply can come
+    /// before the read (#626).
     pub read_at:   Option<SystemTime>,
     /// What kind of message it is, which decides whether it is owed a reply.
     pub kind:      MessageKind,

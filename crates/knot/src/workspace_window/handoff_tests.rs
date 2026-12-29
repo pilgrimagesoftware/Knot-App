@@ -191,16 +191,16 @@ fn the_notice_holds_no_reset_of_the_sender(cx: &mut TestAppContext) {
                 });
 }
 
-/// #618's sequence: `agent` reports to `lead`, reads `lead`'s brief a second
-/// later (so the brief reads as unanswered), and is left in `state` with a
-/// fresh context pending. Returns when it went idle, or now if it did not.
+/// `agent` reports to `lead`, reads a brief `lead` sent a second later (so the
+/// report does not answer it), and is left in `state` with a fresh context
+/// pending. Returns when it went idle, or now if it did not.
 fn report_then_read(view: &mut super::WorkspaceWindow, lead: Uuid, agent: Uuid,
                     state: AgentState)
                     -> SystemTime {
     {
         let mut messages = view.messages.lock();
         messages.add(Message::new(lead, agent, "a PR link"));
-        // Sent a second before the read, as at 18:48:25 / 18:48:26.
+        // Older than the brief: a report sent after it would settle it (#626).
         messages.add(Message { timestamp: SystemTime::now() - Duration::from_secs(1),
                                ..Message::new(agent, lead, "my report") });
         messages.mark_read(agent);
@@ -214,12 +214,35 @@ fn report_then_read(view: &mut super::WorkspaceWindow, lead: Uuid, agent: Uuid,
          .unwrap_or_else(SystemTime::now)
 }
 
+/// #626, as observed in #618: `agent` reports after `lead`'s brief was sent
+/// and only then reads it. The report settles the brief, so the restart goes
+/// ahead without waiting out the grace, and the brief is not handed over.
+#[gpui_kit::test]
+fn a_report_sent_before_reading_the_brief_does_not_hold_a_fresh_context(cx: &mut TestAppContext) {
+    let mut fixture = window_with_agents(2, cx);
+    let (lead, agent) = (fixture.agents[0], fixture.agents[1]);
+    fixture.view.update(&mut fixture.window, |view, cx| {
+                    let read = SystemTime::now();
+                    {
+                        let mut messages = view.messages.lock();
+                        messages.add(Message { timestamp: read - Duration::from_secs(300),
+                                               ..Message::new(lead, agent, "a PR link") });
+                        messages.add(Message { timestamp: read - Duration::from_secs(1),
+                                               ..Message::new(agent, lead, "my report") });
+                        messages.mark_read(agent);
+                    }
+                    view.store.lock().request_fresh_context(agent);
+                    assert!(view.restart_for_fresh_context_at(read, cx));
+                    assert_eq!(view.messages.lock().unread_count(agent), 0);
+                });
+}
+
 /// #618: with the brief reading as unanswered, the restart waited for a
 /// reply, the inbox nudge waited for the restart, and nothing prompts an
 /// idle agent: it stayed idle for hours. Past the grace the restart goes
 /// ahead and hands the brief to the new conversation.
 #[gpui_kit::test]
-fn an_idle_agent_is_not_held_forever_by_a_brief_read_after_its_reply(cx: &mut TestAppContext) {
+fn an_idle_agent_is_not_held_forever_by_an_unanswered_brief(cx: &mut TestAppContext) {
     let mut fixture = window_with_agents(2, cx);
     let (lead, agent) = (fixture.agents[0], fixture.agents[1]);
     fixture.view.update(&mut fixture.window, |view, cx| {

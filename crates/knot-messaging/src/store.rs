@@ -99,8 +99,7 @@ impl MessageStore {
     /// The messages `agent_id` has read and not answered, oldest first: sent
     /// to it directly by another agent that `sender_present` says still
     /// exists, of a kind owed a reply (see [`MessageKind::owes_reply`]), with
-    /// no message
-    /// from it back to that sender since it read them (#405).
+    /// no message from it back to that sender since they were sent (#405).
     ///
     /// A reply is any message to the sender, not one that quotes the brief:
     /// messages carry no thread, and an agent reports back to whoever
@@ -141,15 +140,20 @@ impl MessageStore {
         reopened
     }
 
-    /// Whether `message`'s recipient has written to its sender since reading
-    /// it.
+    /// Whether `message`'s recipient has written to its sender since it was
+    /// sent.
+    ///
+    /// Measured from the send, not from `read_at`: an agent that reports
+    /// first and checks its inbox second reads the message after its reply,
+    /// and would owe one for good (#626). The cost is crossed messages: a
+    /// reply written before the agent saw `message`, to an earlier one from
+    /// the same sender, settles `message` too.
     fn answered(&self, message: &Message) -> bool {
-        let since = message.read_at.unwrap_or(message.timestamp);
         self.messages.iter().any(|reply| {
                                 reply.kind.answers()
                                 && reply.from == message.to
                                 && reply.to == message.from
-                                && reply.timestamp >= since
+                                && reply.timestamp >= message.timestamp
                             })
     }
 
