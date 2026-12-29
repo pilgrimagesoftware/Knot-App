@@ -131,19 +131,54 @@ impl NpmCall<'_> {
 /// On Windows npm is `npm.cmd`, so `pid` is the `cmd.exe` running it and
 /// `node` is its child, which killing `cmd.exe` alone leaves running (r597
 /// on #614). `taskkill /T` follows the tree while its root still lives.
-/// Best effort: if it fails, the root is still killed.
+/// Best effort: a failure is logged, and the root is still killed.
 #[cfg(windows)]
 async fn kill_tree(pid: Option<u32>) {
     let Some(pid) = pid
     else {
         return;
     };
-    let _ = Command::new("taskkill").args(["/T", "/F", "/PID", &pid.to_string()])
-                                    .stdin(Stdio::null())
-                                    .stdout(Stdio::null())
-                                    .stderr(Stdio::null())
-                                    .status()
-                                    .await;
+    let Some(program) = taskkill_path(std::env::var_os("SystemRoot"))
+    else {
+        eprintln!("knot-terminal: npm's process tree (pid {pid}) not killed: SystemRoot is unset \
+                   or not an absolute path");
+        return;
+    };
+    if let Err(error) = taskkill(&program, pid).await {
+        eprintln!("knot-terminal: killing npm's process tree (pid {pid}) failed: {error}");
+    }
+}
+
+/// `taskkill.exe` in the System32 under `system_root`, the value of
+/// `%SystemRoot%`. `None` when that is unset or not absolute.
+///
+/// Never the bare name: Windows looks for that beside Knot's own executable
+/// before System32, so a planted `taskkill.exe` would run instead (#629). A
+/// relative root would be looked up from the current directory, which is no
+/// better.
+#[cfg(windows)]
+fn taskkill_path(system_root: Option<std::ffi::OsString>) -> Option<PathBuf> {
+    let root = system_root.map(PathBuf::from)
+                          .filter(|root| root.is_absolute())?;
+    Some(root.join("System32").join("taskkill.exe"))
+}
+
+/// Runs `program`, a `taskkill`, on `pid` and everything below it. A non-zero
+/// exit is an error naming the status.
+#[cfg(windows)]
+async fn taskkill(program: &std::path::Path, pid: u32) -> std::io::Result<()> {
+    let status = Command::new(program).args(["/T", "/F", "/PID", &pid.to_string()])
+                                      .stdin(Stdio::null())
+                                      .stdout(Stdio::null())
+                                      .stderr(Stdio::null())
+                                      .status()
+                                      .await?;
+    if status.success() {
+        Ok(())
+    }
+    else {
+        Err(std::io::Error::other(format!("taskkill exited with {status}")))
+    }
 }
 
 /// The Windows twin of `npm_tree::NpmTree`: only a timeout ends the tree.

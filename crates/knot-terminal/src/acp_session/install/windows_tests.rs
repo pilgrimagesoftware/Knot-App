@@ -1,7 +1,7 @@
 //! #585 on Windows: installing an adapter into Knot's prefix with a fake
 //! `npm.cmd`, then resolving and launching it from the same [`AdapterEnv`];
-//! and r597's process-tree kill. Windows only: the fakes are `.cmd` and
-//! PowerShell scripts.
+//! r597's process-tree kill; and #629's `taskkill` lookup. Windows only: the
+//! fakes are `.cmd` and PowerShell scripts.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -12,7 +12,7 @@ use knot_agent_launch::{AdapterConfig, AdapterEnv, InstallMethod};
 use knot_core::exec_path::resolve_program_on;
 use parking_lot::Mutex;
 
-use super::NpmCall;
+use super::{NpmCall, taskkill, taskkill_path};
 use crate::acp_session::{AcpSession, ConnectStep, SessionTarget};
 
 /// The adapter's name, as both the spawned command and the shim npm writes.
@@ -183,4 +183,35 @@ async fn a_timed_out_npm_cmd_is_killed_with_its_children() {
     }
     assert!(!alive,
             "npm's child (pid {pid}) still runs after the timeout");
+}
+
+/// #629: `taskkill` is only ever run from System32, by absolute path.
+#[test]
+fn taskkill_is_the_one_in_system32() {
+    assert_eq!(taskkill_path(Some(r"C:\Windows".into())),
+               Some(PathBuf::from(r"C:\Windows\System32\taskkill.exe")));
+}
+
+/// #629: with no usable `SystemRoot` there is no path, and no fallback to a
+/// name Windows would search for.
+#[test]
+fn taskkill_has_no_path_without_an_absolute_system_root() {
+    for root in [None, Some(""), Some("Windows"), Some(r"\Windows")] {
+        assert_eq!(taskkill_path(root.map(Into::into)), None, "for {root:?}");
+    }
+}
+
+/// #629: both ways `taskkill` fails reach the caller, which logs them.
+#[tokio::test]
+async fn a_failed_taskkill_is_an_error() {
+    let sandbox = Sandbox::new();
+    let missing = taskkill(&sandbox.path("taskkill.exe"), u32::MAX).await;
+    assert_eq!(missing.expect_err("nothing to spawn").kind(),
+               std::io::ErrorKind::NotFound);
+
+    let system = taskkill_path(std::env::var_os("SystemRoot")).expect("SystemRoot is set");
+    // Windows pids are multiples of four, so this one is never in use.
+    let refused = taskkill(&system, u32::MAX).await;
+    assert_eq!(refused.expect_err("no such process").kind(),
+               std::io::ErrorKind::Other);
 }
