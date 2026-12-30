@@ -1,12 +1,14 @@
 # Design
 
+Paul approved decisions 1 to 4 as recommended on 2026-12-29.
+
 ## Decision 1: what a hold covers
 
 An idle agent runs no tools, so a held nudge is enough to keep it still. The
 two options differ only when the agent is in a turn while held: the user
 pressed Hold on an earlier response, or pressed it as a new turn began.
 
-| | A: nudges only | B: nudges and `check-messages` (recommended) |
+| | A: nudges only | B: nudges and `check-messages` (chosen) |
 |---|---|---|
 | User | A running turn can still read new messages and carry on, so the reply scrolls away | A running turn gets no new messages and is told to end |
 | Agent | Its inbox works as usual during a turn | An empty list and a notice: end your turn, you will be prompted later |
@@ -21,10 +23,6 @@ already built the mechanism: `CheckOptions::withhold` and a `notice`.
 What B costs: an urgent message, such as "stop, wrong branch", does not reach
 an agent that is working while held. The user is looking at that agent and can
 stop it.
-
-Choosing A removes the `check-messages` requirement from `agent-hold`, the
-`mcp-messaging` "Check and mark-read" change, and task 2.1. The reworded
-restart notice (task 2.2) stays.
 
 Neither option can take back a message the agent read before the hold.
 
@@ -84,7 +82,7 @@ can hold again. The strip says when a restart is waiting, so Release is not a
 surprise.
 
 `TASK_HELD_NOTICE` says "Knot will restart you", which is untrue during a
-hold. A held agent gets the hold notice instead, and only that one. Draft:
+hold. A held agent gets the hold notice instead, and only that one:
 
 > The user is reading this conversation and has put you on hold. New messages
 > are not listed here. End your turn now. Knot will prompt you to check your
@@ -117,7 +115,7 @@ up two more.
 with it. An orchestrator does this routinely when a builder reports finished,
 which is also when the user is likely to be reading that builder's report.
 
-Recommended: refuse it. The result is `success: false`, the shape
+It is refused. The result is `success: false`, the shape
 `close-agent` already uses for a target the caller did not create, with a
 message such as:
 
@@ -167,7 +165,7 @@ and quitting. Each ends the hold.
   `pins::pin_button`. It is on every finished response, since the user may be
   reading an earlier one. Pressing Hold also stops following new output, as
   jumping to a pin does.
-- **Strip above the composer** (decision 2): "Held. Messages wait until you
+- **Strip above the composer** (decision 2, approved): "Held. Messages wait until you
   reply or release.", with the number waiting and a Release button. The
   button scrolls with its response, and on earlier responses shows only on
   hover. The strip is always in view and is a fixed keyboard stop.

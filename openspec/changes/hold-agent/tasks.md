@@ -2,29 +2,29 @@
 
 ## 0. Approval
 
-- [ ] 0.1 Paul decides the four choices in `proposal.md`; the deltas are
+- [x] 0.1 Paul decides the four choices in `proposal.md`; the deltas are
       updated to match
 
 ## 1. State
 
-- [ ] 1.1 `Agent::held`, with a store setter that moves the revision only on a
+- [x] 1.1 `Agent::held`, with a store setter that moves the revision only on a
       change; cleared by restart and deactivation; not saved, forked or
       duplicated
-- [ ] 1.2 Tests: set, clear, restart and deactivation clear it, not in the
+- [x] 1.2 Tests: set, clear, restart and deactivation clear it, not in the
       saved roster
 
 ## 2. MCP
 
-- [ ] 2.1 `check-messages` withholds every unread message from a held agent
+- [x] 2.1 `check-messages` withholds every unread message from a held agent
       and leaves it unread, in every mode; hold notice
-- [ ] 2.2 A held agent with a fresh restart due gets the hold notice, never
+- [x] 2.2 A held agent with a fresh restart due gets the hold notice, never
       the one promising a restart
-- [ ] 2.3 `held` in `list-agents` and `describe-agents`
-- [ ] 2.4 `close-agent` refuses a held target, after the ownership check
-- [ ] 2.5 Tests: withheld and still unread with each option, read messages
+- [x] 2.3 `held` in `list-agents` and `describe-agents`
+- [x] 2.4 `close-agent` refuses a held target, after the ownership check
+- [x] 2.5 Tests: withheld and still unread with each option, read messages
       still listed with `includeRead`, listed after release, the notice for
       hold alone and for hold plus restart
-- [ ] 2.6 Tests: `close-agent` on a held agent removes neither it nor its
+- [x] 2.6 Tests: `close-agent` on a held agent removes neither it nor its
       companions, and works after release; a caller that did not create it
       still gets the permission message
 

@@ -27,19 +27,17 @@ pick up your work", from a button beside Copy, Reply and Pin.
   composer with a Release button. `list-agents` reports `held`, so an
   orchestrator can tell a held agent from a stuck one.
 
-## Decisions for Paul
+## Decisions
 
-Each has a recommendation; `design.md` has the reasoning.
+Decided by Paul on 2026-12-29, each as recommended; `design.md` has the
+reasoning and the alternatives.
 
-1. **What a hold covers**: idle nudges only, or nudges and `check-messages`.
-   Recommended: both. The spec delta is written that way.
-2. **The strip above the composer**, in addition to the button. Recommended:
-   yes. Without it, Release scrolls away with the response.
-3. **Autopilot on a held agent**: drop its reply, or let it answer.
-   Recommended: drop it.
-4. **`close-agent` on a held agent**: refuse it, with a message saying the user
-   is reading that agent and to try again after release, or let the creator
-   close it. Recommended: refuse.
+1. **What a hold covers**: idle nudges and `check-messages`, not nudges only.
+2. **A strip above the composer**, in addition to the button. Without it,
+   Release scrolls away with the response.
+3. **Autopilot on a held agent**: its reply is dropped, with a notice.
+4. **`close-agent` on a held agent**: refused, with a message saying the user
+   is reading that agent and to try again after release.
 
 ## Impact
 
