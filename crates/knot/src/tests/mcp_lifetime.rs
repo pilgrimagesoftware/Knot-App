@@ -17,6 +17,7 @@ use tokio::sync::oneshot::error::TryRecvError;
 
 use crate::mcp_lifetime::hold_mcp_server;
 use crate::mcp_lifetime::stop_mcp_server;
+use crate::tests::support::opened;
 
 struct Blank;
 
@@ -29,11 +30,11 @@ impl Render for Blank {
 #[gpui_kit::test]
 fn closing_every_window_leaves_the_server_running(cx: &mut TestAppContext) {
     let (stop, mut stopped) = oneshot::channel::<()>();
-    let window = cx.update(|cx| {
-                       hold_mcp_server(stop, cx);
-                       cx.open_window(WindowOptions::default(), |_, cx| cx.new(|_| Blank))
-                         .expect("failed to open a window")
-                   });
+    let window = opened(cx.update(|cx| {
+                              hold_mcp_server(stop, cx);
+                              cx.open_window(WindowOptions::default(), |_, cx| cx.new(|_| Blank))
+                          }),
+                        cx);
     cx.update(|cx| {
           window.update(cx, |_, window, _| window.remove_window())
                 .expect("the window should be open");

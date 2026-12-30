@@ -205,7 +205,7 @@ pub(crate) struct AgentMenuSnapshot {
 }
 
 /// Whether the menu bar shows a Shift alternate in its primary's place, as
-/// macOS does (`NSMenuItem.alternate`, through the gpui-pre fork, ADR 0009).
+/// macOS does (`NSMenuItem.alternate`, through the gpui fork, ADR 0012).
 /// Elsewhere the menu bar has no alternates and shows the primary only.
 pub(crate) const NATIVE_MENU_ALTERNATES: bool = cfg!(target_os = "macos");
 

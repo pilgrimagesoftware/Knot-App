@@ -21,6 +21,9 @@ use gpui_kit::div;
 use gpui_kit::point;
 use gpui_kit::px;
 
+use crate::tests::support::Slot;
+use crate::tests::support::opened;
+
 /// One Markdown paragraph that opens with a link, the way a response draws
 /// one.
 ///
@@ -68,22 +71,23 @@ fn window(cx: &mut TestAppContext) -> VisualTestContext {
 }
 
 fn window_and_probe(cx: &mut TestAppContext) -> (VisualTestContext, gpui_kit::Entity<LinkProbe>) {
-    let mut probe = None;
-    let window = cx.update(|cx| {
-                       gpui_kit::init(cx);
-                       cx.open_window(WindowOptions::default(), |window, cx| {
-                             let view = cx.new(|_| LinkProbe { shown:     true,
-                                                               at_bottom: false,
-                                                               font_size: 14.,
-                                                               heading:   false, });
-                             probe = Some(view.clone());
-                             cx.new(|cx| Root::new(view, window, cx))
-                         })
-                         .expect("the probe window should open")
-                   });
+    let probe = Slot::new();
+    let probe_slot = probe.clone();
+    let window = opened(cx.update(|cx| {
+                              gpui_kit::init(cx);
+                              cx.open_window(WindowOptions::default(), move |window, cx| {
+                                    let view = cx.new(|_| LinkProbe { shown:     true,
+                                                                      at_bottom: false,
+                                                                      font_size: 14.,
+                                                                      heading:   false, });
+                                    probe_slot.set(view.clone());
+                                    cx.new(|cx| Root::new(view, window, cx))
+                                })
+                          }),
+                        cx);
     let cx = VisualTestContext::from_window(window.into(), cx);
     cx.run_until_parked();
-    (cx, probe.expect("the probe view was built"))
+    (cx, probe.take())
 }
 
 fn point_at(cx: &mut VisualTestContext, x: f32, y: f32) {

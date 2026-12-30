@@ -12,12 +12,9 @@
 //! Rendering lives in [`super::pane`]; this file holds only state and the
 //! actions that change it.
 
-use std::cell::RefCell;
 use std::collections::BTreeSet;
-use std::rc::Rc;
 use std::sync::Arc;
 
-use gpui_kit::AnyWindowHandle;
 use gpui_kit::App;
 use gpui_kit::AppContext;
 use gpui_kit::Context;
@@ -40,6 +37,8 @@ use super::outcome::{ImportOutcome, summarise};
 use super::tab::ImportTab;
 use crate::app_support::observe_system_appearance;
 use crate::window_options::import_window_options;
+use crate::window_registry::WindowKey;
+use crate::window_registry::activate_or_open;
 
 /// What the window found when it last looked.
 ///
@@ -203,45 +202,28 @@ impl Render for ImportWindow {
     }
 }
 
-/// Registers the `OpenImport` handler over the window handle it keeps.
-///
-/// The handle lives in this closure rather than in `run`, so nothing outside
-/// can open a second Import window past the single-instance check. `run` and
-/// the window tests both register through here, so the tests exercise the
-/// wiring the app actually installs.
+/// Registers the `OpenImport` handler. `run` and the window tests both
+/// register through here, so the tests exercise the wiring the app installs.
 pub(crate) fn register_import_action(store: Arc<Mutex<knot_agents::AgentStore>>, cx: &mut App) {
-    let handle: Rc<RefCell<Option<AnyWindowHandle>>> = Rc::new(RefCell::new(None));
     cx.on_action(move |_: &crate::app_bootstrap::OpenImport, cx| {
           // No reload here any more: the import reads and writes the shared
           // surface, so there is no snapshot to be stale. This used to load
           // from disk precisely because there was.
-          open_import_window(&handle, Arc::clone(&store), cx);
+          open_import_window(Arc::clone(&store), cx);
       });
 }
 
 /// Raises the open Import window, or opens one.
-///
-/// Whether the last window is still open is asked by updating it: a closed
-/// window fails its update, which is the same test the settings and About
-/// windows use, and is why no close observer is needed to clear the handle.
-pub(crate) fn open_import_window(handle: &Rc<RefCell<Option<AnyWindowHandle>>>,
-                                 store: Arc<Mutex<knot_agents::AgentStore>>, cx: &mut App) {
-    if let Some(existing) = *handle.borrow()
-       && existing.update(cx, |_, window, _| window.activate_window())
-                  .is_ok()
-    {
-        return;
-    }
-    match cx.open_window(import_window_options(cx), move |window, cx| {
-                // Every window tracks the OS appearance, so a light/dark flip
-                // re-resolves the system palette and repaints.
-                observe_system_appearance(window);
-                let view = cx.new(|cx| ImportWindow::new(store, window, cx));
-                cx.new(|cx| Root::new(view, window, cx).bg(cx.theme().background))
-            }) {
-        Ok(window) => *handle.borrow_mut() = Some(window.into()),
-        Err(error) => eprintln!("failed to open the Import window: {error}"),
-    }
+fn open_import_window(store: Arc<Mutex<knot_agents::AgentStore>>, cx: &mut App) {
+    activate_or_open(WindowKey::Import, cx, |cx| {
+        cx.open_window(import_window_options(cx), move |window, cx| {
+              // Every window tracks the OS appearance, so a light/dark flip
+              // re-resolves the system palette and repaints.
+              observe_system_appearance(window);
+              let view = cx.new(|cx| ImportWindow::new(store, window, cx));
+              cx.new(|cx| Root::new(view, window, cx).bg(cx.theme().background))
+          })
+    });
 }
 
 /// Fold one tool's scan into the running total, keeping definitions and

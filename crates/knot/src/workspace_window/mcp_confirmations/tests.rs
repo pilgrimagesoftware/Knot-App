@@ -58,6 +58,15 @@ fn allow_bounds(fixture: &mut Fixture) -> Option<gpui_kit::Bounds<gpui_kit::Pixe
     fixture.window.debug_bounds("mcp-confirm-allow")
 }
 
+/// Presses and releases `key`: a focused button answers on the release, which
+/// `simulate_keystrokes` never sends.
+fn press(fixture: &mut Fixture, key: &'static str) {
+    fixture.window.simulate_keystrokes(key);
+    fixture.window.simulate_event(gpui_kit::KeyUpEvent {
+        keystroke: gpui_kit::Keystroke::parse(key).expect("a key"),
+    });
+}
+
 /// Review of #522: the dialog can appear while the user is typing, so a
 /// stray Enter must deny, never allow.
 #[gpui_kit::test]
@@ -67,7 +76,7 @@ fn enter_denies(cx: &mut TestAppContext) {
     assert!(queue.lock().is_empty(),
             "the window claimed its agent's request");
 
-    fixture.window.simulate_keystrokes("enter");
+    press(&mut fixture, "enter");
     fixture.window.run_until_parked();
 
     assert_eq!(answered.try_recv(), Ok(false));

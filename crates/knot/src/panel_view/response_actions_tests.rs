@@ -33,6 +33,7 @@ use super::message::render_message;
 use super::message_tests::panel_style;
 use crate::panel_state::PanelMessage;
 use crate::panel_state::PanelState;
+use crate::tests::support::opened;
 
 const RESPONSE: &str = "[the docs](https://example.com/docs) hold the answer";
 const BAR: &str = "panel-response-actions-0";
@@ -67,17 +68,18 @@ fn response_window(is_last: bool, cx: &mut TestAppContext) -> VisualTestContext 
     let mut state = PanelState::new();
     state.messages
          .push(PanelMessage::Assistant(RESPONSE.to_owned()));
-    let window = cx.update(|cx| {
-                       gpui_kit::init(cx);
-                       cx.open_window(WindowOptions::default(), |window, cx| {
-                             let list = ListState::new(1, ListAlignment::Top, px(LIST_OVERDRAW));
-                             let view = cx.new(|_| ResponseProbe { state,
-                                                                   list,
-                                                                   is_last });
-                             cx.new(|cx| Root::new(view, window, cx))
-                         })
-                         .expect("the probe window should open")
-                   });
+    let window = opened(cx.update(|cx| {
+                              gpui_kit::init(cx);
+                              cx.open_window(WindowOptions::default(), move |window, cx| {
+                                    let list =
+                                        ListState::new(1, ListAlignment::Top, px(LIST_OVERDRAW));
+                                    let view = cx.new(|_| ResponseProbe { state,
+                                                                          list,
+                                                                          is_last });
+                                    cx.new(|cx| Root::new(view, window, cx))
+                                })
+                          }),
+                        cx);
     let cx = VisualTestContext::from_window(window.into(), cx);
     cx.run_until_parked();
     cx

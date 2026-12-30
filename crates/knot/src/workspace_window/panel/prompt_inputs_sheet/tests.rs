@@ -21,7 +21,8 @@ use super::SheetOutcome;
 use super::SheetRequest;
 use super::more_inputs_note;
 use super::open_prompt_inputs_sheet;
-use super::sheet_in;
+use crate::tests::support::Slot;
+use crate::tests::support::opened;
 
 struct Sheet {
     handle:   WindowHandle<Root>,
@@ -53,18 +54,19 @@ fn open(cx: &mut TestAppContext, text: &str) -> Sheet {
     let recorded = Rc::clone(&outcomes);
     let request = SheetRequest { title:  "Quest".into(),
                                  inputs: user_inputs(text), };
+    let built = Slot::new();
+    let slot = built.clone();
     let handle =
-        cx.update(|cx| {
-              gpui_kit::init(cx);
-              open_prompt_inputs_sheet(request,
-                                       move |outcome, _| recorded.borrow_mut().push(outcome),
-                                       cx)
-          })
-          .expect("the sheet opens");
+        opened(cx.update(|cx| {
+                     gpui_kit::init(cx);
+                     open_prompt_inputs_sheet(request,
+                                              move |sheet, _, _| slot.set(sheet.downgrade()),
+                                              move |outcome, _| recorded.borrow_mut().push(outcome),
+                                              cx)
+                 }),
+               cx);
     cx.run_until_parked();
-    let sheet = cx.update(|cx| sheet_in(handle, cx))
-                  .expect("the window shows the sheet")
-                  .downgrade();
+    let sheet = built.take();
     Sheet { handle,
             sheet,
             outcomes }

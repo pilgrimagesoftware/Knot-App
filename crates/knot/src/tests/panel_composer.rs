@@ -39,6 +39,8 @@ use crate::composer_scan::Construct;
 use crate::composer_style::ComposerStyling;
 use crate::composer_style::Palette;
 use crate::settings_global;
+use crate::tests::support::Slot;
+use crate::tests::support::opened;
 use crate::workspace_window::panel::prompt::PANEL_INPUT_ROWS_COLLAPSED;
 use crate::workspace_window::panel::prompt::PANEL_INPUT_ROWS_EXPANDED;
 use crate::workspace_window::panel::prompt::PanelInput;
@@ -80,18 +82,20 @@ type Enters = Rc<RefCell<Vec<bool>>>;
 fn composer(cx: &mut TestAppContext, shift_to_send: bool)
             -> (VisualTestContext, Entity<PanelInputState>, Enters) {
     let enters: Enters = Rc::new(RefCell::new(Vec::new()));
-    let mut input = None;
+    let input = Slot::new();
+    let input_slot = input.clone();
     let window = {
-        let input = &mut input;
         let enters = enters.clone();
-        cx.update(|cx| {
-              gpui_kit::init(cx);
-              cx.open_window(WindowOptions::default(), |window, cx| {
-                    let state =
-                        new_panel_input(shift_to_send, panel_input_max_rows(false), window, cx);
-                    *input = Some(state.clone());
-                    let view = cx.new(|cx| {
-                                     let subscription =
+        opened(cx.update(|cx| {
+                     gpui_kit::init(cx);
+                     cx.open_window(WindowOptions::default(), move |window, cx| {
+                           let state = new_panel_input(shift_to_send,
+                                                       panel_input_max_rows(false),
+                                                       window,
+                                                       cx);
+                           input_slot.set(state.clone());
+                           let view = cx.new(|cx| {
+                                            let subscription =
                             cx.subscribe(&state,
                                          move |_: &mut ComposerProbe,
                                                _,
@@ -101,16 +105,16 @@ fn composer(cx: &mut TestAppContext, shift_to_send: bool)
                                                  enters.borrow_mut().push(*shift);
                                              }
                                          });
-                                     ComposerProbe { input:         state,
-                                                     _subscription: subscription, }
-                                 });
-                    cx.new(|cx| Root::new(view, window, cx))
-                })
-                .expect("the composer window should open")
-          })
+                                            ComposerProbe { input:         state,
+                                                            _subscription: subscription, }
+                                        });
+                           cx.new(|cx| Root::new(view, window, cx))
+                       })
+                 }),
+               cx)
     };
     let mut cx = VisualTestContext::from_window(window.into(), cx);
-    let input = input.expect("the composer was built");
+    let input = input.take();
     input.update_in(&mut cx, |state, window, cx| state.focus(window, cx));
     cx.run_until_parked();
     (cx, input, enters)

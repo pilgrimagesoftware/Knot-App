@@ -62,17 +62,18 @@ fn open_layout(mode: LayoutMode, cx: &mut TestAppContext) -> Fixture {
     // The directory has to outlive the test; the OS reaps it.
     std::mem::forget(dir);
 
-    let window = cx.update(|cx| {
-                       gpui_kit::init(cx);
-                       WindowRegistry::install(cx);
-                       crate::settings_global::install(settings, cx);
-                       WorkspaceWindow::open(Arc::clone(&store),
-                                             messages,
-                                             workspace_id,
-                                             crate::workspace_window::OpenRoute::Manager,
-                                             cx);
-                       cx.windows()[0]
-                   });
+    cx.update(|cx| {
+          gpui_kit::init(cx);
+          WindowRegistry::install(cx);
+          crate::settings_global::install(settings, cx);
+          WorkspaceWindow::open(Arc::clone(&store),
+                                messages,
+                                workspace_id,
+                                crate::workspace_window::OpenRoute::Manager,
+                                cx);
+      });
+    cx.run_until_parked();
+    let window = cx.update(|cx| cx.windows()[0]);
     let cx = VisualTestContext::from_window(window, cx);
     cx.simulate_resize(size(px(WINDOW.0), px(WINDOW.1)));
     cx.run_until_parked();

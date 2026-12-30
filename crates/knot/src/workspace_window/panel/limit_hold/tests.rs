@@ -58,6 +58,7 @@ fn a_limited_session_holds_its_prompts_until_sent_now_or_the_limit_lifts(cx: &mu
                                 crate::workspace_window::OpenRoute::Manager,
                                 cx);
       });
+    cx.run_until_parked();
     let view =
         cx.update(|cx| WindowRegistry::workspace_view(WindowKey::Workspace(workspace_id), cx))
           .expect("opening a workspace registers its view");

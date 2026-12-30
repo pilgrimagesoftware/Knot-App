@@ -18,6 +18,7 @@ use gpui_kit::{Context, Entity, IntoElement, Render, Window, div};
 
 use crate::panel_commands::Trigger;
 use crate::panel_commands::active_token;
+use crate::tests::support::opened;
 use crate::workspace_window::panel::lookup::replace_lookup_token;
 use crate::workspace_window::panel::prompt::PanelInputState;
 use crate::workspace_window::panel::prompt::new_panel_input;
@@ -41,14 +42,14 @@ impl Render for Blank {
 /// an edit has to step over.
 fn prompt(cx: &mut TestAppContext, value: &str, caret: usize)
           -> (VisualTestContext, Entity<PanelInputState>) {
-    let window = cx.update(|cx| {
-                       gpui_kit::init(cx);
-                       cx.open_window(WindowOptions::default(), |window, cx| {
-                             let view = cx.new(|_| Blank);
-                             cx.new(|cx| Root::new(view, window, cx))
-                         })
-                         .expect("failed to open the test window")
-                   });
+    let window = opened(cx.update(|cx| {
+                              gpui_kit::init(cx);
+                              cx.open_window(WindowOptions::default(), move |window, cx| {
+                                    let view = cx.new(|_| Blank);
+                                    cx.new(|cx| Root::new(view, window, cx))
+                                })
+                          }),
+                        cx);
     let mut cx = VisualTestContext::from_window(window.into(), cx);
     let input =
         cx.update(|window, cx| new_panel_input(false, panel_input_max_rows(false), window, cx));

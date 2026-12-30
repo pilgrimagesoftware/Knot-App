@@ -38,6 +38,7 @@ use gpui_kit::size;
 
 use crate::capped_scroll::capped_scroll;
 use crate::capped_scroll::capped_scroll_list;
+use crate::tests::support::opened;
 
 const WINDOW_HEIGHT: f32 = 400.;
 const ROW_HEIGHT: f32 = 50.;
@@ -144,24 +145,25 @@ fn probe(cx: &mut TestAppContext, shape: Shape, rows: usize) -> VisualTestContex
 /// keeps a clone of to scroll the region by code.
 fn probe_tracked(cx: &mut TestAppContext, shape: Shape, rows: usize, handle: ScrollHandle)
                  -> VisualTestContext {
-    let window =
-        cx.update(|cx| {
-              gpui_kit::init(cx);
-              let bounds = Bounds { origin: point(px(0.), px(0.)),
-                                    size:   size(px(300.), px(WINDOW_HEIGHT)), };
-              cx.open_window(WindowOptions { window_bounds: Some(WindowBounds::Windowed(bounds)),
-                                             ..WindowOptions::default() },
-                             |window, cx| {
-                                 let list =
-                                     ListState::new(rows, ListAlignment::Top, px(ROW_HEIGHT));
-                                 let view = cx.new(|_| ScrollProbe { shape,
-                                                                     rows,
-                                                                     list,
-                                                                     handle });
-                                 cx.new(|cx| Root::new(view, window, cx))
-                             })
-                .expect("the probe window should open")
-          });
+    let window = opened(cx.update(|cx| {
+                              gpui_kit::init(cx);
+                              let bounds = Bounds { origin: point(px(0.), px(0.)),
+                                                    size:   size(px(300.), px(WINDOW_HEIGHT)), };
+                              cx.open_window(WindowOptions { window_bounds:
+                                                               Some(WindowBounds::Windowed(bounds)),
+                                                           ..WindowOptions::default() },
+                                           move |window, cx| {
+                                               let list = ListState::new(rows,
+                                                                         ListAlignment::Top,
+                                                                         px(ROW_HEIGHT));
+                                               let view = cx.new(|_| ScrollProbe { shape,
+                                                                                   rows,
+                                                                                   list,
+                                                                                   handle });
+                                               cx.new(|cx| Root::new(view, window, cx))
+                                           })
+                          }),
+                        cx);
     let mut probe_cx = VisualTestContext::from_window(window.into(), cx);
     draw(&mut probe_cx);
     probe_cx

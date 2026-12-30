@@ -25,6 +25,7 @@ use gpui_kit::div;
 use gpui_kit::px;
 
 use crate::markdown_view::{MarkdownStyle, markdown_view};
+use crate::tests::support::opened;
 
 const TABLE: &str = "\
 | Fix | Notes |
@@ -66,14 +67,14 @@ impl Render for TableProbe {
 
 /// Every cell's bounds, by row and column, with `source` drawn `width` wide.
 fn cells(source: &'static str, width: f32, cx: &mut TestAppContext) -> Vec<[Bounds<Pixels>; 2]> {
-    let window = cx.update(|cx| {
-                       gpui_kit::init(cx);
-                       cx.open_window(WindowOptions::default(), |window, cx| {
-                             let view = cx.new(|_| TableProbe { width, source });
-                             cx.new(|cx| Root::new(view, window, cx))
-                         })
-                         .expect("the probe window should open")
-                   });
+    let window = opened(cx.update(|cx| {
+                              gpui_kit::init(cx);
+                              cx.open_window(WindowOptions::default(), move |window, cx| {
+                                    let view = cx.new(|_| TableProbe { width, source });
+                                    cx.new(|cx| Root::new(view, window, cx))
+                                })
+                          }),
+                        cx);
     let mut cx = VisualTestContext::from_window(window.into(), cx);
     cx.run_until_parked();
     (0..ROWS).map(|row| [cell(&mut cx, row, 0), cell(&mut cx, row, 1)])

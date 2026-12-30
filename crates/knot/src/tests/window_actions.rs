@@ -16,6 +16,7 @@ use gpui_kit::div;
 use crate::app_bootstrap::CloseWindow;
 use crate::app_bootstrap::MinimizeWindow;
 use crate::app_bootstrap::ZoomWindow;
+use crate::tests::support::opened;
 use crate::window_actions::register_focused_window_actions;
 
 struct Blank;
@@ -42,11 +43,11 @@ fn the_window_items_are_enabled(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn close_window_closes_the_focused_window(cx: &mut TestAppContext) {
-    let window = cx.update(|cx| {
-                       register_focused_window_actions(cx);
-                       cx.open_window(WindowOptions::default(), |_, cx| cx.new(|_| Blank))
-                         .expect("failed to open a window")
-                   });
+    let window = opened(cx.update(|cx| {
+                              register_focused_window_actions(cx);
+                              cx.open_window(WindowOptions::default(), |_, cx| cx.new(|_| Blank))
+                          }),
+                        cx);
     cx.update(|cx| {
           window.update(cx, |_, window, _| window.activate_window())
                 .expect("the window should be open");

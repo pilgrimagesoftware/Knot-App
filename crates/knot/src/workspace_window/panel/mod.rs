@@ -34,7 +34,7 @@ mod pane;
 mod pins;
 pub(crate) mod prompt;
 mod prompt_expansion;
-mod prompt_inputs_sheet;
+pub(super) mod prompt_inputs_sheet;
 pub(super) mod question;
 #[cfg(test)]
 mod recall_tests;

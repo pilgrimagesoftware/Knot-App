@@ -156,6 +156,9 @@ fn a_workspace_change_reaches_the_menu_bar(cx: &mut gpui_kit::TestAppContext) {
           gpui_kit::init(cx);
           WindowRegistry::install(cx);
           activate_or_open(WindowKey::Workspace(ids[1]), cx, open_blank);
+      });
+    cx.run_until_parked();
+    cx.update(|cx| {
           cx.set_global(MenuBarState::default());
 
           refresh_menu_bar_workspaces(&store, cx);
