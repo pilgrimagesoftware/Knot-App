@@ -37,19 +37,26 @@ impl WorkspaceWindow {
     pub(super) fn hold_agent(&mut self, id: Uuid) {
         self.store.lock().set_held(id, true);
         // What Knot queued by itself would go ahead of the user's answer.
-        let autopilot_dropped =
-            self.panel_prompt_queues.get_mut(&id).is_some_and(|queue| {
-                                                     prompt_queue::drop_nudges(queue);
-                                                     prompt_queue::drop_autopilot_replies(queue)
-                                                 });
-        if autopilot_dropped {
-            self.autopilot_notice(id, "autopilot.notice.held");
+        if let Some(queue) = self.panel_prompt_queues.get_mut(&id) {
+            prompt_queue::drop_nudges(queue);
         }
+        self.withdraw_autopilot_replies(id);
         // Forgotten even when the agent received its nudge: the hold may
         // have kept the message from the turn that nudge started, so it is
         // owed another. One it did read is no longer unread, and gets none.
         self.nudged_messages.remove(&id);
         self.stop_following(id);
+    }
+
+    /// Takes any reply Autopilot has waiting for `id` out of its queue, and
+    /// says so in the conversation.
+    pub(super) fn withdraw_autopilot_replies(&mut self, id: Uuid) {
+        if self.panel_prompt_queues
+               .get_mut(&id)
+               .is_some_and(prompt_queue::drop_autopilot_replies)
+        {
+            self.autopilot_notice(id, "autopilot.notice.held");
+        }
     }
 
     /// Ends the user's hold on `id`, if there is one. The next poll nudges

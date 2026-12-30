@@ -135,7 +135,8 @@ and an answer to a permission request or a question card SHALL NOT end a hold.
 ### Requirement: Autopilot does not answer for a held agent
 
 While an agent is held, a reply Autopilot wrote for the user SHALL NOT be sent
-or queued, and one already queued SHALL be withdrawn. The conversation SHALL
+or queued, and one already queued, or handed back by a steer, SHALL be
+withdrawn. The conversation SHALL
 note that it was not sent. A reply the
 user chooses in Autopilot's dialog is the user's own: it SHALL end the hold and
 be sent.

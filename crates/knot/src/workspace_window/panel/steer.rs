@@ -99,6 +99,11 @@ impl WorkspaceWindow {
             };
             let Some(prompt) = prompt_queue::finish_steer(queue, entry, settled)
             else {
+                // Back in the queue, where a hold set while the steer was out
+                // did not see it (#589).
+                if self.is_held(id) {
+                    self.withdraw_autopilot_replies(id);
+                }
                 continue;
             };
             if let Some(slot) = self.panel_sessions.get(&id)

@@ -42,7 +42,9 @@ there never overrides them. It is not in `SavedAgent`.
 
 The prompt queue is first in, first out, so a nudge already waiting in it
 would go ahead of the user's answer. Holding therefore withdraws queued nudges
-(`prompt_queue::drop_nudges`), and Autopilot replies with them (decision 3).
+(`prompt_queue::drop_nudges`), and Autopilot replies with them (decision 3). A reply already being
+steered into the turn is left, since the agent may have it; if the steer hands
+it back, it is withdrawn then.
 
 Holding also forgets which message the agent was last nudged about
 (`nudged_messages`), whether or not a nudge was still queued. An agent nudged
@@ -121,6 +123,9 @@ up two more.
 - **Startup and registration prompts**: a new conversation is never held. A
   restart ends the hold, and so does a connection that could not load the
   conversation (`AgentStore::record_opened_session`), before anything is sent.
+  A resumed conversation stays held, and an adapter whose connection cannot
+  register the agent (#552) still gets its one-line registration turn: without
+  it the agent has no Knot tools. It is the one turn Knot starts during a hold.
 
 ## Ranking a held agent
 

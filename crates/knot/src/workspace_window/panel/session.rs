@@ -91,7 +91,7 @@ impl WorkspaceWindow {
         // later is then not written back (`agent-lifecycle`).
         let restart_token = agent.restart_token;
         // Ids only (#458). Whether it resumes, not what: CodeQL treats a
-        // session id as a secret (see the `on_session_id` callback below).
+        // session id as a secret (see the `on_opened` callback below).
         eprintln!("adapter starting: agent {id} type {} workspace {} window {} resume {}",
                   agent.agent_type,
                   self.workspace_id,

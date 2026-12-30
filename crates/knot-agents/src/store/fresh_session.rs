@@ -67,6 +67,7 @@ impl AgentStore {
             _ => false,
         }
     }
+
     /// Records the ACP session a connection opened for `id`, under the token
     /// guard of [`Self::set_acp_session_id_if_current`], whose answer it
     /// returns.

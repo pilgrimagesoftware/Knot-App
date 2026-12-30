@@ -85,3 +85,4 @@
 - [x] 7.4 "Yes, Continue" releases and sends, tested
 - [x] 7.5 A hold survives a reopened window only if the conversation resumed
 - [x] 7.6 A broadcast ends each recipient's hold: spec, docs, test
+- [x] 7.7 An Autopilot reply a steer hands back during a hold is withdrawn
