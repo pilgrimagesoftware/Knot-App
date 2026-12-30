@@ -17,11 +17,14 @@ use crate::workspace_window::WorkspaceWindow;
 
 impl WorkspaceWindow {
     /// What starting `id` in a new conversation now would discard, if
-    /// anything: a pending permission request or question card, a turn in
-    /// progress, a queued prompt, or a message it read and has not answered
-    /// (#405). The first that applies, in that order, is the one the
-    /// sidebar names.
+    /// anything: the conversation the user is holding (#589), a pending
+    /// permission request or question card, a turn in progress, a queued
+    /// prompt, or a message it read and has not answered (#405). The first
+    /// that applies, in that order, is the one the sidebar names.
     pub(crate) fn scheduled_run_blocker(&self, id: Uuid) -> Option<SkipReason> {
+        if self.is_held(id) {
+            return Some(SkipReason::Held);
+        }
         let session = self.panel_sessions
                           .get(&id)
                           .and_then(|slot| match &*slot.lock() {

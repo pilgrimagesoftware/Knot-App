@@ -205,7 +205,8 @@ fn a_queued_autopilot_reply_says_where_it_came_from() {
 fn autopilot_notices_resolve() {
     for key in ["autopilot.notice.replied",
                 "autopilot.notice.mark",
-                "autopilot.notice.ask"]
+                "autopilot.notice.ask",
+                "autopilot.notice.held"]
     {
         assert_ne!(knot_core::l10n::t(key), key, "{key} must resolve");
     }

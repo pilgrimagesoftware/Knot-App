@@ -31,3 +31,10 @@ pub const CONFIRMATION_TIMEOUT: std::time::Duration = std::time::Duration::from_
 pub const TASK_HELD_NOTICE: &str = "A task is waiting for you and is not listed here, because it is to start in a new \
      conversation. Finish what you are doing, including anything these messages ask for, then end \
      your turn. Knot will restart you and deliver the task. Checking again will not show it.";
+
+/// What `check-messages` says to an agent the user is holding (#589), whether
+/// or not messages are waiting: an agent expecting a reply would otherwise
+/// poll for it through the whole hold.
+pub const AGENT_HELD_NOTICE: &str = "The user is reading this conversation and has put you on hold. New messages are not listed \
+     here. End your turn now. Knot will prompt you to check your inbox after the user replies or \
+     releases you. Checking again will not show them.";

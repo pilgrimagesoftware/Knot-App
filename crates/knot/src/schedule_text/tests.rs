@@ -112,7 +112,8 @@ fn the_countdown_names_both_durations_and_the_action() {
 #[test]
 fn every_skip_reason_has_its_own_line() {
     use super::skip_key;
-    let keys = [SkipReason::TurnInProgress,
+    let keys = [SkipReason::Held,
+                SkipReason::TurnInProgress,
                 SkipReason::PermissionPending,
                 SkipReason::QuestionPending,
                 SkipReason::PromptQueued,

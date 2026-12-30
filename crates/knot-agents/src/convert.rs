@@ -45,6 +45,7 @@ pub fn from_saved(saved: &SavedAgent) -> Agent {
             status_text:             String::new(),
             working_dir:             None,
             fresh_context_requested: None,
+            held:                    false,
             is_registered:           false,
             is_pending_start:        false,
             terminal_title:          String::new(),

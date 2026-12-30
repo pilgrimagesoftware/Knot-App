@@ -295,7 +295,7 @@ impl WorkspaceWindow {
         self.panel_prompt_inputs.remove(&id);
         // The composer is going, so its inputs sheet closes, inserting
         // nothing. No `cx` here: the repaint poll closes it. One still
-        // opening is cancelled by dropping it.
+        // opening finds its entry gone when it opens, and joins them.
         if let Some(SheetWindow::Open(sheet)) = self.prompt_inputs_sheets.remove(&id) {
             self.orphaned_prompt_inputs_sheets.push(sheet);
         }

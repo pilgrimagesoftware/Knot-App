@@ -56,6 +56,8 @@ pub(crate) struct CompactTooltip {
     pub input_reason:  Option<String>,
     pub session_limit: Option<knot_agents::SessionLimit>,
     pub is_shell:      bool,
+    /// Held by the user (#589).
+    pub is_held:       bool,
     /// The status line the full row shows: what the agent says it is doing,
     /// or its terminal title.
     pub status:        String,
@@ -77,6 +79,9 @@ pub(crate) fn compact_tooltip(tooltip: &CompactTooltip) -> String {
                                                    tooltip.idle_since,
                                                    tooltip.input_reason.as_deref(),
                                                    tooltip.session_limit.as_ref()));
+    }
+    if tooltip.is_held {
+        lines.push(knot_core::l10n::t("agent.held"));
     }
     let status = tooltip.status.trim();
     if !status.is_empty() {

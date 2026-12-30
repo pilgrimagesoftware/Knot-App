@@ -162,7 +162,7 @@ done"#,
 /// with a registration prompt ready, and returns the methods it was sent
 /// and the session id the caller was handed to persist.
 async fn connect_naming_a_prior_session(load: &str, resume_prompt: Option<&str>)
-                                        -> (Vec<String>, String) {
+                                        -> (Vec<String>, String, bool) {
     let dir = tempfile::TempDir::new().expect("a temporary directory");
     let log = dir.path().join("methods.log");
     let (connecting, progress) = PanelSessionSlot::connecting();
@@ -188,7 +188,11 @@ async fn connect_naming_a_prior_session(load: &str, resume_prompt: Option<&str>)
                                    times:                      None,
                                    notices:                    Vec::new(), };
     let mut persisted = String::new();
-    connect_into(&slot, request, &progress, |id| persisted = id.to_string()).await;
+    let mut resumed = false;
+    connect_into(&slot, request, &progress, |opened| {
+        persisted = opened.id.to_string();
+        resumed = opened.resumed;
+    }).await;
     if let PanelSessionSlot::Ready(handle) = &*slot.lock() {
         let session = handle.session();
         tokio::spawn(async move { session.stop().await });
@@ -197,7 +201,7 @@ async fn connect_naming_a_prior_session(load: &str, resume_prompt: Option<&str>)
                                                .lines()
                                                .map(str::to_string)
                                                .collect();
-    (methods, persisted)
+    (methods, persisted, resumed)
 }
 
 /// A resumed agent is already registered, so its first turn is not the
@@ -205,25 +209,27 @@ async fn connect_naming_a_prior_session(load: &str, resume_prompt: Option<&str>)
 /// loaded one, so the conversation stays resumable.
 #[tokio::test]
 async fn a_loaded_session_sends_no_registration_turn() {
-    let (methods, persisted) = connect_naming_a_prior_session("load", None).await;
+    let (methods, persisted, resumed) = connect_naming_a_prior_session("load", None).await;
 
     assert!(methods.contains(&"session/load".to_string()), "{methods:?}");
     assert!(!methods.contains(&"session/new".to_string()), "{methods:?}");
     assert!(!methods.contains(&"session/prompt".to_string()),
             "a resumed session is not re-registered: {methods:?}");
     assert_eq!(persisted, "thread-7");
+    assert!(resumed);
 }
 
 /// The case the prior-session id alone got wrong: the adapter could not
 /// load it, so the session is fresh and must be registered like any other.
 #[tokio::test]
 async fn a_refused_load_registers_the_fresh_session_it_falls_back_to() {
-    let (methods, persisted) = connect_naming_a_prior_session("refuse", None).await;
+    let (methods, persisted, resumed) = connect_naming_a_prior_session("refuse", None).await;
 
     assert!(methods.contains(&"session/new".to_string()), "{methods:?}");
     assert!(methods.contains(&"session/prompt".to_string()),
             "the fallback session is sent the registration turn: {methods:?}");
     assert_eq!(persisted, "sess-new");
+    assert!(!resumed, "the caller is told the conversation is gone");
 }
 
 /// #552: an adapter whose connection cannot register the agent is sent the
@@ -231,7 +237,7 @@ async fn a_refused_load_registers_the_fresh_session_it_falls_back_to() {
 /// then, so the conversation gains one turn, not a repeat of the first.
 #[tokio::test]
 async fn a_loaded_session_is_sent_the_resume_registration_where_needed() {
-    let (methods, persisted) = connect_naming_a_prior_session("load", Some("re-register")).await;
+    let (methods, persisted, _) = connect_naming_a_prior_session("load", Some("re-register")).await;
 
     assert!(methods.contains(&"session/load".to_string()), "{methods:?}");
     assert_eq!(methods.iter().filter(|m| *m == "session/prompt").count(),

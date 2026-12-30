@@ -65,7 +65,9 @@ pub fn tool_catalog() -> Vec<ToolDefinition> {
               &["agentId"]),
          tool(consts::LIST_AGENTS,
               "List all registered agents with their status (name, folder, working/idle), \
-               each with its description, capability tags, reachable tools and cost tier",
+               each with its description, capability tags, reachable tools and cost tier. \
+               `held` means the user is reading that agent: messages to it wait until they \
+               release it",
               &[("agentId", "string", "Your agent ID")],
               &["agentId"]),
          describe_agents_tool(),
@@ -128,7 +130,7 @@ pub fn tool_catalog() -> Vec<ToolDefinition> {
                  "ID of a persona to apply. Only works with agents that support system prompts (claude, codex).")],
               &["agentId"]),
          tool(consts::CLOSE_AGENT,
-              "Close an agent that you created. You can only close agents that you created, not agents created by the user or other agents.",
+              "Close an agent that you created. You can only close agents that you created, not agents created by the user or other agents, and not one the user is holding (`held` in list-agents).",
               &[("agentId", "string", "Your agent ID"),
                 ("target", "string", "The agent to close (name or ID)")],
               &["agentId", "target"]),

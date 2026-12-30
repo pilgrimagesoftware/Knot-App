@@ -327,3 +327,34 @@ fn recall_finds_nothing_in_a_queue_of_knots_own_prompts() {
     assert_eq!(take_recallable(&mut queue), None);
     assert_eq!(queue.len(), 1);
 }
+
+/// #589: what the queue sends without the user doing more. A failed entry
+/// stops everything behind it, and a limit everything unless the head was sent
+/// anyway.
+#[test]
+fn only_a_prompt_the_queue_can_still_send_counts_as_going() {
+    let entry = |origin, change: fn(&mut QueuedPanelPrompt)| {
+        let mut prompt = QueuedPanelPrompt::new("text".to_owned(), origin);
+        change(&mut prompt);
+        prompt
+    };
+    let user = || entry(PromptOrigin::User, |_| {});
+    let nudge = || entry(PromptOrigin::InboxNudge, |_| {});
+    let failed = || entry(PromptOrigin::User, |prompt| prompt.failed = true);
+    let sent_now = || entry(PromptOrigin::User, |prompt| prompt.send_now = true);
+    let steering = || entry(PromptOrigin::User, |prompt| prompt.steering = true);
+
+    for (queue, held, expected) in [(vec![], false, false),
+                                    (vec![nudge()], false, false),
+                                    (vec![nudge(), user()], false, true),
+                                    (vec![failed(), user()], false, false),
+                                    (vec![user(), failed()], false, true),
+                                    (vec![user()], true, false),
+                                    (vec![sent_now(), user()], true, true),
+                                    (vec![steering()], true, true)]
+    {
+        assert_eq!(sends_a_user_prompt(&queue, held),
+                   expected,
+                   "limit: {held}, {queue:?}");
+    }
+}

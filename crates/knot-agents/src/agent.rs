@@ -136,6 +136,12 @@ pub struct Agent {
     /// `check-messages` show it that message (#627); see
     /// [`crate::AgentStore::request_fresh_context`].
     pub fresh_context_requested: Option<Uuid>,
+    /// Whether the user is holding this agent while they read its
+    /// conversation (#589): until they release it, its messages wait unread
+    /// and Knot does not prompt, restart or close it by itself. Never saved,
+    /// and ended by every restart and by deactivation; see
+    /// [`crate::AgentStore::set_held`].
+    pub held:                    bool,
     pub is_registered:           bool,
     pub is_pending_start:        bool,
     pub terminal_title:          String,
@@ -315,6 +321,7 @@ mod tests {
                 status_text:             String::new(),
                 working_dir:             None,
                 fresh_context_requested: None,
+                held:                    false,
                 is_registered:           false,
                 is_pending_start:        false,
                 terminal_title:          String::new(),

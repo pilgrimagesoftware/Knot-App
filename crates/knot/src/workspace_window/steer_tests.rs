@@ -152,16 +152,20 @@ impl Fixture {
                              .update(cx, |view, _| view.steer_queued_prompt(agent, entry))
                      });
         if sent {
-            for _ in 0..500 {
-                let settled =
-                    cx.update(|cx| self.view.update(cx, |view, _| view.drain_steer_results()));
-                if settled {
-                    break;
-                }
-                std::thread::sleep(Duration::from_millis(10));
-            }
+            self.settle(cx);
         }
         sent
+    }
+
+    /// Waits for the answer to a steer and settles it.
+    fn settle(&self, cx: &mut TestAppContext) {
+        for _ in 0..500 {
+            if cx.update(|cx| self.view.update(cx, |view, _| view.drain_steer_results())) {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        panic!("the steer was never answered");
     }
 
     fn queue_texts(&self, cx: &mut TestAppContext) -> Vec<(String, bool, bool)> {
@@ -211,6 +215,54 @@ fn a_prompt_handed_back_waits_at_the_head(cx: &mut TestAppContext) {
 
     assert_eq!(fixture.queue_texts(cx),
                vec![("also the tests".into(), false, false)]);
+}
+
+/// #589: a steered prompt is the user's answer once the agent has taken it;
+/// one handed back has not reached it, so the hold stays.
+#[gpui_kit::test]
+fn a_delivered_steer_ends_a_hold(cx: &mut TestAppContext) {
+    for (outcome, held) in [("injected", false), ("promptRequired", true)] {
+        let fixture = queued_behind_a_turn(true, outcome, cx);
+        let agent = fixture.agent;
+        cx.update(|cx| fixture.view.update(cx, |view, _| view.hold_agent(agent)));
+
+        assert!(fixture.steer(cx));
+
+        assert_eq!(cx.update(|cx| fixture.view.read(cx).is_held(agent)),
+                   held,
+                   "{outcome}");
+        cx.update(|cx| {
+              for window in cx.windows() {
+                  let closed = window.update(cx, |_, window, _| window.remove_window());
+                  assert!(closed.is_ok());
+              }
+          });
+        cx.run_until_parked();
+    }
+}
+
+/// #589: a hold leaves an Autopilot reply being steered, which the agent may
+/// have. One handed back is withdrawn then, or the turn's end would send it.
+#[gpui_kit::test]
+fn an_autopilot_reply_handed_back_during_a_hold_is_withdrawn(cx: &mut TestAppContext) {
+    let fixture = queued_behind_a_turn(true, "promptRequired", cx);
+    let (agent, entry) = (fixture.agent, fixture.entry);
+    cx.update(|cx| {
+          fixture.view.update(cx, |view, _| {
+                          view.panel_prompt_queues.get_mut(&agent).unwrap()[0].origin =
+                              PromptOrigin::Autopilot;
+                          assert!(view.steer_queued_prompt(agent, entry));
+                          view.hold_agent(agent);
+                      });
+      });
+    assert_eq!(fixture.queue_texts(cx),
+               vec![("also the tests".into(), true, false)]);
+
+    fixture.settle(cx);
+
+    assert_eq!(fixture.queue_texts(cx), vec![]);
+    assert_eq!(fixture.conversation().last(),
+               Some(&PanelMessage::Notice(knot_core::l10n::t("autopilot.notice.held"))));
 }
 
 /// An agent that did not advertise steering is offered nothing to steer

@@ -203,3 +203,39 @@ fn a_dispatch_to_a_locked_assignee_is_refused_and_starts_nothing() {
             result.content[0].text);
     assert!(f.activation.lock().is_empty());
 }
+
+/// #589: a held agent reads nothing until the user releases it, so a task
+/// matched by capability goes to an idle agent that can start now.
+#[test]
+fn a_capability_dispatch_prefers_an_agent_that_is_not_held() {
+    let mut f = fixture();
+    let other = agent(&mut f.agents, "zed", &["rust"], Some(f.worker));
+    f.agents.set_held(f.worker, true);
+    f.plan(json!([{"id": "a", "goal": "x", "capabilities": ["rust"]}]));
+
+    let result = f.dispatch("a");
+
+    assert_eq!(body(&result)["recipientId"], other.to_string());
+}
+
+/// #589: held is not locked. A task that names the agent, or that nobody else
+/// can do, still goes to it and waits there for the release.
+#[test]
+fn a_held_agent_still_takes_a_task_only_it_can_have() {
+    for assignee in [json!({"assignee": "worker"}),
+                     json!({"capabilities": ["rust"]})]
+    {
+        let mut f = fixture();
+        f.agents.set_held(f.worker, true);
+        let mut task = json!({"id": "a", "goal": "x"});
+        task.as_object_mut()
+            .unwrap()
+            .extend(assignee.as_object().unwrap().clone());
+        f.plan(json!([task]));
+
+        let result = f.dispatch("a");
+
+        assert_eq!(body(&result)["recipientId"], f.worker.to_string());
+        assert_eq!(f.messages.unread_for(f.worker).len(), 1, "{assignee}");
+    }
+}

@@ -218,6 +218,17 @@ impl AgentStore {
         }
     }
 
+    /// Hold `id` while the user reads its conversation, or release it; see
+    /// [`Agent::held`]. Moves the revision, so every window redraws the
+    /// agent's row.
+    pub fn set_held(&mut self, id: Uuid, held: bool) {
+        let changed = self.agent(id).is_some_and(|agent| agent.held != held);
+        self.update(id, |agent| agent.held = held);
+        if changed {
+            self.revise();
+        }
+    }
+
     /// Turn Autopilot off, or back on, for `id` alone; see
     /// [`Agent::autopilot_off`]. Moves the revision, so every window redraws
     /// the agent's indicator.

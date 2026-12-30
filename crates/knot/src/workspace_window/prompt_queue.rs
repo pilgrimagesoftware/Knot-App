@@ -222,6 +222,36 @@ pub(crate) fn drop_nudges(queue: &mut Vec<QueuedPanelPrompt>) -> bool {
     queue.len() != before
 }
 
+/// Drops every reply Autopilot wrote that still waits in `queue`, reporting
+/// whether any went: the user is holding the agent and means to answer it
+/// themselves (#589). One being steered is left: the agent already has it.
+pub(crate) fn drop_autopilot_replies(queue: &mut Vec<QueuedPanelPrompt>) -> bool {
+    let before = queue.len();
+    queue.retain(|prompt| prompt.origin != PromptOrigin::Autopilot || prompt.steering);
+    queue.len() != before
+}
+
+/// Whether a prompt of the user's in `queue` is still going to the agent
+/// without the user doing anything more, given that its session is or is not
+/// `held` by its usage limit.
+///
+/// [`take_next`]'s rules, for the whole queue: nothing passes a failed entry,
+/// and nothing goes under a limit unless the head was sent anyway - which
+/// starts a turn, and so clears the limit for the ones behind it.
+pub(crate) fn sends_a_user_prompt(queue: &[QueuedPanelPrompt], held: bool) -> bool {
+    let of_user = |prompt: &QueuedPanelPrompt| prompt.origin == PromptOrigin::User;
+    if queue.iter()
+            .any(|prompt| prompt.steering && of_user(prompt))
+    {
+        return true;
+    }
+    let mut waiting = queue.iter().filter(|prompt| !prompt.steering).peekable();
+    if held && waiting.peek().is_some_and(|head| !head.send_now) {
+        return false;
+    }
+    waiting.take_while(|prompt| !prompt.failed).any(of_user)
+}
+
 fn position(queue: &[QueuedPanelPrompt], id: Uuid) -> Option<usize> {
     queue.iter().position(|prompt| prompt.id == id)
 }

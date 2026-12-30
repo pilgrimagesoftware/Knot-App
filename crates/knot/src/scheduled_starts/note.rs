@@ -16,15 +16,15 @@ pub(super) enum Note {
 
 impl Note {
     /// The note for a run skipped for `reason`, if that reason gets one: the
-    /// ones about the conversation itself. A queued prompt or an owed reply
-    /// is shown in the sidebar only, as before.
+    /// ones about the conversation itself. A hold, a queued prompt or an owed
+    /// reply is shown in the sidebar only.
     pub(super) fn for_skip(reason: SkipReason) -> Option<Self> {
         match reason {
             SkipReason::TurnInProgress
             | SkipReason::PermissionPending
             | SkipReason::QuestionPending => Some(Self::Busy),
             SkipReason::RecentlyActive { since } => Some(Self::RecentlyActive { since }),
-            SkipReason::PromptQueued | SkipReason::OwesReply => None,
+            SkipReason::Held | SkipReason::PromptQueued | SkipReason::OwesReply => None,
         }
     }
 

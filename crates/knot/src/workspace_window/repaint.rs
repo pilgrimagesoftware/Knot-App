@@ -204,9 +204,11 @@ impl WorkspaceWindow {
         // banner asking about it reaches a frame through this. A local, so
         // the mark is updated every tick.
         let trust_queue_moved = self.trust_queue_moved();
+        let held_messages_changed = self.held_messages_changed();
         if panel_states_moved
            || idle_changed
            || trust_queue_moved
+           || held_messages_changed
            || fresh_contexts_started
            || session_limits_landed
            || panel_status_landed

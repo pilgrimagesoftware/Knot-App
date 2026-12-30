@@ -59,6 +59,7 @@ impl WorkspaceWindow {
                 .p_2()
                 .border_t_1()
                 .border_color(cx.theme().border)
+                .children(self.render_hold_strip(id, cx))
                 .children(Self::render_panel_queued_prompts(id,
                                                             queued_prompts,
                                                             self.held_by_session_limit(id),

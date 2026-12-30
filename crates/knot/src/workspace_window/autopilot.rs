@@ -66,7 +66,7 @@ impl WorkspaceWindow {
 
     /// Adds `key`'s text to `id`'s conversation as a notice, when it has
     /// one. A Terminal-mode agent has no conversation to add it to.
-    fn autopilot_notice(&self, id: Uuid, key: &str) {
+    pub(super) fn autopilot_notice(&self, id: Uuid, key: &str) {
         let Some(slot) = self.panel_sessions.get(&id)
         else {
             return;
@@ -84,8 +84,15 @@ impl WorkspaceWindow {
     /// fallback in [`Self::deliver_prompt`] types without pressing Return,
     /// which suits a broadcast the user may want to edit but left an
     /// Autopilot reply sitting unsent at the prompt.
+    ///
+    /// Dropped, with a notice, while the user holds `id`: it answers for
+    /// them, and holding says they mean to answer themselves (#589).
     pub(in crate::workspace_window) fn deliver_autopilot_reply(&mut self, id: Uuid, text: &str)
                                                                -> bool {
+        if self.is_held(id) {
+            self.autopilot_notice(id, "autopilot.notice.held");
+            return false;
+        }
         self.autopilot_notice(id, "autopilot.notice.replied");
         if self.deliver_panel_prompt(id, text.to_string(), PromptOrigin::Autopilot) {
             return true;
@@ -101,6 +108,13 @@ impl WorkspaceWindow {
                 false
             }
         }
+    }
+
+    /// Sends the go-ahead the user chose in Autopilot's dialog. Their own
+    /// answer, so it ends a hold rather than being dropped by it (#589).
+    pub(super) fn continue_from_autopilot(&mut self, id: Uuid) {
+        self.release_agent(id);
+        self.deliver_autopilot_reply(id, "yes, continue");
     }
 
     /// Drains the entries this window owns, applying each. Entries for
@@ -169,7 +183,7 @@ impl WorkspaceWindow {
                         let view = view.clone();
                         move |_window: &mut gpui_kit::Window, app: &mut gpui_kit::App| {
                             view.update(app, |view, cx| {
-                                view.deliver_autopilot_reply(id, "yes, continue");
+                                view.continue_from_autopilot(id);
                                 cx.notify();
                             });
                         }
