@@ -75,23 +75,27 @@ pub(crate) fn agent_menu_facts(store: &knot_agents::AgentStore, id: Uuid)
              .map(|workspace| (workspace.id, workspace.name.clone()))
              .collect::<Vec<_>>();
     let history = agent.markdown_history.clone();
-    let facts = AgentMenuFacts { is_companion:           agent.is_companion,
-                                 is_shell:               agent.is_shell(),
-                                 has_move_targets:       own_workspace.is_some()
-                                                         && !move_targets.is_empty(),
-                                 has_markdown_history:   !history.is_empty(),
-                                 has_config_files:
-                                     crate::agent_config::has_config_files(&agent.agent_type),
-                                 is_running:             agent.activated,
-                                 is_panel_mode:          agent.view_mode
-                                                         == knot_core::ViewMode::Panel,
-                                 can_lock:               !agent.locked,
-                                 can_unlock:             agent.locked,
-                                 can_autopilot_off:      !agent.autopilot_off,
-                                 can_autopilot_on:       agent.autopilot_off,
-                                 // A setting, not a fact about the agent: the
-                                 // builders add it from the settings surface.
-                                 restores_conversations: false, };
+    let facts =
+        AgentMenuFacts { is_companion:           agent.is_companion,
+                         is_shell:               agent.is_shell(),
+                         has_move_targets:       own_workspace.is_some()
+                                                 && !move_targets.is_empty(),
+                         has_markdown_history:   !history.is_empty(),
+                         has_config_files:
+                             crate::agent_config::has_config_files(&agent.agent_type),
+                         is_running:             agent.activated,
+                         is_panel_mode:          agent.view_mode == knot_core::ViewMode::Panel,
+                         can_lock:               !agent.locked,
+                         can_unlock:             agent.locked,
+                         can_hold:               !agent.held
+                                                 && agent.activated
+                                                 && agent.view_mode == knot_core::ViewMode::Panel,
+                         can_release:            agent.held,
+                         can_autopilot_off:      !agent.autopilot_off,
+                         can_autopilot_on:       agent.autopilot_off,
+                         // A setting, not a fact about the agent: the
+                         // builders add it from the settings surface.
+                         restores_conversations: false, };
     (facts, move_targets, history)
 }
 

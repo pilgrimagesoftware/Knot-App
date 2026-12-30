@@ -54,6 +54,19 @@ pub(in crate::workspace_window) fn run_agent_menu_action(entry: AgentMenuEntry,
                                      cx.notify();
                                  });
         }
+        // What the button on a response does. Not saved: a hold lasts no
+        // longer than the app (`agent-hold`).
+        AgentMenuEntry::HoldAgent | AgentMenuEntry::ReleaseAgent => {
+            targets.window_entity.update(app, |view, cx| {
+                                     if entry == AgentMenuEntry::HoldAgent {
+                                         view.hold_agent(targets.id);
+                                     }
+                                     else {
+                                         view.release_agent(targets.id);
+                                     }
+                                     cx.notify();
+                                 });
+        }
         AgentMenuEntry::Deactivate => {
             // No confirmation: nothing is lost that selecting the row will
             // not bring back, which is the test Restart and Remove fail.

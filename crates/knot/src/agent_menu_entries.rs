@@ -28,6 +28,8 @@ pub(crate) enum AgentMenuEntry {
     RegisterAgent,
     LockAgent,
     UnlockAgent,
+    HoldAgent,
+    ReleaseAgent,
     AutopilotOff,
     AutopilotOn,
     Deactivate,
@@ -49,7 +51,7 @@ impl AgentMenuEntry {
     /// and `tests::every_agent_menu_entry_is_in_all` walks this list against
     /// an exhaustive match, so a variant added here without an action - or
     /// added to the enum without reaching this list - fails the build.
-    pub(crate) const ALL: [Self; 23] = [Self::Separator,
+    pub(crate) const ALL: [Self; 25] = [Self::Separator,
                                         Self::NewCompanion,
                                         Self::NewShellCompanion,
                                         Self::EditAgent,
@@ -65,6 +67,8 @@ impl AgentMenuEntry {
                                         Self::RegisterAgent,
                                         Self::LockAgent,
                                         Self::UnlockAgent,
+                                        Self::HoldAgent,
+                                        Self::ReleaseAgent,
                                         Self::AutopilotOff,
                                         Self::AutopilotOn,
                                         Self::Deactivate,
@@ -95,6 +99,8 @@ impl AgentMenuEntry {
             Self::RegisterAgent => Some(knot_core::l10n::t("menu.agent.register_agent")),
             Self::LockAgent => Some(knot_core::l10n::t("menu.agent.lock_agent")),
             Self::UnlockAgent => Some(knot_core::l10n::t("menu.agent.unlock_agent")),
+            Self::HoldAgent => Some(knot_core::l10n::t("menu.agent.hold_agent")),
+            Self::ReleaseAgent => Some(knot_core::l10n::t("menu.agent.release_agent")),
             Self::AutopilotOff => Some(knot_core::l10n::t("menu.agent.autopilot_off")),
             Self::AutopilotOn => Some(knot_core::l10n::t("menu.agent.autopilot_on")),
             Self::Deactivate => Some(knot_core::l10n::t("menu.agent.deactivate")),
@@ -141,6 +147,12 @@ pub(crate) struct AgentMenuFacts {
     /// than one `is_locked`, because the menu bar's every-item shape needs
     /// both items in place at once.
     pub(crate) can_unlock:             bool,
+    /// Whether Hold Agent applies (#708): the agent has a panel conversation
+    /// to read, and is not held.
+    pub(crate) can_hold:               bool,
+    /// Whether Release Agent applies: the agent is held, whatever it has
+    /// become since. Two facts for the same reason as Lock and Unlock.
+    pub(crate) can_release:            bool,
     /// Whether Turn Off Autopilot applies: Autopilot would act on this
     /// agent (#323). False until [`Self::with_autopilot`] says it is on at
     /// all.
@@ -173,6 +185,8 @@ impl AgentMenuFacts {
                                                is_panel_mode:          true,
                                                can_lock:               true,
                                                can_unlock:             true,
+                                               can_hold:               true,
+                                               can_release:            true,
                                                can_autopilot_off:      true,
                                                can_autopilot_on:       true,
                                                restores_conversations: true, };
@@ -226,6 +240,8 @@ pub(crate) fn shift_alternate(entry: AgentMenuEntry, facts: AgentMenuFacts)
         | AgentMenuEntry::RegisterAgent
         | AgentMenuEntry::LockAgent
         | AgentMenuEntry::UnlockAgent
+        | AgentMenuEntry::HoldAgent
+        | AgentMenuEntry::ReleaseAgent
         | AgentMenuEntry::AutopilotOff
         | AgentMenuEntry::AutopilotOn
         | AgentMenuEntry::DeactivateWithNewSession
@@ -315,6 +331,12 @@ pub(crate) fn agent_context_menu_entries(facts: AgentMenuFacts) -> Vec<AgentMenu
                                       .filter(|_| !facts.is_shell && facts.can_lock))
                     .chain([UnlockAgent].into_iter()
                                         .filter(|_| !facts.is_shell && facts.can_unlock))
+                    // Hold keeps an agent's messages waiting, where Lock
+                    // refuses them (#708).
+                    .chain([HoldAgent].into_iter()
+                                      .filter(|_| !facts.is_shell && facts.can_hold))
+                    .chain([ReleaseAgent].into_iter()
+                                         .filter(|_| !facts.is_shell && facts.can_release))
                     // Autopilot reads a coding agent's replies; a shell has
                     // none (#323).
                     .chain([AutopilotOff].into_iter()

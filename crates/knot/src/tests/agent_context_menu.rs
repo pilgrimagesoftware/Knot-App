@@ -27,6 +27,8 @@ fn agent_context_menu_matches_the_swift_reference_order_for_a_full_menu() {
                                  is_panel_mode:          true,
                                  can_lock:               true,
                                  can_unlock:             false,
+                                 can_hold:               true,
+                                 can_release:            false,
                                  can_autopilot_off:      true,
                                  can_autopilot_on:       false,
                                  restores_conversations: true, };
@@ -49,6 +51,7 @@ fn agent_context_menu_matches_the_swift_reference_order_for_a_full_menu() {
                     AgentMenuEntry::AgentInfo,
                     AgentMenuEntry::RegisterAgent,
                     AgentMenuEntry::LockAgent,
+                    AgentMenuEntry::HoldAgent,
                     AgentMenuEntry::AutopilotOff,
                     AgentMenuEntry::Deactivate,
                     AgentMenuEntry::DeactivateWithNewSession,
@@ -134,6 +137,8 @@ fn agent_context_menu_omits_companion_actions_for_companions() {
                                  is_panel_mode:          false,
                                  can_lock:               true,
                                  can_unlock:             false,
+                                 can_hold:               true,
+                                 can_release:            false,
                                  can_autopilot_off:      true,
                                  can_autopilot_on:       false,
                                  restores_conversations: true, };
@@ -351,6 +356,8 @@ fn agent_context_menu_never_emits_a_stray_divider() {
                                                      is_panel_mode,
                                                      can_lock: !locked,
                                                      can_unlock: locked,
+                                                     can_hold: !locked,
+                                                     can_release: locked,
                                                      can_autopilot_off: !locked,
                                                      can_autopilot_on: locked,
                                                      restores_conversations: true };

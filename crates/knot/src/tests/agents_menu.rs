@@ -37,13 +37,15 @@ fn entry_ordinal(entry: AgentMenuEntry) -> usize {
         AgentMenuEntry::RegisterAgent => 13,
         AgentMenuEntry::LockAgent => 14,
         AgentMenuEntry::UnlockAgent => 15,
-        AgentMenuEntry::AutopilotOff => 16,
-        AgentMenuEntry::AutopilotOn => 17,
-        AgentMenuEntry::Deactivate => 18,
-        AgentMenuEntry::DeactivateWithNewSession => 19,
-        AgentMenuEntry::RestartAgent => 20,
-        AgentMenuEntry::RestartWithNewConversation => 21,
-        AgentMenuEntry::RemoveAgent => 22,
+        AgentMenuEntry::HoldAgent => 16,
+        AgentMenuEntry::ReleaseAgent => 17,
+        AgentMenuEntry::AutopilotOff => 18,
+        AgentMenuEntry::AutopilotOn => 19,
+        AgentMenuEntry::Deactivate => 20,
+        AgentMenuEntry::DeactivateWithNewSession => 21,
+        AgentMenuEntry::RestartAgent => 22,
+        AgentMenuEntry::RestartWithNewConversation => 23,
+        AgentMenuEntry::RemoveAgent => 24,
     }
 }
 
