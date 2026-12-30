@@ -86,3 +86,9 @@
 - [x] 7.5 A hold survives a reopened window only if the conversation resumed
 - [x] 7.6 A broadcast ends each recipient's hold: spec, docs, test
 - [x] 7.7 An Autopilot reply a steer hands back during a hold is withdrawn
+
+## 8. Usability pass
+
+- [x] 8.1 Hold Agent and Release Agent in the agent's context menu and the
+      Agents menu, since a response's button is hidden while a turn runs
+      (#708); tests, docs

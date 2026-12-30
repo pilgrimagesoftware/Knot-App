@@ -24,6 +24,7 @@ use crate::agent_menu::AgentMenuDeactivateWithNewSession;
 use crate::agent_menu::AgentMenuDuplicateAgent;
 use crate::agent_menu::AgentMenuEditAgent;
 use crate::agent_menu::AgentMenuForkAgent;
+use crate::agent_menu::AgentMenuHoldAgent;
 use crate::agent_menu::AgentMenuLockAgent;
 use crate::agent_menu::AgentMenuMarkdownFiles;
 use crate::agent_menu::AgentMenuMoveToWorkspace;
@@ -34,6 +35,7 @@ use crate::agent_menu::AgentMenuOpenConfigFile;
 use crate::agent_menu::AgentMenuOpenIn;
 use crate::agent_menu::AgentMenuOpenInApp;
 use crate::agent_menu::AgentMenuRegisterAgent;
+use crate::agent_menu::AgentMenuReleaseAgent;
 use crate::agent_menu::AgentMenuRemoveAgent;
 use crate::agent_menu::AgentMenuRestartAgent;
 use crate::agent_menu::AgentMenuRestartWithNewConversation;
@@ -247,6 +249,8 @@ pub(in crate::workspace_window) fn with_agents_menu_actions(el: gpui_kit::Div,
                                     RegisterAgent => AgentMenuRegisterAgent,
                                     LockAgent => AgentMenuLockAgent,
                                     UnlockAgent => AgentMenuUnlockAgent,
+                                    HoldAgent => AgentMenuHoldAgent,
+                                    ReleaseAgent => AgentMenuReleaseAgent,
                                     AutopilotOff => AgentMenuAutopilotOff,
                                     AutopilotOn => AgentMenuAutopilotOn,
                                     Deactivate => AgentMenuDeactivate,

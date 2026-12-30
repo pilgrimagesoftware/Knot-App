@@ -1,6 +1,7 @@
 //! The confirmation dialog resolves the request it shows (`mcp-auth` task
 //! 5.2): only a click on Allow answers yes; Enter, Escape and dismissing
 //! answer no; and the window leaves another workspace's requests queued.
+//! `typing` has the keys that must not answer.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -16,6 +17,8 @@ use uuid::Uuid;
 use crate::consts::MCP_CONFIRM_ALLOW_DELAY;
 use crate::workspace_window::WorkspaceWindow;
 use crate::workspace_window::shortcuts_tests::{Fixture, window_with_agents};
+
+mod typing;
 
 fn request(requester: Uuid) -> ConfirmationRequest {
     ConfirmationRequest { requester,
@@ -101,8 +104,7 @@ fn press(fixture: &mut Fixture, key: &'static str) {
     });
 }
 
-/// Review of #522: the dialog can appear while the user is typing, so a
-/// stray Enter must deny, never allow.
+/// Review of #522: Enter denies, never allows.
 #[gpui_kit::test]
 fn enter_denies(cx: &mut TestAppContext) {
     let (mut fixture, queue, mut answered) = queued(cx);
@@ -110,6 +112,7 @@ fn enter_denies(cx: &mut TestAppContext) {
     assert!(queue.lock().is_empty(),
             "the window claimed its agent's request");
 
+    wait(&mut fixture, MCP_CONFIRM_ALLOW_DELAY);
     press(&mut fixture, "enter");
     fixture.window.run_until_parked();
 
@@ -131,6 +134,7 @@ fn no_keystrokes_allow(cx: &mut TestAppContext) {
         assert!(shown(&mut fixture), "the dialog opens");
 
         for key in keys {
+            wait(&mut fixture, MCP_CONFIRM_ALLOW_DELAY);
             press(&mut fixture, key);
             fixture.window.run_until_parked();
         }
@@ -447,6 +451,7 @@ fn confirmations_keep_their_order(cx: &mut TestAppContext) {
     assert_eq!(last.try_recv(), Err(TryRecvError::Empty));
     assert!(queue.lock().is_empty());
 
+    wait(&mut fixture, MCP_CONFIRM_ALLOW_DELAY);
     press(&mut fixture, "enter");
     wait(&mut fixture, brief);
     assert_eq!(last.try_recv(), Ok(false));

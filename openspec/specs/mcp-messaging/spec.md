@@ -102,7 +102,9 @@ doing.
 
 A recipient SHALL be nudged at most once per message. A message that has
 already produced a nudge SHALL NOT produce another while it stays unread, so
-an agent that leaves its inbox unread is not prompted on every idle moment.
+an agent that leaves its inbox unread is not prompted on every idle moment. A
+hold is the exception: `check-messages` withholds messages during one, so one
+still unread when it ends SHALL be nudged about once more.
 
 Divergence from the Swift reference: the Swift app idle-gates the nudge for
 direct sends but nudges every broadcast recipient unconditionally. The Rust
@@ -115,6 +117,8 @@ effects of the same send - activation makes the recipient's session exist,
 the nudge (subject to its own idle/turn-in-flight guard, evaluated against
 the recipient's state after activation) is what tells it a message is
 waiting.
+
+A held agent SHALL NOT be nudged until its hold ends; see `agent-hold`.
 
 #### Scenario: Recipient idle at send time
 
@@ -145,6 +149,12 @@ waiting.
   going idle again
 - **THEN** no further prompt is delivered for that message
 
+#### Scenario: A hold kept the message from the nudged turn
+
+- **WHEN** a recipient is nudged, the user holds it before it reads the
+  message, and then releases it
+- **THEN** it is nudged about that message once more when it is next Idle
+
 #### Scenario: Recipient with no live session
 
 - **WHEN** a message arrives for an agent whose session is not running
@@ -158,6 +168,11 @@ waiting.
 - **THEN** nothing is delivered, the message stays unread, no activation is
   triggered, and it is delivered when that agent next has a live session and
   is idle
+
+#### Scenario: Recipient is held
+
+- **WHEN** a message arrives for an Idle recipient the user is holding
+- **THEN** nothing is delivered until the hold ends
 
 ### Requirement: Direct send activates a deactivated recipient
 
@@ -201,6 +216,9 @@ may start its assignee on a fresh conversation". Unread queries SHALL report whe
 unread message exists and SHALL be able to return the most recent unread
 message id.
 
+Unread messages are held back from a held agent's checks until its hold ends;
+see `agent-hold`.
+
 #### Scenario: Check clears unread
 
 - **WHEN** an agent checks messages with default options
@@ -212,6 +230,11 @@ message id.
 - **WHEN** an agent checks with a `since` later than an unread message was
   sent
 - **THEN** that message is not returned and is still unread
+
+#### Scenario: A held agent checks
+
+- **WHEN** a held agent checks messages with default options
+- **THEN** it receives no unread message, and all of them stay unread
 
 ### Requirement: Broadcast fan-out
 

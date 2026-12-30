@@ -642,6 +642,8 @@ menu:
     register_agent: "Register Agent"
     lock_agent: "Lock Agent"
     unlock_agent: "Unlock Agent"
+    hold_agent: "Hold Agent"
+    release_agent: "Release Agent"
     autopilot_off: "Turn Off Autopilot"
     autopilot_on: "Turn On Autopilot"
     deactivate: "Deactivate"

@@ -3,7 +3,7 @@
 //! The session is a real handshake against a fake adapter that never answers
 //! a prompt, so a turn runs until a test ends it. What a hold stops is here;
 //! `autopilot` has its replies, `restart` the fresh-context restart and
-//! `controls` what the user clicks and types.
+//! `controls` what the user clicks and types, and `menus` the menu items.
 
 use std::sync::Arc;
 
@@ -22,6 +22,7 @@ use crate::workspace_window::prompt_queue::PromptOrigin;
 
 mod autopilot;
 mod controls;
+mod menus;
 mod restart;
 
 const INERT_AGENT_TYPE: &str = "hold-test-inert";

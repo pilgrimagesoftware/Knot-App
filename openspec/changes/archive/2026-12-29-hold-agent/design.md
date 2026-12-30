@@ -202,6 +202,10 @@ since there is nothing left to read.
   reply or release.", with the number waiting and a Release button. The
   button scrolls with its response, and on earlier responses shows only on
   hover. The strip is always in view and is a fixed keyboard stop.
+- **Menus** (#708): Hold Agent and Release Agent beside Lock Agent, in the
+  agent's context menu and the Agents menu. A response's button shows only
+  while that response is the last message, so without these the keyboard
+  could not hold an agent in a turn.
 - **Sidebar**: a "Held" detail line with its own icon, as Locked has, and the
   same text in the compact sidebar's tooltip.
 - **Keyboard**: both are ordinary buttons, reached with Tab and pressed with

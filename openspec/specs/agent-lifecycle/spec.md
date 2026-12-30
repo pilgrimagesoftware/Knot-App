@@ -830,6 +830,13 @@ agent with no turn ended since it was last restarted, it SHALL count from when
 the task asking for the restart was sent instead of from a turn ending. An agent that is working or awaiting input SHALL stay held. A
 restart the user asks for SHALL NOT wait.
 
+Such a restart SHALL also wait while the agent is held (`agent-hold`), whatever
+its state and however long it has been idle, and while its live session has a
+turn in progress or a queued prompt from the user that it will still send
+without the user acting. A prompt that failed, one queued behind it, one held
+by a usage limit, and a session that ended or failed to connect SHALL NOT keep
+it waiting. Prompts still queued SHALL stay queued through the restart.
+
 #### Scenario: The reset waits for the reply
 
 - **WHEN** a `resetContext` restart is due for an idle agent that holds an
@@ -870,3 +877,15 @@ restart the user asks for SHALL NOT wait.
 - **WHEN** an agent finished its previous dispatched task with `complete-task`
   and no message, and a `resetContext` task is then dispatched to it
 - **THEN** it is restarted on a new conversation as soon as it is idle
+
+#### Scenario: The user's answer is not cut off
+
+- **WHEN** a restart is due for a held agent and the user sends it a prompt
+- **THEN** the prompt's turn runs to its end in the same conversation, and the
+  restart happens after it
+
+#### Scenario: The user's prompt waits behind a usage limit
+
+- **WHEN** a restart is due for an agent that is not held, and the user's
+  prompt is queued behind a usage limit or a failed prompt
+- **THEN** the restart goes ahead, and the prompt is still queued after it

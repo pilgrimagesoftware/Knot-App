@@ -2,6 +2,9 @@
 //! and ending the hold, and what the pane draws for it - the control on each
 //! response and the strip above the composer.
 //!
+//! The agent's menus hold and release it too (`menus::agent_row_actions`),
+//! for when no response shows its control (#708).
+//!
 //! The flag itself is the store's (`knot_agents::Agent::held`), since
 //! `check-messages` and `list-agents` answer from it on the MCP server's
 //! thread. The paths a hold stops - the inbox nudge, the fresh-context

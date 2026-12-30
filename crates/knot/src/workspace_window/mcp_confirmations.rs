@@ -9,6 +9,9 @@
 //! call fails with nothing created. The call's own timeout answers no if nobody
 //! does; a request the call has stopped waiting for is never opened, and a
 //! dialog already open for one says it expired and stops offering Allow.
+//!
+//! The dialog can open while the user is typing, so Space and Return deny only
+//! after a pause in the typing ([`TypingGuard`]).
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -23,6 +26,7 @@ use gpui_kit::component::button::ButtonVariants as _;
 use gpui_kit::component::dialog::DialogId;
 use gpui_kit::component::{Disableable as _, WindowExt};
 use gpui_kit::{InteractiveElement as _, ParentElement as _, Styled as _, div};
+use gpui_kit::{Keystroke, Subscription};
 use knot_git::visible;
 use knot_mcp_tools::{ConfirmationRequest, PendingConfirmation};
 use parking_lot::Mutex;
@@ -82,6 +86,60 @@ impl AllowDelay {
         let dialog = self.dialog.get();
         window.is_window_active() && dialog.is_some() && window.active_dialog(cx) == dialog
     }
+}
+
+/// Keeps typing meant for something else from answering a dialog (#707).
+///
+/// The dialog opens with the focus on Deny, so Space and Return deny. Both are
+/// dropped until the dialog has been in front, and the keyboard quiet, for
+/// [`MCP_CONFIRM_ALLOW_DELAY`]. Every other key is let through and only starts
+/// the wait again, so Escape still denies at once.
+///
+/// It reads [`AllowDelay`]'s clock and never sets it: typing has no effect on
+/// when Allow is ready.
+struct TypingGuard {
+    delay:    Rc<AllowDelay>,
+    /// The last key pressed while the dialog was in front.
+    last_key: Cell<Option<Instant>>,
+}
+
+impl TypingGuard {
+    /// Watches the keyboard for the dialog `delay` belongs to, for as long as
+    /// the subscription is kept.
+    ///
+    /// An interceptor sees a key before any binding or focused element, so
+    /// this covers both the focused button and the dialog's own Return.
+    fn watch(delay: Rc<AllowDelay>, cx: &mut gpui_kit::App) -> Subscription {
+        let guard = Self { delay,
+                           last_key: Cell::new(None) };
+        cx.intercept_keystrokes(move |event, window, cx| {
+              if guard.is_typing(window, cx) && answers(&event.keystroke) {
+                  cx.stop_propagation();
+              }
+          })
+    }
+
+    /// Notes a key press, and whether it came too soon after the dialog came
+    /// to the front or after the key before it. Not for a key meant for
+    /// another window or for a dialog over this one.
+    fn is_typing(&self, window: &mut gpui_kit::Window, cx: &mut gpui_kit::App) -> bool {
+        if !self.delay.in_front(window, cx) {
+            return false;
+        }
+        let now = cx.background_executor().now();
+        let last_key = self.last_key.replace(Some(now));
+        // Not drawn in front yet: the user can't have read it.
+        self.delay.front_since.get().is_none_or(|front| {
+                                        let quiet_since =
+                                            last_key.map_or(front, |key| key.max(front));
+                                        now.duration_since(quiet_since) < MCP_CONFIRM_ALLOW_DELAY
+                                    })
+    }
+}
+
+/// Whether `keystroke` presses a focused button.
+fn answers(keystroke: &Keystroke) -> bool {
+    matches!(keystroke.key.as_str(), "enter" | "space") && !keystroke.modifiers.modified()
 }
 
 impl WorkspaceWindow {
@@ -181,7 +239,8 @@ pub(in crate::workspace_window) fn body(request: &ConfirmationRequest) -> String
 /// the focus and is the only button that can take it, so Enter and Space deny,
 /// and so do Escape and closing the dialog any other way: an agent can raise
 /// this dialog while the user is typing, and a keystroke meant for something
-/// else must not approve a command (review of #522).
+/// else must not approve a command (review of #522). Nor should it deny one
+/// unread, so Enter and Space wait for [`TypingGuard`].
 ///
 /// If the call stops waiting while the dialog is open, the dialog says so
 /// and Allow is disabled: [`watch_for_expiry`] redraws it once that happens.
@@ -193,8 +252,11 @@ fn open(slot: Slot, window: &mut gpui_kit::Window, cx: &mut gpui_kit::App) {
     watch_for_expiry(Arc::downgrade(&slot), window, cx);
     let delay = Rc::new(AllowDelay::default());
     let drawn = Rc::clone(&delay);
+    let typing = TypingGuard::watch(Rc::clone(&delay), cx);
     let dialog =
         window.open_alert_dialog(cx, move |alert, window, cx| {
+                  // Kept by the builder, so the watch ends with the dialog.
+                  let _ = &typing;
                   let ready = drawn.draw(window, cx);
                   let (on_enter, on_escape) = (Arc::clone(&slot), Arc::clone(&slot));
                   let expired = slot.lock()
@@ -254,12 +316,21 @@ fn watch_for_expiry(slot: ShownConfirmation, window: &mut gpui_kit::Window,
 /// Deny and Allow, Deny first and the default. Allow answers only to a click,
 /// and only while `enabled`: it is not a tab stop, since the focused button
 /// takes Enter and Space.
+///
+/// A key held since before the dialog opened repeats into Deny. A repeat is
+/// not a press, so it is kept from the button: releasing the key would
+/// otherwise deny.
 fn footer(slot: Slot, delay: Rc<AllowDelay>, enabled: bool) -> impl gpui_kit::IntoElement {
     let deny = Arc::clone(&slot);
     gpui_kit::base::h_flex().w_full()
                             .justify_end()
                             .gap_2()
                             .child(div().debug_selector(|| "mcp-confirm-deny".into())
+                                        .capture_key_down(|event, window, _| {
+                                            if event.is_held && answers(&event.keystroke) {
+                                                window.prevent_default();
+                                            }
+                                        })
                                         .child(Button::new("mcp-confirm-deny")
                                                    .label(knot_core::l10n::t("mcp_confirm.deny"))
                                                    .with_variant(ButtonVariant::Primary)

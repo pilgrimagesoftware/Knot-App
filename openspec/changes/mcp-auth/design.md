@@ -212,6 +212,11 @@ becomes user-definable over MCP in future; none is today (`shellCommand` is
 honoured only for `shell`). A shell agent with no command (a plain
 interactive shell) and a worktree beside the repository need no confirmation.
 
+Only a click allows. The dialog opens with Deny focused, and can open while
+the user is typing, so Space and Return deny only once the dialog has been in
+front and the keyboard quiet for half a second (#707). Escape and clicking
+Deny work at once.
+
 ### D10: Making silent header loss visible
 
 If an adapter drops the header, its agent loses Knot's tools with 401s rather

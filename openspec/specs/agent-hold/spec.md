@@ -1,6 +1,11 @@
-# Spec Delta
+# agent-hold Specification
 
-## ADDED Requirements
+## Purpose
+
+Defines how a user holds an agent while reading its conversation: what waits
+during a hold, what ends it, and where it is set and shown.
+
+## Requirements
 
 ### Requirement: Holding an agent
 
@@ -8,6 +13,13 @@ Every finished response's action bar SHALL carry a control that holds the
 agent, and releases it while it is held. A hold SHALL apply to the agent, not
 to the response it was set from. Holding SHALL stop the panel following new
 output. It SHALL NOT stop a turn that is running.
+
+The agent row context menu SHALL offer Hold Agent for a running agent with a
+panel conversation, and Release Agent for a held one, never both, and neither
+for a shell agent. The menu bar's Agents menu SHALL carry both items, enabled
+as they apply to the selected agent, and so SHALL the in-window menu on
+platforms with no menu bar. Choosing one SHALL do what the response's control
+does.
 
 A hold SHALL be kept in memory only. Restarting or deactivating the agent
 SHALL end it. Closing its window SHALL NOT. When its session is started again,
@@ -25,6 +37,17 @@ is sent if a new one started instead.
 - **WHEN** the user moves focus to the control with Tab and presses Space or
   Return
 - **THEN** it acts as a click does
+
+#### Scenario: Hold from a menu during a turn
+
+- **WHEN** a turn is running and the user chooses Hold Agent in the Agents menu
+- **THEN** the selected agent is held as its response control would hold it,
+  the turn goes on, and the menu offers Release Agent
+
+#### Scenario: No agent to hold
+
+- **WHEN** no agent is selected, or the selected one is a shell or not running
+- **THEN** Hold Agent and Release Agent are disabled in the Agents menu
 
 #### Scenario: App restart
 
