@@ -12,6 +12,7 @@ use gpui_kit::TestAppContext;
 
 use super::Fixture;
 use super::window_with_prompt;
+use crate::workspace_window::panel::prompt_inputs_sheet::SheetWindow;
 
 impl Fixture {
     /// Set the composer to `value` with the caret at its end.
@@ -36,11 +37,11 @@ impl Fixture {
     /// The agent's open inputs sheet, if any.
     fn sheet(&mut self) -> Option<AnyWindowHandle> {
         let agent = self.agent;
-        self.view.update(&mut self.window, |view, _| {
-                     view.prompt_inputs_sheets
-                         .get(&agent)
-                         .map(|handle| (*handle).into())
-                 })
+        self.view.update(&mut self.window,
+                         |view, _| match view.prompt_inputs_sheets.get(&agent) {
+                             Some(SheetWindow::Open(handle)) => Some((*handle).into()),
+                             Some(SheetWindow::Opening { .. }) | None => None,
+                         })
     }
 
     fn open_windows(&mut self) -> usize {

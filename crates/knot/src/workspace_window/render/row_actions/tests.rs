@@ -15,6 +15,7 @@ use gpui_kit::{
 };
 
 use super::row_actions_button;
+use crate::tests::support::opened;
 
 /// One row: clicking it counts, and the actions button sits at its right end.
 struct RowProbe {
@@ -42,14 +43,14 @@ fn probe(cx: &mut TestAppContext) -> (VisualTestContext, Rc<Cell<usize>>) {
     let clicks = Rc::new(Cell::new(0));
     let window = {
         let clicks = clicks.clone();
-        cx.update(move |cx| {
-              gpui_kit::init(cx);
-              cx.open_window(WindowOptions::default(), |window, cx| {
-                    let view = cx.new(|_| RowProbe { row_clicks: clicks });
-                    cx.new(|cx| Root::new(view, window, cx))
-                })
-                .expect("the probe window should open")
-          })
+        opened(cx.update(move |cx| {
+                     gpui_kit::init(cx);
+                     cx.open_window(WindowOptions::default(), move |window, cx| {
+                           let view = cx.new(|_| RowProbe { row_clicks: clicks });
+                           cx.new(|cx| Root::new(view, window, cx))
+                       })
+                 }),
+               cx)
     };
     let probe_cx = VisualTestContext::from_window(window.into(), cx);
     probe_cx.run_until_parked();

@@ -138,7 +138,7 @@ fn open(editing_id: Option<Uuid>, name: String, text: String, caret: Caret, cx: 
         knot_core::l10n::t("settings.prompt_editor.title_new")
     };
     let options = prompt_editor_window_options(title, cx);
-    let _ = cx.open_window(options, move |window, cx| {
+    let opening = cx.open_window(options, move |window, cx| {
                   observe_system_appearance(window);
                   let name_input = cx.new(|cx| {
                                          InputState::new(window, cx)
@@ -167,6 +167,7 @@ fn open(editing_id: Option<Uuid>, name: String, text: String, caret: Caret, cx: 
                                });
                   cx.new(|cx| Root::new(view, window, cx))
               });
+    crate::window_registry::open_unregistered("prompt editor", opening, cx);
 }
 
 fn repaint_on_change<E>(_: &mut PromptEditor, _: Entity<E>, event: &InputEvent,

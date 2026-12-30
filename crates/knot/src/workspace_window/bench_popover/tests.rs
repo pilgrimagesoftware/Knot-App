@@ -53,6 +53,7 @@ fn open_window(cx: &mut TestAppContext) -> (Entity<WorkspaceWindow>, TempDir) {
                                 crate::workspace_window::OpenRoute::Manager,
                                 cx);
       });
+    cx.run_until_parked();
     let view = cx.update(|cx| WindowRegistry::workspace_view(WindowKey::Workspace(workspace), cx))
                  .expect("opening a workspace registers its view");
     (view, dir)

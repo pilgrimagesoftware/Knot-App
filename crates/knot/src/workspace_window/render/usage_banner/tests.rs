@@ -4,7 +4,7 @@
 //! `codex_usage_source`, which these swap for a stub.
 
 use std::sync::Arc;
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 
 use gpui_kit::Entity;
 use gpui_kit::TestAppContext;
@@ -60,20 +60,25 @@ fn window(source: fn() -> Option<CodexUsage>, cx: &mut TestAppContext) -> Fixtur
     let store = Arc::new(Mutex::new(store));
     let messages = Arc::new(Mutex::new(knot_messaging::MessageStore::new()));
     let dir = TempDir::new().expect("a temporary settings root");
+    cx.update(|cx| {
+          gpui_kit::init(cx);
+          WindowRegistry::install(cx);
+          crate::settings_global::install(knot_core::Settings::with_store_root(dir.path()), cx);
+          WorkspaceWindow::open(Arc::clone(&store),
+                                messages,
+                                workspace_id,
+                                crate::workspace_window::OpenRoute::Manager,
+                                cx);
+          // Ahead of the window's first look at usage, which follows its open.
+          WindowRegistry::with_workspace(workspace_id, cx, move |view, cx| {
+              view.update(cx, |view, _| view.codex_usage_source = source);
+          });
+      });
+    cx.run_until_parked();
     let view = cx.update(|cx| {
-                   gpui_kit::init(cx);
-                   WindowRegistry::install(cx);
-                   crate::settings_global::install(knot_core::Settings::with_store_root(dir.path()),
-                                                      cx);
-                   WorkspaceWindow::open(Arc::clone(&store),
-                                         messages,
-                                         workspace_id,
-                                         crate::workspace_window::OpenRoute::Manager,
-                                         cx);
-                   WindowRegistry::workspace_view(WindowKey::Workspace(workspace_id), cx)
+                     WindowRegistry::workspace_view(WindowKey::Workspace(workspace_id), cx)
                          .expect("opening a workspace registers its view")
-               });
-    cx.update(|cx| view.update(cx, |view, _| view.codex_usage_source = source));
+                 });
     let codex = create(&mut store.lock(), knot_core::agent_type::CODEX);
     let handle = cx.update(|cx| *cx.windows().first().expect("the workspace window"));
     Fixture { window: VisualTestContext::from_window(handle, cx),
@@ -89,6 +94,23 @@ impl Fixture {
                      view.selected_agent = Some(id);
                      cx.notify();
                  });
+        self.window.run_until_parked();
+        if id == self.codex {
+            self.await_usage();
+        }
+    }
+
+    /// Waits for the read the frame above started on another thread, then
+    /// draws again as the repaint poll would.
+    fn await_usage(&mut self) {
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while self.view
+                  .read_with(&self.window, |view, _| view.codex_usage.get(&()).is_none())
+        {
+            assert!(Instant::now() < deadline, "the usage was never read");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        self.view.update(&mut self.window, |_, cx| cx.notify());
         self.window.run_until_parked();
     }
 

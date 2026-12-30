@@ -61,21 +61,24 @@ pub(super) fn window_with(count: usize, configure: impl FnOnce(&mut knot_core::S
     let store = Arc::new(Mutex::new(store));
     let messages = Arc::new(Mutex::new(knot_messaging::MessageStore::new()));
     let dir = TempDir::new().expect("a temporary settings root");
+    cx.update(|cx| {
+          gpui_kit::init(cx);
+          WindowRegistry::install(cx);
+          // Bootstrap's, which the repaint poll reads once the
+          // clock is advanced past its first tick.
+          cx.set_global(crate::menu_bar::MenuBarState::default());
+          let mut settings = knot_core::Settings::with_store_root(dir.path());
+          configure(&mut settings);
+          crate::settings_global::install(settings, cx);
+          register_global_handlers(Arc::clone(&store), cx);
+          WorkspaceWindow::open(store,
+                                messages,
+                                workspace_id,
+                                crate::workspace_window::OpenRoute::Manager,
+                                cx);
+      });
+    cx.run_until_parked();
     let view = cx.update(|cx| {
-                     gpui_kit::init(cx);
-                     WindowRegistry::install(cx);
-                     // Bootstrap's, which the repaint poll reads once the
-                     // clock is advanced past its first tick.
-                     cx.set_global(crate::menu_bar::MenuBarState::default());
-                     let mut settings = knot_core::Settings::with_store_root(dir.path());
-                     configure(&mut settings);
-                     crate::settings_global::install(settings, cx);
-                     register_global_handlers(Arc::clone(&store), cx);
-                     WorkspaceWindow::open(store,
-                                           messages,
-                                           workspace_id,
-                                           crate::workspace_window::OpenRoute::Manager,
-                                           cx);
                      WindowRegistry::workspace_view(WindowKey::Workspace(workspace_id), cx)
                          .expect("opening a workspace registers its view")
                  });

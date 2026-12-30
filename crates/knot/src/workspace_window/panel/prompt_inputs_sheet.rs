@@ -28,6 +28,7 @@ use gpui_kit::Render;
 use gpui_kit::SharedString;
 use gpui_kit::Styled;
 use gpui_kit::Subscription;
+use gpui_kit::Task;
 use gpui_kit::Window;
 use gpui_kit::WindowHandle;
 use gpui_kit::base::h_flex;
@@ -83,14 +84,23 @@ pub(in crate::workspace_window) struct PromptInputsSheet {
     _subscriptions: Vec<Subscription>,
 }
 
-/// Opens the sheet for `request`. `on_close` runs exactly once, when the
-/// sheet closes for any reason.
-pub(in crate::workspace_window) fn open_prompt_inputs_sheet(request: SheetRequest,
-                                                            on_close: impl FnOnce(SheetOutcome,
-                                                                   &mut App)
-                                                            + 'static,
-                                                            cx: &mut App)
-                                                            -> Option<WindowHandle<Root>> {
+/// A composer's inputs sheet, from the request for it.
+pub(in crate::workspace_window) enum SheetWindow {
+    /// Requested, not open yet. Dropping the task cancels the open.
+    Opening {
+        _task: Task<()>,
+    },
+    Open(WindowHandle<Root>),
+}
+
+/// Opens the sheet for `request`. `on_open` runs with the sheet as its window
+/// is built; `on_close` runs exactly once, when the sheet closes for any
+/// reason. Dropping the returned task before then opens nothing.
+pub(in crate::workspace_window) fn open_prompt_inputs_sheet(
+    request: SheetRequest,
+    on_open: impl FnOnce(&Entity<PromptInputsSheet>, &mut Window, &mut App) + 'static,
+    on_close: impl FnOnce(SheetOutcome, &mut App) + 'static, cx: &mut App)
+    -> Task<gpui_kit::Result<WindowHandle<Root>>> {
     let options = prompt_inputs_window_options(request.title, cx);
     cx.open_window(options, move |window, cx| {
           // Every window tracks the OS appearance, so a light/dark flip
@@ -98,16 +108,9 @@ pub(in crate::workspace_window) fn open_prompt_inputs_sheet(request: SheetReques
           observe_system_appearance(window);
           let sheet =
               cx.new(|cx| PromptInputsSheet::new(request.inputs, Box::new(on_close), window, cx));
+          on_open(&sheet, window, cx);
           cx.new(|cx| Root::new(sheet, window, cx))
       })
-      .ok()
-}
-
-/// The sheet a window from [`open_prompt_inputs_sheet`] shows; `None` once
-/// the window has gone.
-pub(in crate::workspace_window) fn sheet_in(handle: WindowHandle<Root>, cx: &App)
-                                            -> Option<Entity<PromptInputsSheet>> {
-    handle.read(cx).ok()?.view().clone().downcast().ok()
 }
 
 impl PromptInputsSheet {

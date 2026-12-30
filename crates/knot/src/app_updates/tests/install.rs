@@ -16,6 +16,7 @@ use crate::app_updates::replace::show_last_update;
 use crate::app_updates::replace::{install_and_restart, prepare_install};
 use crate::app_updates::state::{Installer, Staged};
 use crate::quit_guard::QuitGuard;
+use crate::tests::support::opened;
 
 /// Prepares with a queued result; records helper launches.
 struct FakeInstaller {
@@ -141,15 +142,14 @@ fn with_working_agent(cx: &mut TestAppContext) -> AnyWindowHandle {
     store.set_activated(id, true);
     store.set_state(id, AgentState::Running);
     let store = Arc::new(Mutex::new(store));
-    cx.update(|cx| {
-          cx.set_global(QuitGuard::new(store));
-          cx.open_window(gpui_kit::WindowOptions::default(), |window, cx| {
-                let view = cx.new(|_| Blank);
-                cx.new(|cx| Root::new(view, window, cx))
-            })
-            .expect("a window")
-      })
-      .into()
+    opened(cx.update(|cx| {
+                 cx.set_global(QuitGuard::new(store));
+                 cx.open_window(gpui_kit::WindowOptions::default(), move |window, cx| {
+                       let view = cx.new(|_| Blank);
+                       cx.new(|cx| Root::new(view, window, cx))
+                   })
+             }),
+           cx).into()
 }
 
 #[gpui_kit::test]

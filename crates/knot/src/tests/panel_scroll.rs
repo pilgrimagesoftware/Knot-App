@@ -35,6 +35,8 @@ use parking_lot::Mutex;
 
 use crate::panel_state::PanelState;
 use crate::panel_view;
+use crate::tests::support::Slot;
+use crate::tests::support::opened;
 
 /// Every row the same height, so what the assertions mean is arithmetic
 /// rather than a guess about how tall a rendered message came out.
@@ -64,27 +66,28 @@ impl Render for ListProbe {
 fn probe(cx: &mut TestAppContext, rows: usize)
          -> (VisualTestContext, Entity<ListProbe>, ListState) {
     let list = ListState::new(rows, ListAlignment::Top, px(panel_view::LIST_OVERDRAW));
-    let mut probe = None;
+    let probe = Slot::new();
+    let probe_slot = probe.clone();
     let window = {
-        let probe = &mut probe;
         let list = list.clone();
-        cx.update(|cx| {
-              gpui_kit::init(cx);
-              let bounds = Bounds { origin: point(px(0.), px(0.)),
-                                    size:   size(px(600.), px(VIEWPORT_HEIGHT)), };
-              cx.open_window(WindowOptions { window_bounds: Some(WindowBounds::Windowed(bounds)),
-                                             ..WindowOptions::default() },
-                             |window, cx| {
-                                 let view = cx.new(|_| ListProbe { list });
-                                 *probe = Some(view.clone());
-                                 cx.new(|cx| Root::new(view, window, cx))
-                             })
-                .expect("the probe window should open")
-          })
+        opened(cx.update(|cx| {
+                     gpui_kit::init(cx);
+                     let bounds = Bounds { origin: point(px(0.), px(0.)),
+                                           size:   size(px(600.), px(VIEWPORT_HEIGHT)), };
+                     cx.open_window(WindowOptions { window_bounds:
+                                                        Some(WindowBounds::Windowed(bounds)),
+                                                    ..WindowOptions::default() },
+                                    move |window, cx| {
+                                        let view = cx.new(|_| ListProbe { list });
+                                        probe_slot.set(view.clone());
+                                        cx.new(|cx| Root::new(view, window, cx))
+                                    })
+                 }),
+               cx)
     };
     let probe_cx = VisualTestContext::from_window(window.into(), cx);
     probe_cx.run_until_parked();
-    (probe_cx, probe.expect("the probe was built"), list)
+    (probe_cx, probe.take(), list)
 }
 
 /// Redraws, so the list lays out from whatever scroll position was just set.
@@ -257,29 +260,30 @@ pub(super) fn panel_probe_with(
     // The pane's handler: a wheel scroll stops following the response.
     let scrolled = Arc::clone(&state);
     list.set_scroll_handler(move |_event, _window, _cx| scrolled.lock().clear_tracking());
-    let mut probe = None;
+    let probe = Slot::new();
+    let probe_slot = probe.clone();
     let window = {
-        let probe = &mut probe;
         let state = Arc::clone(&state);
-        cx.update(|cx| {
-              gpui_kit::init(cx);
-              let bounds = Bounds { origin: point(px(0.), px(0.)),
-                                    size:   size(px(600.), px(VIEWPORT_HEIGHT)), };
-              cx.open_window(WindowOptions { window_bounds: Some(WindowBounds::Windowed(bounds)),
-                                             ..WindowOptions::default() },
-                             |window, cx| {
-                                 let view = cx.new(|_| PanelProbe { state,
-                                                                    panel,
-                                                                    known: 0 });
-                                 *probe = Some(view.clone());
-                                 cx.new(|cx| Root::new(view, window, cx))
-                             })
-                .expect("the panel probe window should open")
-          })
+        opened(cx.update(|cx| {
+                     gpui_kit::init(cx);
+                     let bounds = Bounds { origin: point(px(0.), px(0.)),
+                                           size:   size(px(600.), px(VIEWPORT_HEIGHT)), };
+                     cx.open_window(WindowOptions { window_bounds:
+                                                        Some(WindowBounds::Windowed(bounds)),
+                                                    ..WindowOptions::default() },
+                                    move |window, cx| {
+                                        let view = cx.new(|_| PanelProbe { state,
+                                                                           panel,
+                                                                           known: 0 });
+                                        probe_slot.set(view.clone());
+                                        cx.new(|cx| Root::new(view, window, cx))
+                                    })
+                 }),
+               cx)
     };
     let probe_cx = VisualTestContext::from_window(window.into(), cx);
     probe_cx.run_until_parked();
-    (probe_cx, probe.expect("the probe was built"), state, list)
+    (probe_cx, probe.take(), state, list)
 }
 
 /// The reported bug, end to end on the real row model: the user reads back

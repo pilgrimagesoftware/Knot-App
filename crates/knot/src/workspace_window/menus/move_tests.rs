@@ -56,22 +56,24 @@ fn two_open_workspaces(cx: &mut TestAppContext) -> Fixture {
     let store = Arc::new(Mutex::new(store));
     let messages = Arc::new(Mutex::new(knot_messaging::MessageStore::new()));
     let dir = TempDir::new().expect("a temporary settings root");
-    let (source, destination) =
-        cx.update(|cx| {
-              gpui_kit::init(cx);
-              WindowRegistry::install(cx);
-              crate::settings_global::install(knot_core::Settings::with_store_root(dir.path()), cx);
-              let mut open = |id| {
-                  WorkspaceWindow::open(Arc::clone(&store),
-                                        Arc::clone(&messages),
-                                        id,
-                                        crate::workspace_window::OpenRoute::Manager,
-                                        cx);
-                  WindowRegistry::workspace_view(WindowKey::Workspace(id), cx)
-                .expect("opening a workspace registers its view")
-              };
-              (open(source_id), open(target_id))
-          });
+    cx.update(|cx| {
+          gpui_kit::init(cx);
+          WindowRegistry::install(cx);
+          crate::settings_global::install(knot_core::Settings::with_store_root(dir.path()), cx);
+          for id in [source_id, target_id] {
+              WorkspaceWindow::open(Arc::clone(&store),
+                                    Arc::clone(&messages),
+                                    id,
+                                    crate::workspace_window::OpenRoute::Manager,
+                                    cx);
+          }
+      });
+    cx.run_until_parked();
+    let view = |id| {
+        cx.update(|cx| WindowRegistry::workspace_view(WindowKey::Workspace(id), cx))
+          .expect("opening a workspace registers its view")
+    };
+    let (source, destination) = (view(source_id), view(target_id));
     Fixture { store,
               source,
               destination,

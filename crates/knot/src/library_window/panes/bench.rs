@@ -19,6 +19,7 @@ use knot_core::{BenchAgent, Prompt, StartupPrompt};
 use uuid::Uuid;
 
 use super::super::bench_editor::open_bench_editor;
+use crate::controls::ConfirmDestructive;
 use crate::library_window::LibraryWindow;
 
 /// What a bench row says about its startup prompt: the library prompt's
@@ -81,7 +82,7 @@ impl LibraryWindow {
                                  let library_window = library_window.clone();
                                  alert.title(knot_core::l10n::t("settings.bench.remove_title"))
                                       .description(body.clone())
-                                      .confirm()
+                                      .confirm_destructive()
                                       .on_ok(move |_, _, app| {
                                           library_window.update(app, |view, cx| {
                                                             view.remove_bench_entry(id, cx)

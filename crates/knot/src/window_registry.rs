@@ -1,18 +1,20 @@
 //! Which window is open for what, so a second request to open something
 //! raises the window that already exists instead of making another.
 //!
-//! Three windows - About, Settings, Import - each solved this for themselves
-//! with an `Rc<RefCell<Option<AnyWindowHandle>>>` captured by the closure that
-//! registers their action. That works for a window there is only ever one of.
-//! A workspace window needs a map rather than a slot, and the routes that open
-//! one (`workspace_manager`, `command_center`, the agent editor's post-create
-//! jump) belong to no single owner that could hold it, so the map lives here as
-//! a global.
+//! The routes that open a window (`workspace_manager`, `command_center`, the
+//! agent editor's post-create jump, a menu action) belong to no single owner
+//! that could hold its handle, so the map lives here as a global.
 //!
 //! Liveness is asked by updating the handle: a closed window fails its update.
-//! That is the same test the three existing singletons use, and it is why no
-//! close observer is needed - a stale entry is noticed and dropped on the next
-//! request for its key.
+//! That is why no close observer is needed - a stale entry is noticed and
+//! dropped on the next request for its key.
+//!
+//! gpui opens a window in a later task, so between a request and its window
+//! there is nothing to raise. The key is marked as opening for that time, and
+//! what arrives meanwhile waits and is applied in order once the window is
+//! there. The mark outlasts the window's creation by a moment, so every
+//! request asks about it before it looks for a window: one that found the
+//! window first would overtake those still waiting.
 //!
 //! Contract: `openspec/specs/window-lifecycle/spec.md`.
 
@@ -21,7 +23,9 @@ use std::collections::HashMap;
 use gpui_kit::AnyWindowHandle;
 use gpui_kit::App;
 use gpui_kit::Entity;
+use gpui_kit::Task;
 use gpui_kit::WeakEntity;
+use gpui_kit::WindowHandle;
 use uuid::Uuid;
 
 use crate::workspace_window::WorkspaceWindow;
@@ -35,7 +39,14 @@ pub(crate) enum WindowKey {
     Personas,
     Prompts,
     Bench,
+    About,
+    Settings,
+    Import,
+    Update,
 }
+
+/// Something to do once a window that is opening is open.
+type AfterOpen = Box<dyn FnOnce(&mut App)>;
 
 /// One open window.
 ///
@@ -57,6 +68,8 @@ struct Registered {
 #[derive(Default)]
 pub(crate) struct WindowRegistry {
     windows: HashMap<WindowKey, Registered>,
+    /// The windows requested but not open yet, with what waits for each.
+    opening: HashMap<WindowKey, Vec<AfterOpen>>,
 }
 
 impl gpui_kit::Global for WindowRegistry {}
@@ -159,9 +172,80 @@ impl WindowRegistry {
                     | WindowKey::WorkspaceManager
                     | WindowKey::Personas
                     | WindowKey::Prompts
-                    | WindowKey::Bench => None,
+                    | WindowKey::Bench
+                    | WindowKey::About
+                    | WindowKey::Settings
+                    | WindowKey::Import
+                    | WindowKey::Update => None,
                 })
                 .collect()
+    }
+
+    /// Whether `key`'s window has been requested and is not open yet.
+    pub(crate) fn is_opening(key: WindowKey, cx: &App) -> bool {
+        cx.try_global::<Self>()
+          .is_some_and(|registry| registry.opening.contains_key(&key))
+    }
+
+    /// Queues `then` until `key`'s window is open, if it is opening; hands
+    /// `then` back if it is not. A failed open drops what waited for it.
+    pub(crate) fn wait_for<F>(key: WindowKey, cx: &mut App, then: F) -> Result<(), F>
+        where F: FnOnce(&mut App) + 'static {
+        if !Self::is_opening(key, cx) {
+            return Err(then);
+        }
+        cx.global_mut::<Self>()
+          .opening
+          .entry(key)
+          .or_default()
+          .push(Box::new(then));
+        Ok(())
+    }
+
+    /// Runs `then` with workspace `id`'s view: now if its window is open,
+    /// once it is if it is opening, and never if it is neither.
+    pub(crate) fn with_workspace(id: Uuid, cx: &mut App,
+                                 then: impl FnOnce(Entity<WorkspaceWindow>, &mut App) + 'static)
+    {
+        let key = WindowKey::Workspace(id);
+        let then = move |cx: &mut App| {
+            if let Some(view) = Self::workspace_view(key, cx) {
+                then(view, cx);
+            }
+        };
+        if let Err(then) = Self::wait_for(key, cx, then) {
+            then(cx);
+        }
+    }
+
+    /// Follows `task`, the open just requested for `key`: once the window is
+    /// there, runs `on_open` with it and then everything that waited.
+    pub(crate) fn track_opening<V>(key: WindowKey,
+                                   task: Task<gpui_kit::Result<WindowHandle<V>>>,
+                                   on_open: impl FnOnce(WindowHandle<V>, &mut App) + 'static,
+                                   cx: &mut App)
+        where V: 'static {
+        Self::install(cx);
+        cx.global_mut::<Self>().opening.insert(key, Vec::new());
+        cx.spawn(async move |cx| {
+              let opened = task.await;
+              cx.update(|cx| {
+                    let waiting = cx.global_mut::<Self>()
+                                    .opening
+                                    .remove(&key)
+                                    .unwrap_or_default();
+                    match opened {
+                        Ok(window) => {
+                            on_open(window, cx);
+                            for then in waiting {
+                                then(cx);
+                            }
+                        }
+                        Err(error) => eprintln!("failed to open window {key:?}: {error}"),
+                    }
+                });
+          })
+          .detach();
     }
 
     /// `key`'s handle, without asking whether its window is still open.
@@ -171,21 +255,45 @@ impl WindowRegistry {
 }
 
 /// Raises the window open for `key`, or opens one with `open` and records it,
-/// reporting whether a window was opened.
+/// reporting whether this call is the one that opens it.
 ///
-/// `open` reports the new window's handle, or `None` when the open failed - in
-/// which case nothing is recorded and the next request tries again.
+/// A window that fails to open is not recorded, so the next request tries
+/// again.
 ///
 /// For windows with no per-window state a caller reaches on the raise path,
 /// which is every one but a workspace window. A workspace window registers
 /// itself from inside its open closure, where its view is in scope.
-pub(crate) fn activate_or_open<F>(key: WindowKey, cx: &mut App, open: F) -> bool
-    where F: FnOnce(&mut App) -> Option<AnyWindowHandle> {
-    if WindowRegistry::activate(key, cx) {
+pub(crate) fn activate_or_open<V>(key: WindowKey, cx: &mut App,
+                                  open: impl FnOnce(&mut App)
+                                         -> Task<gpui_kit::Result<WindowHandle<V>>>)
+                                  -> bool
+    where V: 'static {
+    let raise = move |cx: &mut App| {
+        WindowRegistry::activate(key, cx);
+    };
+    if WindowRegistry::wait_for(key, cx, raise).is_ok() || WindowRegistry::activate(key, cx) {
         return false;
     }
-    if let Some(handle) = open(cx) {
-        WindowRegistry::register(key, handle, None, cx);
-    }
+    let task = open(cx);
+    WindowRegistry::track_opening(key,
+                                  task,
+                                  move |window, cx| {
+                                      WindowRegistry::register(key, window.into(), None, cx);
+                                  },
+                                  cx);
     true
+}
+
+/// Lets `task`'s window open on its own, logging a failure under `name`. For
+/// a window opened afresh on every request, which nothing looks up later.
+/// Dropping the task instead would cancel the open.
+pub(crate) fn open_unregistered<V>(name: &'static str,
+                                   task: Task<gpui_kit::Result<WindowHandle<V>>>, cx: &mut App)
+    where V: 'static {
+    cx.spawn(async move |_| {
+          if let Err(error) = task.await {
+              eprintln!("failed to open the {name} window: {error}");
+          }
+      })
+      .detach();
 }

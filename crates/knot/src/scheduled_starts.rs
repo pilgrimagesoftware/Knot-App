@@ -30,7 +30,7 @@ use std::time::Instant;
 
 pub(crate) use awake::Absence;
 use awake::Wakefulness;
-use gpui_kit::{App, Global};
+use gpui_kit::{App, Entity, Global};
 use jiff::{Timestamp, ZonedDateTime};
 use knot_core::schedule::{Clock, RunDecision, Schedule, SkipReason, decide};
 use note::Note;
@@ -168,15 +168,19 @@ fn record_outcome(agent: Uuid, outcome: ScheduleOutcome, cx: &mut App) {
 fn start_run(store: &Arc<Mutex<knot_agents::AgentStore>>,
              messages: &Arc<Mutex<knot_messaging::MessageStore>>, workspace: Uuid, agent: Uuid,
              cx: &mut App) {
-    if let Some(view) =
-        WorkspaceWindow::open_for_schedule(Arc::clone(store), Arc::clone(messages), workspace, cx)
-    {
+    let menu_store = Arc::clone(store);
+    let start = move |view: Entity<WorkspaceWindow>, cx: &mut App| {
         view.update(cx, |view, cx| view.start_scheduled_run(agent, cx));
         // A window opened without focus never becomes the active one, which
         // is what otherwise rebuilds the Window menu; without this nothing
         // showed that the workspace was open (#456).
-        crate::menu_bar::refresh_menu_bar_workspaces(store, cx);
-    }
+        crate::menu_bar::refresh_menu_bar_workspaces(&menu_store, cx);
+    };
+    WorkspaceWindow::open_for_schedule(Arc::clone(store),
+                                       Arc::clone(messages),
+                                       workspace,
+                                       start,
+                                       cx);
 }
 
 /// Tells `agent`'s conversation what its run at `run` did instead of

@@ -236,8 +236,7 @@ pub(crate) struct WorkspaceWindow {
     /// prompt with inputs asks for them"): at most one per agent. Pruned in
     /// `teardown_session`, which hands the sheet to
     /// `orphaned_prompt_inputs_sheets` to be closed.
-    pub(super) prompt_inputs_sheets:
-        BTreeMap<Uuid, gpui_kit::WindowHandle<gpui_kit::component::Root>>,
+    pub(super) prompt_inputs_sheets: BTreeMap<Uuid, panel::prompt_inputs_sheet::SheetWindow>,
     /// Sheets whose composer was torn down, waiting for the repaint poll to
     /// close them. `teardown_session` has no `cx` to close a window with,
     /// and a close that waited for the next notify would ride on someone

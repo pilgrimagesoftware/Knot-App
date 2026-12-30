@@ -27,6 +27,8 @@ use gpui_kit::{AppContext, TestAppContext, VisualTestContext, WindowOptions};
 use parking_lot::Mutex;
 use uuid::Uuid;
 
+use crate::tests::support::Slot;
+use crate::tests::support::opened;
 use crate::tests::workspace;
 use crate::workspace_manager::WorkspaceManager;
 use crate::workspace_manager::workspace_name_is_blank;
@@ -45,25 +47,27 @@ pub(super) fn manager(
     let store = Arc::new(Mutex::new(knot_agents::AgentStore::new()));
     let messages = Arc::new(Mutex::new(knot_messaging::MessageStore::new()));
 
-    let mut created: Option<Entity<WorkspaceManager>> = None;
+    let created = Slot::new();
+    let created_slot = created.clone();
     let window = {
         let store = Arc::clone(&store);
-        let created = &mut created;
-        cx.update(|cx| {
-              gpui_kit::init(cx);
-              crate::settings_global::install(settings.clone(), cx);
-              cx.open_window(WindowOptions::default(), |window, cx| {
-                    let name_input =
-                        cx.new(|cx| InputState::new(window, cx).placeholder("Workspace name"));
-                    let view = cx.new(|cx| {
-                                     let name_subscription =
+        opened(cx.update(|cx| {
+                     gpui_kit::init(cx);
+                     crate::settings_global::install(settings.clone(), cx);
+                     cx.open_window(WindowOptions::default(), move |window, cx| {
+                           let name_input =
+                               cx.new(|cx| {
+                                     InputState::new(window, cx).placeholder("Workspace name")
+                                 });
+                           let view = cx.new(|cx| {
+                                            let name_subscription =
                                          cx.subscribe(&name_input,
                                                       |_: &mut WorkspaceManager, _, event, cx| {
                                                           if matches!(event, InputEvent::Change) {
                                                               cx.notify();
                                                           }
                                                       });
-                                     WorkspaceManager { store,
+                                            WorkspaceManager { store,
                                                  messages,
                                                  name_input,
                                                  workspace_dialog_id: None,
@@ -73,15 +77,15 @@ pub(super) fn manager(
                                                  root_focus: cx.focus_handle(),
                                                  app_menu:
                                                      crate::in_window_menu::AppMenuButton::new(cx) }
-                                 });
-                    *created = Some(view.clone());
-                    cx.new(|cx| Root::new(view, window, cx))
-                })
-                .expect("failed to open the test window")
-          })
+                                        });
+                           created_slot.set(view.clone());
+                           cx.new(|cx| Root::new(view, window, cx))
+                       })
+                 }),
+               cx)
     };
 
-    let manager = created.expect("the window builder never ran");
+    let manager = created.take();
     let cx = VisualTestContext::from_window(window.into(), cx);
     (store, cx, manager)
 }

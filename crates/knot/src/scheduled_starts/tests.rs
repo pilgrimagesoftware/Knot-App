@@ -84,6 +84,7 @@ impl Fixture {
     fn tick(&self, now: &ZonedDateTime, cx: &mut TestAppContext) {
         let clock = Clock::at(now.clone());
         cx.update(|cx| tick(&self.store, &self.messages, &clock, Absence::Unknown, cx));
+        cx.run_until_parked();
     }
 
     /// A tick at `now`, Knot having been awake since `since` after a break
@@ -92,6 +93,7 @@ impl Fixture {
                   cx: &mut TestAppContext) {
         let clock = Clock::at(now.clone()).awake_since(since.timestamp());
         cx.update(|cx| tick(&self.store, &self.messages, &clock, absence, cx));
+        cx.run_until_parked();
     }
 
     fn outcome(&self, cx: &mut TestAppContext) -> Option<ScheduleOutcome> {

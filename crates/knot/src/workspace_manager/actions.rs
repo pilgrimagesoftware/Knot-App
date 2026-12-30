@@ -14,6 +14,7 @@ use gpui_kit::{App, Context};
 use uuid::Uuid;
 
 use crate::consts;
+use crate::controls::ConfirmDestructive;
 use crate::workspace_manager::WorkspaceManager;
 use crate::workspace_window::WorkspaceWindow;
 
@@ -109,7 +110,7 @@ impl WorkspaceManager {
                   alert.title(knot_core::l10n::t("workspace_manager.delete_title"))
                        .description(knot_core::l10n::t_with("workspace_manager.delete_body",
                                                             &[("name", &name)]))
-                       .confirm()
+                       .confirm_destructive()
                        .on_ok(move |_, _, app| {
                            manager.update(app, |view, cx| {
                                       view.delete(id, cx);

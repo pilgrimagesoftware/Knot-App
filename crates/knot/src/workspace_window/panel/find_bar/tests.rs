@@ -57,21 +57,24 @@ fn window_with(cx: &mut TestAppContext, conversation: Vec<PanelMessage>) -> Fixt
     let messages = Arc::new(Mutex::new(knot_messaging::MessageStore::new()));
     let settings_dir = TempDir::new().expect("a temporary settings root");
     let settings = knot_core::Settings::with_store_root(settings_dir.path());
+    cx.update(|cx| {
+          gpui_kit::init(cx);
+          // The app's fixed keys, ⌘F among them. On macOS the
+          // composer's own ⌘F (the input's `Search`) gets there
+          // first and is handed up; elsewhere the input's find key
+          // is Ctrl-F, and ⌘F is this binding alone.
+          cx.bind_keys(crate::keymap::fixed_bindings().into_iter()
+                                                      .map(|fixed| fixed.binding));
+          WindowRegistry::install(cx);
+          crate::settings_global::install(settings, cx);
+          WorkspaceWindow::open(store,
+                                messages,
+                                workspace_id,
+                                crate::workspace_window::OpenRoute::Manager,
+                                cx);
+      });
+    cx.run_until_parked();
     let view = cx.update(|cx| {
-                     gpui_kit::init(cx);
-                     // The app's fixed keys, ⌘F among them. On macOS the
-                     // composer's own ⌘F (the input's `Search`) gets there
-                     // first and is handed up; elsewhere the input's find key
-                     // is Ctrl-F, and ⌘F is this binding alone.
-                     cx.bind_keys(crate::keymap::fixed_bindings().into_iter()
-                                                                 .map(|fixed| fixed.binding));
-                     WindowRegistry::install(cx);
-                     crate::settings_global::install(settings, cx);
-                     WorkspaceWindow::open(store,
-                                           messages,
-                                           workspace_id,
-                                           crate::workspace_window::OpenRoute::Manager,
-                                           cx);
                      WindowRegistry::workspace_view(WindowKey::Workspace(workspace_id), cx)
                          .expect("opening a workspace registers its view")
                  });

@@ -78,6 +78,9 @@ fn enabling_compact_tool_calls_reaches_an_open_workspace_window(cx: &mut TestApp
                                 id,
                                 crate::workspace_window::OpenRoute::Manager,
                                 cx);
+      });
+    cx.run_until_parked();
+    cx.update(|cx| {
           assert!(WindowRegistry::workspace_view(WindowKey::Workspace(id), cx).is_some(),
                   "opening a workspace should register its view");
           assert!(!settings_global::read(cx).agent_panel_compact_tool_calls,
@@ -117,7 +120,9 @@ fn disabling_compact_tool_calls_reaches_an_open_workspace_window(cx: &mut TestAp
                                 id,
                                 crate::workspace_window::OpenRoute::Manager,
                                 cx);
-
+      });
+    cx.run_until_parked();
+    cx.update(|cx| {
           write_compact_tool_calls(false, cx);
 
           assert!(!settings_global::read(cx).agent_panel_compact_tool_calls,
@@ -146,6 +151,9 @@ fn a_preference_write_leaves_the_roster_alone(cx: &mut TestAppContext) {
                                 id,
                                 crate::workspace_window::OpenRoute::Manager,
                                 cx);
+      });
+    cx.run_until_parked();
+    cx.update(|cx| {
           let before = settings_global::read(cx).saved_workspaces.len();
           assert_eq!(before, 1,
                      "the surface should be holding the workspace it was given");
@@ -179,7 +187,9 @@ fn a_workspace_window_holds_no_settings_of_its_own(cx: &mut TestAppContext) {
                                 id,
                                 crate::workspace_window::OpenRoute::Manager,
                                 cx);
-
+      });
+    cx.run_until_parked();
+    cx.update(|cx| {
           assert!(WindowRegistry::workspace_view(WindowKey::Workspace(id), cx).is_some(),
                   "a window opened without a settings copy should still register");
       });

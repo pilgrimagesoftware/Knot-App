@@ -60,6 +60,7 @@ mod sidebar_width;
 mod single_line;
 mod startup;
 mod subagent_repaint;
+pub(crate) mod support;
 mod terminal_font;
 mod update_window;
 mod view_menu;

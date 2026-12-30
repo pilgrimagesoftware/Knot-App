@@ -15,7 +15,9 @@ use gpui_kit::base::StyledExt;
 use gpui_kit::component::Icon;
 use gpui_kit::component::Sizable;
 use gpui_kit::component::button::Button;
+use gpui_kit::component::button::ButtonVariant;
 use gpui_kit::component::button::ButtonVariants;
+use gpui_kit::component::dialog::AlertDialog;
 use gpui_kit::component::group_box::GroupBox;
 use gpui_kit::component::group_box::GroupBoxVariants;
 use gpui_kit::div;
@@ -46,3 +48,21 @@ pub(crate) fn icon_button(id: impl Into<gpui_kit::ElementId>, icon_path: &'stati
     }
     Button::new(id).icon(icon).tooltip(tooltip).ghost().small()
 }
+
+/// Asks before something is deleted, replaced or stopped for good. A removal
+/// that is easy to redo, such as a listed pull request, uses gpui-kit's own
+/// `confirm`, where Enter confirms.
+pub(crate) trait ConfirmDestructive {
+    /// OK and Cancel, with OK red and the focus on Cancel, so a stray Enter
+    /// changes nothing. gpui-kit's own `confirm` focuses OK.
+    fn confirm_destructive(self) -> Self;
+}
+
+impl ConfirmDestructive for AlertDialog {
+    fn confirm_destructive(self) -> Self {
+        self.confirm().ok_variant(ButtonVariant::Danger)
+    }
+}
+
+#[cfg(test)]
+mod tests;

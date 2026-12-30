@@ -7,9 +7,11 @@ use gpui_kit::App;
 use gpui_kit::AppContext;
 use gpui_kit::Context;
 use gpui_kit::Entity;
+use gpui_kit::InteractiveElement;
 use gpui_kit::Window;
 use gpui_kit::component::input::Editor;
 use gpui_kit::component::input::EditorState;
+use gpui_kit::component::input::Enter;
 use gpui_kit::component::input::InputEvent;
 use uuid::Uuid;
 
@@ -54,49 +56,23 @@ pub(crate) fn panel_input_max_rows(expanded: bool) -> usize {
     }
 }
 
-/// Whether a `PressEnter` carrying `shift` is the send chord, given the
-/// `agent_panel_shift_enter_sends` setting.
-///
-/// The widget reports *both* chords as `PressEnter` and distinguishes them
-/// only by this flag - `submit_on_enter` changes which one also types a
-/// newline, not which one reports - so this predicate is the whole of the
-/// send-chord decision.
+/// Whether an Enter press with `shift` is the send chord, given the
+/// `agent_panel_shift_enter_sends` setting. The other chord is the newline.
 pub(crate) fn sends_on(shift_to_send: bool, shift: bool) -> bool {
     shift == shift_to_send
 }
 
-/// Whether a `PressEnter` carrying `shift` from `input` sends, per the
-/// setting as it stands when the key arrives.
-///
-/// Read here, not captured when the composer is built: the composer and its
-/// subscription outlive a settings change, and a captured copy kept sending
-/// on the old chord while the hint named the new one (#429). The widget's
-/// `submit_on_enter` is brought in line on the way, so its own newline
-/// handling agrees with the chord that sends.
-pub(crate) fn enter_sends(input: &Entity<PanelInputState>, shift: bool, cx: &mut App) -> bool {
-    let shift_to_send = crate::settings_global::read(cx).agent_panel_shift_enter_sends;
-    input.update(cx, |state, cx| {
-             state.set_submit_on_enter(!shift_to_send, cx)
-         });
-    sends_on(shift_to_send, shift)
-}
-
-/// Builds the composer's state entity: the placeholder, the send chord
-/// implied by `shift_to_send`, and the auto-grow bounds.
+/// Builds the composer's state entity: the placeholder and the auto-grow
+/// bounds. Every Enter that reaches it is a newline: the send chord is taken
+/// before that, by [`WorkspaceWindow::wire_panel_send_key`].
 ///
 /// Separate from [`WorkspaceWindow::panel_prompt_input`], which owns the
 /// caching and the event subscription, so the widget's own configuration
 /// can be exercised in a test without a window's worth of state behind it.
-pub(crate) fn new_panel_input(shift_to_send: bool, max_rows: usize, window: &mut Window,
-                              cx: &mut App)
+pub(crate) fn new_panel_input(max_rows: usize, window: &mut Window, cx: &mut App)
                               -> Entity<PanelInputState> {
     cx.new(|cx| {
           PanelInputState::new(window, cx).placeholder(WorkspaceWindow::panel_prompt_placeholder())
-                                          // `submit_on_enter` is the
-                                          // inverse of the setting: the
-                                          // chord that does *not* send is
-                                          // the one that inserts a newline.
-                                          .submit_on_enter(!shift_to_send)
                                           // `EditorState::new` turns the
                                           // built-in search panel on. A
                                           // composer is written, not
@@ -154,12 +130,35 @@ impl WorkspaceWindow {
         }
     }
 
-    /// Gets or creates the prompt input entity for `id`'s panel, wired so
-    /// `Enter`/`Shift+Enter` submits per `agent_panel_shift_enter_sends`
-    /// as it stands at each keypress (the other chord always inserts a
-    /// newline) - see
-    /// `render_panel_input_area`'s Send button tooltip for the matching
-    /// user-facing hint.
+    /// Sends `id`'s draft on the send chord, before the composer inside
+    /// `element` sees the key, so the chord that sends never also types a
+    /// newline (#565).
+    ///
+    /// The chord is read from the settings at each press: the composer
+    /// outlives a settings change, and a copy kept from when it was built
+    /// sent on the old chord while the hint named the new one (#429).
+    ///
+    /// Wire this after [`Self::wire_panel_lookup_keys`]: handlers on one
+    /// element run in the order they were added, and an open lookup takes
+    /// the key first. A `blocked` composer sends nothing. An input method
+    /// composing text takes Enter before any of this runs.
+    pub(in crate::workspace_window) fn wire_panel_send_key<E>(&self, element: E, id: Uuid,
+                                                              blocked: bool,
+                                                              cx: &mut Context<Self>)
+                                                              -> E
+        where E: InteractiveElement {
+        element.capture_action::<Enter>(cx.listener(move |view, enter: &Enter, window, cx| {
+                                              let shift_to_send =
+                                        crate::settings_global::read(cx).agent_panel_shift_enter_sends;
+                                              if !blocked && sends_on(shift_to_send, enter.shift) {
+                                                  cx.stop_propagation();
+                                                  view.send_panel_prompt(id, window, cx);
+                                              }
+                                          }))
+    }
+
+    /// Gets or creates the prompt input entity for `id`'s panel, wired to
+    /// keep its styling, attachments and lookup in step with the text.
     pub(in crate::workspace_window) fn panel_prompt_input(&mut self, id: Uuid,
                                                           window: &mut Window,
                                                           cx: &mut Context<Self>)
@@ -167,51 +166,37 @@ impl WorkspaceWindow {
         if let Some(input) = self.panel_prompt_inputs.get(&id) {
             return input.clone();
         }
-        let shift_to_send = crate::settings_global::read(cx).agent_panel_shift_enter_sends;
         let max_rows = panel_input_max_rows(self.panel_input_expanded.contains(&id));
-        let input = new_panel_input(shift_to_send, max_rows, window, cx);
+        let input = new_panel_input(max_rows, window, cx);
         let palette = Palette::of(cx);
         let subscription =
-            cx.subscribe_in(&input,
-                            window,
-                            move |view: &mut Self, input, event, window, cx| {
-                                match event {
-                                    InputEvent::PressEnter { shift, .. } => {
-                                        if enter_sends(input, *shift, cx) {
-                                            view.send_panel_prompt(id, window, cx);
-                                        }
-                                    }
-                                    // Every way text arrives reports
-                                    // here - typing, paste, undo, redo,
-                                    // cut, a drag of text and the
-                                    // lookup's own insertion - so one
-                                    // arm restyles for all of them.
-                                    InputEvent::Change => {
-                                        let palette = Palette::of(cx);
-                                        // The buffer decides: a chip
-                                        // this edit removed detaches
-                                        // its row, and the restyle
-                                        // below then draws the table
-                                        // that is left.
-                                        if view.reconcile_panel_attachments(id, cx) {
-                                            view.restyle_panel_attachments(id, palette, cx);
-                                        }
-                                        view.restyle_panel_composer(id, palette, cx);
-                                        cx.notify();
-                                    }
-                                    // Focus leaving the input closes the
-                                    // slash lookup, per its dismissal rules
-                                    // - a popup left open behind another
-                                    // pane is exactly what the shared
-                                    // dismissal path exists to prevent.
-                                    InputEvent::Blur => {
-                                        let input = input.clone();
-                                        view.dismiss_panel_lookup(id, &input, cx);
-                                        cx.notify();
-                                    }
-                                    _ => {}
-                                }
-                            });
+            cx.subscribe(&input,
+                         move |view: &mut Self, input, event, cx| match event {
+                             // Every way text arrives reports here - typing, paste, undo,
+                             // redo, cut, a drag of text and the lookup's own insertion -
+                             // so one arm restyles for all of them.
+                             InputEvent::Change => {
+                                 let palette = Palette::of(cx);
+                                 // The buffer decides: a chip this edit removed
+                                 // detaches
+                                 // its row, and the restyle below then draws
+                                 // the table
+                                 // that is left.
+                                 if view.reconcile_panel_attachments(id, cx) {
+                                     view.restyle_panel_attachments(id, palette, cx);
+                                 }
+                                 view.restyle_panel_composer(id, palette, cx);
+                                 cx.notify();
+                             }
+                             // Focus leaving the input closes the slash lookup, per its
+                             // dismissal rules - a popup left open behind another pane is
+                             // exactly what the shared dismissal path exists to prevent.
+                             InputEvent::Blur => {
+                                 view.dismiss_panel_lookup(id, &input, cx);
+                                 cx.notify();
+                             }
+                             _ => {}
+                         });
         self.panel_prompt_inputs.insert(id, input.clone());
         self.panel_prompt_input_subscriptions
             .insert(id, subscription);

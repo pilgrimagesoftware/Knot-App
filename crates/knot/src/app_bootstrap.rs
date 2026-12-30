@@ -1,10 +1,9 @@
-use std::cell::RefCell;
-use std::rc::Rc;
 use std::sync::Arc;
 
-use gpui_kit::AnyWindowHandle;
 use gpui_kit::App;
 use gpui_kit::AppContext;
+use gpui_kit::Task;
+use gpui_kit::WindowHandle;
 use gpui_kit::component::Root;
 use gpui_kit::component::input::InputEvent;
 use gpui_kit::component::input::InputState;
@@ -87,17 +86,10 @@ pub(crate) fn install_actions_and_keys(settings: &knot_core::Settings,
     cx.bind_keys(crate::workspace_window::alternate_line_key_bindings());
     crate::keymap::apply(&crate::keymap::Resolved::from_settings(&settings.keybindings),
                          cx);
-    let settings_window: Rc<RefCell<Option<AnyWindowHandle>>> = Rc::new(RefCell::new(None));
-    {
-        let settings_window = Rc::clone(&settings_window);
-        cx.on_action(move |_: &OpenSettings, cx| {
-              // No reload here any more. This read from disk because
-              // reopening the window with a snapshot captured at bootstrap
-              // would show old values and overwrite a since-saved change -
-              // and the window has no snapshot now.
-              open_settings_window(&settings_window, cx);
-          });
-    }
+    // No reload here any more. This read from disk because reopening the
+    // window with a snapshot captured at bootstrap would show old values and
+    // overwrite a since-saved change - and the window has no snapshot now.
+    cx.on_action(|_: &OpenSettings, cx| open_settings_window(cx));
 }
 
 /// Opens the workspace manager - the window the application starts in.
@@ -164,50 +156,43 @@ fn open_workspace_manager(parts: WorkspaceManagerWindow, cx: &mut App) {
                                              move |cx| open_manager_window(store, messages, cx));
 }
 
-/// The manager window itself, reporting its handle.
+/// The manager window itself.
 fn open_manager_window(store: Arc<Mutex<knot_agents::AgentStore>>,
                        messages: Arc<Mutex<knot_messaging::MessageStore>>, cx: &mut App)
-                       -> Option<gpui_kit::AnyWindowHandle> {
+                       -> Task<gpui_kit::Result<WindowHandle<Root>>> {
     let options = manager_window_options(cx);
-    match cx.open_window(options, |window, cx| {
-                // Every window tracks the OS appearance, so a light/dark flip
-                // re-resolves the system palette and repaints.
-                observe_system_appearance(window);
-                // macOS leaves untitled windows out of the Window menu, which
-                // is why only open workspaces were listed
-                // there.
-                window.set_window_title(&knot_core::l10n::t("workspace.manager"));
-                let name_input = cx.new(|cx| {
-                                       InputState::new(window, cx)
+    cx.open_window(options, |window, cx| {
+          // Every window tracks the OS appearance, so a light/dark flip
+          // re-resolves the system palette and repaints.
+          observe_system_appearance(window);
+          // macOS leaves untitled windows out of the Window menu, which
+          // is why only open workspaces were listed
+          // there.
+          window.set_window_title(&knot_core::l10n::t("workspace.manager"));
+          let name_input = cx.new(|cx| {
+                                 InputState::new(window, cx)
                 .placeholder(knot_core::l10n::t("workspace.name_placeholder"))
-                                   });
-                let view = cx.new(|cx| {
-                                 let name_subscription =
-                                     cx.subscribe(&name_input,
-                                                  |_: &mut WorkspaceManager, _, event, cx| {
-                                                      if matches!(event, InputEvent::Change) {
-                                                          cx.notify();
-                                                      }
-                                                  });
-                                 WorkspaceManager { store,
-                                             messages,
-                                             name_input,
-                                             workspace_dialog_id: None,
-                                             error: None,
-                                             _name_subscription: name_subscription,
-                                             drag: Default::default(),
-                                             root_focus: cx.focus_handle(),
-                                             app_menu:
-                                                 crate::in_window_menu::AppMenuButton::new(cx) }
                              });
-                cx.new(|cx| Root::new(view, window, cx))
-            }) {
-        Ok(window) => Some(window.into()),
-        Err(error) => {
-            eprintln!("failed to open workspace manager: {error}");
-            None
-        }
-    }
+          let view =
+              cx.new(|cx| {
+                    let name_subscription =
+                        cx.subscribe(&name_input, |_: &mut WorkspaceManager, _, event, cx| {
+                              if matches!(event, InputEvent::Change) {
+                                  cx.notify();
+                              }
+                          });
+                    WorkspaceManager { store,
+                                       messages,
+                                       name_input,
+                                       workspace_dialog_id: None,
+                                       error: None,
+                                       _name_subscription: name_subscription,
+                                       drag: Default::default(),
+                                       root_focus: cx.focus_handle(),
+                                       app_menu: crate::in_window_menu::AppMenuButton::new(cx) }
+                });
+          cx.new(|cx| Root::new(view, window, cx))
+      })
 }
 
 pub(crate) fn run() {

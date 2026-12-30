@@ -167,6 +167,7 @@ fn selecting_a_workspace_raises_its_open_window_and_opens_none(cx: &mut TestAppC
                                                    cx,
                                                    crate::tests::window_registry::open_blank)
       });
+    cx.run_until_parked();
     cx.update(|cx| cx.dispatch_action(&SelectWorkspace2));
     cx.run_until_parked();
     assert_eq!(cx.update(|cx| cx.windows().len()),

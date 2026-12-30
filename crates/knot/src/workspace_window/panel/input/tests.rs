@@ -110,6 +110,7 @@ fn a_panel_agents_declared_options_build_its_dropdowns(cx: &mut TestAppContext) 
                                 crate::workspace_window::OpenRoute::Manager,
                                 cx);
       });
+    cx.run_until_parked();
     let view =
         cx.update(|cx| WindowRegistry::workspace_view(WindowKey::Workspace(workspace_id), cx))
           .expect("opening a workspace registers its view");

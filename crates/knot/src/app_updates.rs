@@ -24,7 +24,6 @@ mod state;
 pub(crate) use check::start_checking_for_test;
 pub(crate) use check::{Trigger, check_now, install, skip_version};
 pub(crate) use install_method::InstallMethod;
-pub(crate) use log::line as log_line;
 pub(crate) use replace::{install_and_restart, prepare_install, run_helper_if_asked};
 #[cfg(test)]
 pub(crate) use state::Staged;
