@@ -30,7 +30,6 @@ use crate::consts;
 use crate::dashboard;
 use crate::diff_stats::DiffStatsCache;
 use crate::window_options::command_center_window_options;
-use crate::window_registry::WindowKey;
 use crate::window_registry::WindowRegistry;
 use crate::workspace_window::WorkspaceWindow;
 
@@ -68,7 +67,7 @@ impl CommandCenterWindow {
                                                  move |cx| {
                                                      let options =
                                                          command_center_window_options(cx);
-                                                     match cx.open_window(options, move |window, cx| {
+                                                     cx.open_window(options, move |window, cx| {
                   // Every window tracks the OS appearance, so a light/dark flip
                   // re-resolves the system palette and repaints.
                   observe_system_appearance(window);
@@ -87,13 +86,6 @@ impl CommandCenterWindow {
                                });
                   cx.new(|cx| Root::new(view, window, cx))
               })
-            {
-                Ok(window) => Some(window.into()),
-                Err(error) => {
-                    eprintln!("failed to open command center window: {error}");
-                    None
-                },
-            }
                                                  },
         );
     }
@@ -215,11 +207,9 @@ impl CommandCenterWindow {
                                           workspace_id,
                                           crate::workspace_window::OpenRoute::CommandCenter,
                                           cx);
-                    if let Some(view) =
-                        WindowRegistry::workspace_view(WindowKey::Workspace(workspace_id), cx)
-                    {
+                    WindowRegistry::with_workspace(workspace_id, cx, move |view, cx| {
                         view.update(cx, |view, cx| view.show_created_agent(id, cx));
-                    }
+                    });
                 };
                 open_agent_editor(Arc::clone(&view.store),
                                   AgentEditorRequest { workspace_id,

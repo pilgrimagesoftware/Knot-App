@@ -30,15 +30,19 @@ use std::ops::Range;
 use gpui_kit::App;
 use gpui_kit::Context;
 use gpui_kit::Entity;
+use gpui_kit::Task;
 use gpui_kit::Window;
+use gpui_kit::WindowHandle;
+use gpui_kit::component::Root;
 use uuid::Uuid;
 
 use crate::workspace_window::WorkspaceWindow;
 use crate::workspace_window::panel::prompt::PanelInputState;
+use crate::workspace_window::panel::prompt_inputs_sheet::PromptInputsSheet;
 use crate::workspace_window::panel::prompt_inputs_sheet::SheetOutcome;
 use crate::workspace_window::panel::prompt_inputs_sheet::SheetRequest;
+use crate::workspace_window::panel::prompt_inputs_sheet::SheetWindow;
 use crate::workspace_window::panel::prompt_inputs_sheet::open_prompt_inputs_sheet;
-use crate::workspace_window::panel::prompt_inputs_sheet::sheet_in;
 
 /// Everything captured when a prompt is chosen, carried unchanged across the
 /// inputs sheet so the expansion that finally runs sees the clipboard and
@@ -98,12 +102,14 @@ impl WorkspaceWindow {
                             cx);
     }
 
-    /// Bring `id`'s open inputs sheet to the front; `false` when it has
-    /// none, or the one recorded has already gone.
+    /// Bring `id`'s inputs sheet to the front; `false` when it has none, or
+    /// the one recorded has already gone. One still opening counts: it comes
+    /// to the front by itself.
     fn front_prompt_inputs_sheet(&mut self, id: Uuid, cx: &mut App) -> bool {
-        let Some(handle) = self.prompt_inputs_sheets.get(&id)
-        else {
-            return false;
+        let handle = match self.prompt_inputs_sheets.get(&id) {
+            Some(SheetWindow::Open(handle)) => handle,
+            Some(SheetWindow::Opening { .. }) => return true,
+            None => return false,
         };
         if handle.update(cx, |_, window, _| window.activate_window())
                  .is_ok()
@@ -119,7 +125,6 @@ impl WorkspaceWindow {
     /// composer.
     fn ask_for_inputs(&mut self, id: Uuid, request: SheetRequest, mut pending: PendingExpansion,
                       window: &mut Window, cx: &mut Context<Self>) {
-        let owner = cx.entity();
         let workspace = cx.weak_entity();
         let workspace_window = window.window_handle();
         let on_close = move |outcome: SheetOutcome, cx: &mut App| {
@@ -139,23 +144,51 @@ impl WorkspaceWindow {
                                                  });
                                 });
         };
-        let Some(handle) = open_prompt_inputs_sheet(request, on_close, cx)
-        else {
-            return;
+        let owner = cx.weak_entity();
+        let on_open = move |sheet: &Entity<PromptInputsSheet>,
+                            window: &mut Window,
+                            cx: &mut App| {
+            let Some(owner) = owner.upgrade()
+            else {
+                return;
+            };
+            // The sheet closes, inserting nothing, when the workspace window
+            // goes. An agent torn down before then closes it through
+            // `close_orphaned_prompt_inputs_sheets`.
+            let closes = window.observe_release(&owner, cx, |_, window, _| window.remove_window());
+            sheet.update(cx, |sheet, _| sheet.keep(closes));
+            // Recorded as the window is built, so a teardown always finds
+            // either the pending open or the window. No entry means the
+            // teardown came first: the poll closes the sheet.
+            if let Some(handle) = window.window_handle().downcast::<Root>() {
+                owner.update(cx, |view, _| {
+                         if let Some(entry) = view.prompt_inputs_sheets.get_mut(&id) {
+                             *entry = SheetWindow::Open(handle);
+                         }
+                         else {
+                             view.orphaned_prompt_inputs_sheets.push(handle);
+                         }
+                     });
+            }
         };
-        // The sheet closes, inserting nothing, when the workspace window goes.
-        // An agent torn down while it is open closes it through
-        // `close_orphaned_prompt_inputs_sheets`.
-        if let Some(sheet) = sheet_in(handle, cx) {
-            let _ = handle.update(cx, |_, window, cx| {
-                              let closes =
-                                  cx.observe_release_in(&owner, window, |_, _, window, _| {
-                                        window.remove_window()
-                                    });
-                              sheet.update(cx, |sheet, _| sheet.keep(closes));
-                          });
-        }
-        self.prompt_inputs_sheets.insert(id, handle);
+        let opening = open_prompt_inputs_sheet(request, on_open, on_close, cx);
+        self.track_sheet_opening(id, opening, cx);
+    }
+
+    /// Records `opening` as `id`'s sheet until it is built, and forgets it if
+    /// it fails, so the next choice can open one.
+    fn track_sheet_opening(&mut self, id: Uuid,
+                           opening: Task<gpui_kit::Result<WindowHandle<Root>>>,
+                           cx: &mut Context<Self>) {
+        let task = cx.spawn(async move |view, cx| {
+                         if let Err(error) = opening.await {
+                             eprintln!("failed to open the prompt inputs window: {error}");
+                             view.update(cx, |view, _| view.prompt_inputs_sheets.remove(&id))
+                                 .ok();
+                         }
+                     });
+        self.prompt_inputs_sheets
+            .insert(id, SheetWindow::Opening { _task: task });
     }
 }
 

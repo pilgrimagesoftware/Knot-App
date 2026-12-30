@@ -14,6 +14,7 @@ use gpui_kit::{
 use knot_agents::{AgentState, AgentStore, CreateOptions};
 
 use crate::quit_guard::{self, QuitDecision, QuitGuard, warning_message, working_agent_count};
+use crate::tests::support::opened;
 
 /// A root view with no content: the assertions read `Root`'s dialog
 /// stack, not the rendered frame.
@@ -44,15 +45,15 @@ fn store_with(working: usize, idle: usize) -> std::sync::Arc<parking_lot::Mutex<
 /// for a dialog to land in.
 fn app_with(store: std::sync::Arc<parking_lot::Mutex<AgentStore>>, cx: &mut TestAppContext)
             -> AnyWindowHandle {
-    let window = cx.update(|cx| {
-                       gpui_kit::init(cx);
-                       cx.set_global(QuitGuard::new(store));
-                       cx.open_window(WindowOptions::default(), |window, cx| {
-                             let view = cx.new(|_| Blank);
-                             cx.new(|cx| Root::new(view, window, cx))
-                         })
-                         .expect("failed to open the test window")
-                   });
+    let window = opened(cx.update(|cx| {
+                              gpui_kit::init(cx);
+                              cx.set_global(QuitGuard::new(store));
+                              cx.open_window(WindowOptions::default(), move |window, cx| {
+                                    let view = cx.new(|_| Blank);
+                                    cx.new(|cx| Root::new(view, window, cx))
+                                })
+                          }),
+                        cx);
     window.into()
 }
 

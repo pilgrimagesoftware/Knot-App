@@ -32,6 +32,8 @@ use gpui_kit::div;
 use gpui_kit::point;
 use gpui_kit::px;
 
+use crate::tests::support::Slot;
+use crate::tests::support::opened;
 use crate::workspace_window::panel::prompt::PanelInput;
 use crate::workspace_window::panel::prompt::PanelInputState;
 use crate::workspace_window::panel::prompt::new_panel_input;
@@ -53,22 +55,22 @@ impl Render for Probe {
 
 /// A focused composer, built the way the window builds it, holding `text`.
 fn composer(cx: &mut TestAppContext, text: &str) -> (VisualTestContext, Entity<PanelInputState>) {
-    let mut input = None;
+    let input = Slot::new();
+    let input_slot = input.clone();
     let window = {
-        let input = &mut input;
-        cx.update(|cx| {
-              gpui_kit::init(cx);
-              cx.open_window(WindowOptions::default(), |window, cx| {
-                    let state = new_panel_input(false, panel_input_max_rows(false), window, cx);
-                    *input = Some(state.clone());
-                    let view = cx.new(|_| Probe { input: state });
-                    cx.new(|cx| Root::new(view, window, cx))
-                })
-                .expect("the composer window should open")
-          })
+        opened(cx.update(|cx| {
+                     gpui_kit::init(cx);
+                     cx.open_window(WindowOptions::default(), move |window, cx| {
+                           let state = new_panel_input(panel_input_max_rows(false), window, cx);
+                           input_slot.set(state.clone());
+                           let view = cx.new(|_| Probe { input: state });
+                           cx.new(|cx| Root::new(view, window, cx))
+                       })
+                 }),
+               cx)
     };
     let mut cx = VisualTestContext::from_window(window.into(), cx);
-    let input = input.expect("the composer was built");
+    let input = input.take();
     let text = text.to_string();
     input.update_in(&mut cx, |state, window, cx| {
              state.set_value(text, window, cx);

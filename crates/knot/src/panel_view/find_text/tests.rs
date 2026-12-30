@@ -27,6 +27,12 @@ const SAMPLES: &[&str] = &["plain words",
                            "# Title\n\ntext\n\n---\n\nafter a rule",
                            "a claim[^1] made\n\n[^1]: the source of it",
                            "x[^note] and y[^b] and x again[^note]\n\n[^b]: bee\n[^note]: noted\n\n    more of it",
+                           "never[^x] defined, and one unused\n\n[^y]: unused",
+                           "a[^a] b[^b]\n\n[^b]: cites[^c] and[^a]\n\n[^a]: A\n\n[^c]: C",
+                           "run[^r]\n\n[^r]: like this:\n\n    ```\n    cargo run\n    ```",
+                           "list[^l] quote[^q]\n\n> [^q]: quoted\n\n- item\n\n  [^l]: listed\n\nthe end",
+                           "nested[^o] note[^i]\n\n[^o]: outer\n\n    [^i]: inner",
+                           "| a[^t] |\n|---|\n| b |\n\n[^t]: ![pic](p.png)",
                            "an ![image](x.png) between words",
                            "escaped \\*stars\\* stay"];
 

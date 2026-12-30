@@ -44,10 +44,10 @@ markdown.workspace = true
 # Exact pin: Fernrohr pins the same release, and a terminal view shared with it
 # only works if both apps resolve the same `gpui`. Bump the two together, and
 # rebase the `gpui-base` fork in the root `[patch.crates-io]` with them.
-gpui-kit = "=0.12.0"
+gpui-kit = "=1.2.0"
 unicode-segmentation = "1.13"
 # The Report an Issue dialog. It pins the same `gpui-kit` as above.
-postillion = { git = "https://github.com/pilgrimagesoftware/Postillion", tag = "v0.3.1" }
+postillion = { git = "https://github.com/pilgrimagesoftware/Postillion", tag = "v0.4.0" }
 # `local-offset` so a message's timestamp tooltip reads in the user's own
 # time zone rather than UTC.
 time = { workspace = true, features = ["local-offset"] }
@@ -87,7 +87,7 @@ objc2-core-foundation = { version = "0.3", features = ["CFArray", "CFData"] }
 # `#[gpui_kit::test]` macro, so window-level behaviour (menu dispatch,
 # dialogs) can be covered without a display. Dev-only: the shipped binary
 # still builds against the default features.
-gpui-kit = { version = "=0.12.0", features = ["test-support"] }
+gpui-kit = { version = "=1.2.0", features = ["test-support"] }
 # Property tests: reply Markdown never panics on arbitrary UTF-8 (#579).
 proptest.workspace = true
 tempfile.workspace = true

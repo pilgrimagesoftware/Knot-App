@@ -57,19 +57,21 @@ fn window_with_conversations(count: usize, cx: &mut TestAppContext) -> Fixture {
     let store = Arc::new(Mutex::new(store));
     let messages = Arc::new(Mutex::new(knot_messaging::MessageStore::new()));
     let dir = TempDir::new().expect("a temporary settings root");
+    cx.update(|cx| {
+          gpui_kit::init(cx);
+          WindowRegistry::install(cx);
+          crate::settings_global::install(knot_core::Settings::with_store_root(dir.path()), cx);
+          WorkspaceWindow::open(Arc::clone(&store),
+                                messages,
+                                workspace_id,
+                                crate::workspace_window::OpenRoute::Manager,
+                                cx);
+      });
+    cx.run_until_parked();
     let view = cx.update(|cx| {
-                   gpui_kit::init(cx);
-                   WindowRegistry::install(cx);
-                   crate::settings_global::install(knot_core::Settings::with_store_root(dir.path()),
-                                                     cx);
-                   WorkspaceWindow::open(Arc::clone(&store),
-                                         messages,
-                                         workspace_id,
-                                         crate::workspace_window::OpenRoute::Manager,
-                                         cx);
-                   WindowRegistry::workspace_view(WindowKey::Workspace(workspace_id), cx)
+                     WindowRegistry::workspace_view(WindowKey::Workspace(workspace_id), cx)
                          .expect("opening a workspace registers its view")
-               });
+                 });
     let handle = cx.update(|cx| *cx.windows().first().expect("the workspace window"));
     Fixture { window: VisualTestContext::from_window(handle, cx),
               view,
@@ -207,7 +209,9 @@ impl Fixture {
 fn a_fresh_context_request_restarts_an_idle_agent_once(cx: &mut TestAppContext) {
     let mut fixture = window_with_conversations(2, cx);
     let (asked, other) = (fixture.agents[0], fixture.agents[1]);
-    fixture.store.lock().request_fresh_context(asked);
+    fixture.store
+           .lock()
+           .request_fresh_context(asked, Uuid::new_v4());
 
     assert!(fixture.restart_for_fresh_context());
 
@@ -226,7 +230,7 @@ fn a_fresh_context_request_waits_for_a_working_agent(cx: &mut TestAppContext) {
     {
         let mut store = fixture.store.lock();
         store.set_state(id, knot_agents::AgentState::Running);
-        store.request_fresh_context(id);
+        store.request_fresh_context(id, Uuid::new_v4());
     }
 
     assert!(!fixture.restart_for_fresh_context());

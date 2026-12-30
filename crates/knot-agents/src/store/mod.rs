@@ -218,6 +218,17 @@ impl AgentStore {
         }
     }
 
+    /// Hold `id` while the user reads its conversation, or release it; see
+    /// [`Agent::held`]. Moves the revision, so every window redraws the
+    /// agent's row.
+    pub fn set_held(&mut self, id: Uuid, held: bool) {
+        let changed = self.agent(id).is_some_and(|agent| agent.held != held);
+        self.update(id, |agent| agent.held = held);
+        if changed {
+            self.revise();
+        }
+    }
+
     /// Turn Autopilot off, or back on, for `id` alone; see
     /// [`Agent::autopilot_off`]. Moves the revision, so every window redraws
     /// the agent's indicator.
@@ -376,14 +387,15 @@ impl AgentStore {
         }
     }
 
-    /// Asks for `id` to start its next task on a fresh conversation (#331);
-    /// see [`Agent::fresh_context_requested`]. [`Self::restart`] carries it
-    /// out and clears it. Moves the revision, since the write comes from the
-    /// MCP server's thread and the window acts on it.
-    pub fn request_fresh_context(&mut self, id: Uuid) {
+    /// Asks for `id` to start the task in message `task` on a fresh
+    /// conversation (#331); see [`Agent::fresh_context_requested`].
+    /// [`Self::restart`] carries it out and clears it. Moves the revision,
+    /// since the write comes from the MCP server's thread and the window
+    /// acts on it.
+    pub fn request_fresh_context(&mut self, id: Uuid, task: Uuid) {
         let changed = self.agent(id)
-                          .is_some_and(|agent| !agent.fresh_context_requested);
-        self.update(id, |agent| agent.fresh_context_requested = true);
+                          .is_some_and(|agent| agent.fresh_context_requested != Some(task));
+        self.update(id, |agent| agent.fresh_context_requested = Some(task));
         if changed {
             self.revise();
         }

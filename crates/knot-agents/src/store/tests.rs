@@ -3,6 +3,7 @@ mod autopilot;
 mod awaiting_reason;
 mod duplicate;
 mod fresh_session;
+mod hold;
 mod idle_since;
 mod layout;
 mod lifecycle;

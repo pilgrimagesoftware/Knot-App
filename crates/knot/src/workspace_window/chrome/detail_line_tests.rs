@@ -22,6 +22,7 @@ use gpui_kit::px;
 
 use super::DetailLineSize;
 use super::detail_line;
+use crate::tests::support::opened;
 
 const STATUS: &str = "Working";
 const PERSONA: &str = "Rust";
@@ -73,14 +74,14 @@ fn measure(cx: &mut VisualTestContext, text: &str) -> Measured {
 }
 
 fn draw(cx: &mut TestAppContext) -> VisualTestContext {
-    let window = cx.update(|cx| {
-                       gpui_kit::init(cx);
-                       cx.open_window(WindowOptions::default(), |window, cx| {
-                             let view = cx.new(|_| DetailLines);
-                             cx.new(|cx| Root::new(view, window, cx))
-                         })
-                         .expect("the probe window should open")
-                   });
+    let window = opened(cx.update(|cx| {
+                              gpui_kit::init(cx);
+                              cx.open_window(WindowOptions::default(), move |window, cx| {
+                                    let view = cx.new(|_| DetailLines);
+                                    cx.new(|cx| Root::new(view, window, cx))
+                                })
+                          }),
+                        cx);
     let cx = VisualTestContext::from_window(window.into(), cx);
     cx.run_until_parked();
     cx

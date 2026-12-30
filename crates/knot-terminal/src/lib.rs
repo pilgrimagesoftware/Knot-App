@@ -15,6 +15,8 @@ mod session;
 mod session_limits;
 mod terminal_session;
 
+#[cfg(unix)]
+pub use acp_session::stop_running_npm;
 pub use acp_session::{
     AcpSession, AdapterUpdateStatus, ConnectProgress, ConnectStep, SessionTarget,
     check_adapter_update, update_adapter,

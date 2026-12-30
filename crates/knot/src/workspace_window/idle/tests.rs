@@ -100,19 +100,21 @@ fn fixture(policy: IdlePolicy, cx: &mut TestAppContext) -> Fixture {
     let store = Arc::new(Mutex::new(store));
     let messages = Arc::new(Mutex::new(knot_messaging::MessageStore::new()));
     let dir = TempDir::new().expect("a temporary settings root");
-    let view =
-        cx.update(|cx| {
-              gpui_kit::init(cx);
-              WindowRegistry::install(cx);
-              crate::settings_global::install(knot_core::Settings::with_store_root(dir.path()), cx);
-              WorkspaceWindow::open(Arc::clone(&store),
-                                    Arc::clone(&messages),
-                                    workspace_id,
-                                    crate::workspace_window::OpenRoute::Manager,
-                                    cx);
-              WindowRegistry::workspace_view(WindowKey::Workspace(workspace_id), cx)
+    cx.update(|cx| {
+          gpui_kit::init(cx);
+          WindowRegistry::install(cx);
+          crate::settings_global::install(knot_core::Settings::with_store_root(dir.path()), cx);
+          WorkspaceWindow::open(Arc::clone(&store),
+                                Arc::clone(&messages),
+                                workspace_id,
+                                crate::workspace_window::OpenRoute::Manager,
+                                cx);
+      });
+    cx.run_until_parked();
+    let view = cx.update(|cx| {
+                     WindowRegistry::workspace_view(WindowKey::Workspace(workspace_id), cx)
                          .expect("opening a workspace registers its view")
-          });
+                 });
     let handle = cx.update(|cx| *cx.windows().first().expect("the workspace window"));
     Fixture { window: VisualTestContext::from_window(handle, cx),
               view,
@@ -190,6 +192,25 @@ fn a_queued_prompt_keeps_it_awake(cx: &mut TestAppContext) {
     assert!(fixture.activated());
 }
 
+/// #589: the user held it and walked away from the reply they were reading.
+#[gpui_kit::test]
+fn a_hold_keeps_it_awake(cx: &mut TestAppContext) {
+    for action in [IdleAction::Deactivate, IdleAction::Reset] {
+        let mut fixture = fixture(IdlePolicy::Custom(rule(30, action)), cx);
+        let token = fixture.restart_token();
+        let start = SystemTime::now();
+        fixture.store.lock().set_held(fixture.agent, true);
+
+        fixture.check(start);
+        fixture.check(start + mins(60));
+
+        assert!(fixture.activated(), "{action:?}");
+        assert_eq!(fixture.restart_token(), token, "{action:?}");
+        fixture.window.update(|window, _| window.remove_window());
+        fixture.window.run_until_parked();
+    }
+}
+
 #[gpui_kit::test]
 fn an_unanswered_brief_keeps_it_awake(cx: &mut TestAppContext) {
     let mut fixture = fixture(IdlePolicy::Custom(rule(30, IdleAction::Reset)), cx);
@@ -205,6 +226,52 @@ fn an_unanswered_brief_keeps_it_awake(cx: &mut TestAppContext) {
     assert_eq!(fixture.restart_token(),
                token,
                "not reset while it owes a reply");
+}
+
+/// #626: a report sent after the brief but before reading it does not keep the
+/// agent awake for good. The idle reset hands the brief over in case the two
+/// crossed, but only the first one does: an agent with nothing to add writes to
+/// nobody, and would otherwise be handed it, and its sender told, on every
+/// idle period.
+#[gpui_kit::test]
+fn a_brief_read_after_a_report_is_handed_over_by_one_idle_reset(cx: &mut TestAppContext) {
+    let mut fixture = fixture(IdlePolicy::Custom(rule(30, IdleAction::Reset)), cx);
+    let start = SystemTime::now();
+    {
+        let mut messages = fixture.messages.lock();
+        let brief = knot_messaging::Message::new(fixture.sender, fixture.agent, "please review");
+        messages.add(knot_messaging::Message { timestamp: start - mins(5),
+                                               ..brief });
+        let report = knot_messaging::Message::new(fixture.agent, fixture.sender, "done");
+        messages.add(knot_messaging::Message { timestamp: start - mins(1),
+                                               ..report });
+        messages.mark_read(fixture.agent);
+    }
+    let token = fixture.restart_token();
+    fixture.check(start);
+    fixture.check(start + mins(45));
+
+    let first_reset = fixture.restart_token();
+    assert_ne!(first_reset, token, "nothing holds the reset");
+    assert_eq!(fixture.messages.lock().unread_count(fixture.agent),
+               1,
+               "the new conversation gets the brief");
+
+    // The new conversation reads the brief and writes to nobody.
+    let id = fixture.agent;
+    fixture.messages.lock().mark_read(id);
+    fixture.view.update(&mut fixture.window, |view, _| {
+                    view.note_user_activity_at(id, start + mins(46));
+                });
+    fixture.check(start + mins(46));
+    fixture.check(start + mins(90));
+
+    assert_ne!(fixture.restart_token(), first_reset, "reset a second time");
+    let messages = fixture.messages.lock();
+    assert_eq!(messages.unread_count(id), 0, "not handed over again");
+    assert_eq!(messages.unread_count(fixture.sender),
+               2,
+               "the report and one notice, not two");
 }
 
 #[gpui_kit::test]

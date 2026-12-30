@@ -30,11 +30,11 @@ pub(crate) fn begin_steer(queue: &mut [QueuedPanelPrompt], id: Uuid) -> Option<S
     Some(prompt.text.clone())
 }
 
-/// Settles the steer of `id` as `result` says, returning the prompt's text
-/// when it was delivered, for the conversation to record. `None` when the
+/// Settles the steer of `id` as `result` says, returning the prompt when
+/// it was delivered, for the conversation to record. `None` when the
 /// entry is gone (deleted while the steer was out) or was not being steered.
 pub(crate) fn finish_steer(queue: &mut Vec<QueuedPanelPrompt>, id: Uuid, result: SteerResult)
-                           -> Option<String> {
+                           -> Option<QueuedPanelPrompt> {
     let index = position(queue, id)?;
     if !queue[index].steering {
         return None;
@@ -42,7 +42,7 @@ pub(crate) fn finish_steer(queue: &mut Vec<QueuedPanelPrompt>, id: Uuid, result:
     let mut prompt = queue.remove(index);
     prompt.steering = false;
     match result {
-        SteerResult::Delivered => Some(prompt.text),
+        SteerResult::Delivered => Some(prompt),
         SteerResult::Returned => {
             queue.insert(0, prompt);
             None
@@ -72,8 +72,8 @@ mod tests {
         let id = queue[1].id;
         assert_eq!(begin_steer(&mut queue, id).as_deref(), Some("fix"));
 
-        assert_eq!(finish_steer(&mut queue, id, SteerResult::Delivered).as_deref(),
-                   Some("fix"));
+        assert_eq!(finish_steer(&mut queue, id, SteerResult::Delivered).map(|prompt| prompt.text),
+                   Some("fix".to_owned()));
         assert_eq!(queue.len(), 1);
         assert_eq!(queue[0].text, "first");
     }

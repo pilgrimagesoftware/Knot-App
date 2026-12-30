@@ -108,9 +108,16 @@ pub(crate) fn init(cx: &mut App) {
     }
 }
 
-/// Sets up the state and starts the background checks.
+/// Sets up the state, starts the background checks, and has quitting end any
+/// npm call still running - these checks' or an agent's adapter install.
 pub(crate) fn install(cx: &mut App) {
     init(cx);
+    #[cfg(unix)]
+    cx.on_app_quit(|_| {
+          knot_terminal::stop_running_npm();
+          async {}
+      })
+      .detach();
     let runtime = match tokio::runtime::Builder::new_multi_thread().worker_threads(1)
                                                                    .thread_name("adapter-updates")
                                                                    .enable_all()

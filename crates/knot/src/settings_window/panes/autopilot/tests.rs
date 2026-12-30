@@ -2,10 +2,6 @@
 //! tab"): the field masks what it shows and keeps the key it stores exactly
 //! as entered.
 
-use std::cell::RefCell;
-use std::rc::Rc;
-
-use gpui_kit::AnyWindowHandle;
 use gpui_kit::Entity;
 use gpui_kit::TestAppContext;
 use gpui_kit::VisualTestContext;
@@ -21,14 +17,16 @@ const KEY: &str = "sk-test-0123456789";
 /// A settings window on its Autopilot tab, with `KEY` already saved.
 fn autopilot_tab(cx: &mut TestAppContext) -> (VisualTestContext, Entity<SettingsWindow>, TempDir) {
     let dir = TempDir::new().expect("a temporary settings root");
-    let handle: Rc<RefCell<Option<AnyWindowHandle>>> = Rc::new(RefCell::new(None));
+    cx.update(|cx| {
+          gpui_kit::init(cx);
+          let mut settings = knot_core::Settings::with_store_root(dir.path());
+          settings.ai_api_key = KEY.to_owned();
+          crate::settings_global::install(settings, cx);
+          open_settings_window(cx);
+      });
+    cx.run_until_parked();
     let (window, view) = cx.update(|cx| {
-                               gpui_kit::init(cx);
-                               let mut settings = knot_core::Settings::with_store_root(dir.path());
-                               settings.ai_api_key = KEY.to_owned();
-                               crate::settings_global::install(settings, cx);
-                               open_settings_window(&handle, cx);
-                               let window = handle.borrow().expect("the settings window opened");
+                               let window = cx.windows()[0];
                                let view = window.downcast::<Root>()
                                                 .expect("a Root")
                                                 .read(cx)

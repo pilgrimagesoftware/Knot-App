@@ -2,10 +2,6 @@
 //! agent's options in its own group, and an adapter update a background
 //! check found showing on the tab without a click.
 
-use std::cell::RefCell;
-use std::rc::Rc;
-
-use gpui_kit::AnyWindowHandle;
 use gpui_kit::Entity;
 use gpui_kit::TestAppContext;
 use gpui_kit::VisualTestContext;
@@ -28,17 +24,19 @@ struct Fixture {
 /// set apart.
 fn coding_tab(cx: &mut TestAppContext) -> Fixture {
     let dir = TempDir::new().expect("a temporary settings root");
-    let handle: Rc<RefCell<Option<AnyWindowHandle>>> = Rc::new(RefCell::new(None));
+    cx.update(|cx| {
+          gpui_kit::init(cx);
+          let mut settings = knot_core::Settings::with_store_root(dir.path());
+          settings.agent_options
+                  .insert("claude".into(), "--claude-flag".into());
+          settings.agent_options
+                  .insert("codex".into(), "--codex-flag".into());
+          crate::settings_global::install(settings, cx);
+          open_settings_window(cx);
+      });
+    cx.run_until_parked();
     let (window, view) = cx.update(|cx| {
-                               gpui_kit::init(cx);
-                               let mut settings = knot_core::Settings::with_store_root(dir.path());
-                               settings.agent_options
-                                       .insert("claude".into(), "--claude-flag".into());
-                               settings.agent_options
-                                       .insert("codex".into(), "--codex-flag".into());
-                               crate::settings_global::install(settings, cx);
-                               open_settings_window(&handle, cx);
-                               let window = handle.borrow().expect("the settings window opened");
+                               let window = cx.windows()[0];
                                let view = window.downcast::<Root>()
                                                 .expect("a Root")
                                                 .read(cx)

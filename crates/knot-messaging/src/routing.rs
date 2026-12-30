@@ -95,6 +95,27 @@ pub fn broadcast(store: &mut MessageStore, notifier: &dyn DeliveryNotifier, send
     Ok(count)
 }
 
+/// What a check leaves out, and so leaves unread, whatever else is asked for.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Withhold {
+    #[default]
+    Nothing,
+    /// A task held for the conversation it is to start in (#627).
+    Message(Uuid),
+    /// Everything unread: the user is holding the agent (#589).
+    Unread,
+}
+
+impl Withhold {
+    fn covers(self, message: &Message) -> bool {
+        match self {
+            Self::Nothing => false,
+            Self::Message(id) => message.id == id,
+            Self::Unread => !message.is_read,
+        }
+    }
+}
+
 /// What `check-messages` asks for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CheckOptions {
@@ -104,6 +125,7 @@ pub struct CheckOptions {
     pub include_read: bool,
     /// Only messages sent at or after this time.
     pub since:        Option<std::time::SystemTime>,
+    pub withhold:     Withhold,
 }
 
 impl Default for CheckOptions {
@@ -111,18 +133,21 @@ impl Default for CheckOptions {
     fn default() -> Self {
         Self { mark_as_read: true,
                include_read: false,
-               since:        None, }
+               since:        None,
+               withhold:     Withhold::Nothing, }
     }
 }
 
 /// Returns `agent_id`'s messages as `options` ask, oldest first, marking
 /// the unread ones *it returns* read unless `options.mark_as_read` is
-/// false - one that `since` left out was never shown, so it stays unread.
+/// false - one that `since` or `withhold` left out was never shown, so it
+/// stays unread.
 /// Each comes back as it was before this call, so a caller can tell the
 /// newly read from the already read.
 pub fn check(store: &mut MessageStore, agent_id: Uuid, options: CheckOptions) -> Vec<Message> {
     let found: Vec<Message> = store.for_agent(agent_id, options.include_read, options.since)
                                    .into_iter()
+                                   .filter(|m| !options.withhold.covers(m))
                                    .cloned()
                                    .collect();
     if options.mark_as_read {
@@ -178,7 +203,8 @@ mod tests {
                 session_limit:           None,
                 status_text:             String::new(),
                 working_dir:             None,
-                fresh_context_requested: false,
+                fresh_context_requested: None,
+                held:                    false,
                 is_registered:           true,
                 is_pending_start:        false,
                 terminal_title:          String::new(),

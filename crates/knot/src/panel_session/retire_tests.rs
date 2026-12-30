@@ -114,8 +114,8 @@ async fn retiring_a_connecting_slot_kills_the_adapter_it_was_starting() {
                        ("KNOT_TEST_HANG".to_string(), "1".to_string())];
         tokio::spawn(async move {
             let config = config;
-            connect_into(&slot, request(&config, env), &progress, |id| {
-                *reported.lock() = Some(id.to_string());
+            connect_into(&slot, request(&config, env), &progress, |opened| {
+                *reported.lock() = Some(opened.id.to_string());
             }).await;
         })
     };

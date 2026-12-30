@@ -106,15 +106,18 @@ fn busy_agent(cx: &mut TestAppContext) -> Fixture {
     let store = Arc::new(Mutex::new(store));
     let messages = Arc::new(Mutex::new(knot_messaging::MessageStore::new()));
     let dir = TempDir::new().expect("a temporary settings root");
+    cx.update(|cx| {
+          gpui_kit::init(cx);
+          WindowRegistry::install(cx);
+          settings_global::install(knot_core::Settings::with_store_root(dir.path()), cx);
+          WorkspaceWindow::open(Arc::clone(&store),
+                                messages,
+                                workspace_id,
+                                crate::workspace_window::OpenRoute::Manager,
+                                cx);
+      });
+    cx.run_until_parked();
     let view = cx.update(|cx| {
-                     gpui_kit::init(cx);
-                     WindowRegistry::install(cx);
-                     settings_global::install(knot_core::Settings::with_store_root(dir.path()), cx);
-                     WorkspaceWindow::open(Arc::clone(&store),
-                                           messages,
-                                           workspace_id,
-                                           crate::workspace_window::OpenRoute::Manager,
-                                           cx);
                      WindowRegistry::workspace_view(WindowKey::Workspace(workspace_id), cx)
                          .expect("opening a workspace registers its view")
                  });
@@ -202,7 +205,8 @@ fn a_queued_autopilot_reply_says_where_it_came_from() {
 fn autopilot_notices_resolve() {
     for key in ["autopilot.notice.replied",
                 "autopilot.notice.mark",
-                "autopilot.notice.ask"]
+                "autopilot.notice.ask",
+                "autopilot.notice.held"]
     {
         assert_ne!(knot_core::l10n::t(key), key, "{key} must resolve");
     }
@@ -224,19 +228,22 @@ fn notifying_window(
     let store = Arc::new(Mutex::new(store));
     let messages = Arc::new(Mutex::new(knot_messaging::MessageStore::new()));
     let dir = TempDir::new().expect("a temporary settings root");
+    cx.update(|cx| {
+          gpui_kit::init(cx);
+          WindowRegistry::install(cx);
+          settings_global::install(knot_core::Settings::with_store_root(dir.path()), cx);
+          cx.set_global(crate::app_support::AwaitingInput(Arc::default()));
+          // The test platform records a notification only for an
+          // app that has an identity, as the real one has.
+          cx.set_app_identity("com.example.knot-tests", "Knot");
+          WorkspaceWindow::open(Arc::clone(&store),
+                                messages,
+                                workspace_id,
+                                crate::workspace_window::OpenRoute::Manager,
+                                cx);
+      });
+    cx.run_until_parked();
     let view = cx.update(|cx| {
-                     gpui_kit::init(cx);
-                     WindowRegistry::install(cx);
-                     settings_global::install(knot_core::Settings::with_store_root(dir.path()), cx);
-                     cx.set_global(crate::app_support::AwaitingInput(Arc::default()));
-                     // The test platform records a notification only for an
-                     // app that has an identity, as the real one has.
-                     cx.set_app_identity("com.example.knot-tests", "Knot");
-                     WorkspaceWindow::open(Arc::clone(&store),
-                                           messages,
-                                           workspace_id,
-                                           crate::workspace_window::OpenRoute::Manager,
-                                           cx);
                      WindowRegistry::workspace_view(WindowKey::Workspace(workspace_id), cx)
                          .expect("opening a workspace registers its view")
                  });

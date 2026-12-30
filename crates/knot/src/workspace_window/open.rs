@@ -97,15 +97,13 @@ impl WorkspaceWindow {
     /// The workspace window for a scheduled run (#404): the open one as it
     /// is, without raising it, or a new one that takes focus only when Knot
     /// is already the active app - a run at 09:00 must not pull the user out
-    /// of whatever other app they are in. `None` if no window could be made.
+    /// of whatever other app they are in. `then` runs with its view once it
+    /// is open, and never if no window could be made.
     pub(crate) fn open_for_schedule(store: Arc<Mutex<knot_agents::AgentStore>>,
                                     messages: Arc<Mutex<knot_messaging::MessageStore>>,
-                                    workspace_id: Uuid, cx: &mut App)
-                                    -> Option<Entity<Self>> {
-        let key = WindowKey::Workspace(workspace_id);
-        if let Some(view) = WindowRegistry::workspace_view(key, cx) {
-            return Some(view);
-        }
+                                    workspace_id: Uuid,
+                                    then: impl FnOnce(Entity<Self>, &mut App) + 'static,
+                                    cx: &mut App) {
         let knot_is_active = cx.active_window().is_some();
         Self::open_window(store,
                           messages,
@@ -114,7 +112,24 @@ impl WorkspaceWindow {
                                         take_focus: knot_is_active,
                                         route: OpenRoute::ScheduledStart },
                           cx);
-        WindowRegistry::workspace_view(key, cx)
+        WindowRegistry::with_workspace(workspace_id, cx, then);
+    }
+
+    /// Raises workspace `workspace_id`'s open window and shows `select_agent`
+    /// in it, reporting whether there was one.
+    fn raise(workspace_id: Uuid, select_agent: Option<Uuid>, route: OpenRoute, cx: &mut App)
+             -> bool {
+        let key = WindowKey::Workspace(workspace_id);
+        if !WindowRegistry::activate(key, cx) {
+            return false;
+        }
+        eprintln!("window raised: workspace {workspace_id} via {route}");
+        if let Some(requested) = select_agent
+           && let Some(view) = WindowRegistry::workspace_view(key, cx)
+        {
+            view.update(cx, |view, cx| view.reveal_agent(requested, cx));
+        }
+        true
     }
 
     /// Opens or raises `request`'s window, and logs which it did and why.
@@ -132,16 +147,17 @@ impl WorkspaceWindow {
         // editor's post-create jump - arrives here, so the check belongs here
         // rather than at each of them.
         let key = WindowKey::Workspace(workspace_id);
-        if !take_focus && WindowRegistry::workspace_view(key, cx).is_some() {
+        let present = WindowRegistry::is_opening(key, cx)
+                      || WindowRegistry::workspace_view(key, cx).is_some();
+        if !take_focus && present {
             return;
         }
-        if WindowRegistry::activate(key, cx) {
-            eprintln!("window raised: workspace {workspace_id} via {route}");
-            if let Some(requested) = select_agent
-               && let Some(view) = WindowRegistry::workspace_view(key, cx)
-            {
-                view.update(cx, |view, cx| view.reveal_agent(requested, cx));
-            }
+        let raise = move |cx: &mut App| {
+            Self::raise(workspace_id, select_agent, route, cx);
+        };
+        if WindowRegistry::wait_for(key, cx, raise).is_ok()
+           || Self::raise(workspace_id, select_agent, route, cx)
+        {
             return;
         }
         // Through the same resolver the title bar renders from, so the OS
@@ -155,7 +171,7 @@ impl WorkspaceWindow {
         let placed = reconciled_workspace_bounds(saved_bounds, cx);
         let mut options = workspace_window_options(placed, cx);
         options.focus = take_focus;
-        if let Err(error) =
+        let opening =
             cx.open_window(options, move |window, cx| {
                   // Every window tracks the OS appearance, so a light/dark flip
                   // re-resolves the system palette and repaints.
@@ -230,6 +246,7 @@ impl WorkspaceWindow {
                     nudged_messages: BTreeMap::new(),
                     panel_handoffs: BTreeMap::new(),
                     drawn_store_revision: 0,
+                    drawn_held_messages: 0,
                     start_requested: std::collections::BTreeSet::new(),
                     notified_awaiting: BTreeMap::new(),
                     workspace_id,
@@ -276,6 +293,7 @@ impl WorkspaceWindow {
                     panel_finds: BTreeMap::new(),
                     panel_questions: BTreeMap::new(),
                     window_handle: window.window_handle(),
+                    mcp_confirmation: std::sync::Weak::new(),
                     titled_as: workspace_name.clone(),
                     panel_pending_context: BTreeMap::new(),
                     panel_composer_styling: BTreeMap::new(),
@@ -408,9 +426,7 @@ impl WorkspaceWindow {
                           view.window_bounds_subscription = Some(subscription);
                       });
                   cx.new(|cx| Root::new(view, window, cx))
-              })
-        {
-            eprintln!("failed to open workspace window: {error}");
-        }
+              });
+        WindowRegistry::track_opening(key, opening, |_, _| {}, cx);
     }
 }

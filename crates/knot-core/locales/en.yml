@@ -99,6 +99,8 @@ sidebar:
 agent:
   companion: "Shell companion"
   locked: "Locked"
+  # The user is reading its conversation, so messages to it wait (#589).
+  held: "Held"
   # Autopilot reads this agent's replies (#323): the row's detail line and
   # the title bar indicator's tooltip.
   autopilot: "Autopilot"
@@ -111,6 +113,7 @@ agent:
   # #621: the computer slept through the run (a locked screen can hide that).
   schedule_missed_asleep: "Missed %{when}: the computer was asleep"
   # A skipped run names what a new conversation would have discarded.
+  schedule_skipped_held: "Skipped %{when}: you were holding the agent"
   schedule_skipped_turn: "Skipped %{when}: a turn was in progress"
   schedule_skipped_permission: "Skipped %{when}: a permission request was waiting"
   schedule_skipped_question: "Skipped %{when}: a question was waiting for an answer"
@@ -218,6 +221,14 @@ panel:
   # row starts with whether it is a prompt or the agent's response.
   pin_message: "Pin"
   unpin_message: "Unpin"
+  # Holding an agent (#589): messages to it wait while the user reads.
+  hold_agent: "Hold: keep messages from the agent while you read"
+  release_agent: "Release"
+  hold_strip: "Held. Messages wait until you reply or release."
+  hold_waiting_one: "%{count} message waiting"
+  hold_waiting_other: "%{count} messages waiting"
+  # A dispatched task asked for a new conversation; the hold delays that too.
+  hold_restart_due: "Starts a new conversation when released."
   pin_author_prompt: "Prompt"
   pin_author_response: "Response"
   pins_more_one: "+%{count} more"
@@ -631,6 +642,8 @@ menu:
     register_agent: "Register Agent"
     lock_agent: "Lock Agent"
     unlock_agent: "Unlock Agent"
+    hold_agent: "Hold Agent"
+    release_agent: "Release Agent"
     autopilot_off: "Turn Off Autopilot"
     autopilot_on: "Turn On Autopilot"
     deactivate: "Deactivate"
@@ -870,6 +883,7 @@ autopilot:
     replied: "Autopilot replied for you"
     mark: "Autopilot: this reply needs your input"
     ask: "Autopilot: asking you how to continue"
+    held: "Autopilot did not reply: you are holding this agent"
   # Why an agent Autopilot stopped is waiting, shown on its cell (#344).
   reason:
     binary: "Autopilot: the last reply asks for a go-ahead"

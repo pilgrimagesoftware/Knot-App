@@ -10,6 +10,7 @@
 //! "Restart with New Conversation" takes.
 
 use std::sync::Arc;
+use std::time::{Duration, SystemTime};
 
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 use parking_lot::Mutex;
@@ -52,19 +53,21 @@ fn fixture(cx: &mut TestAppContext) -> Fixture {
     let store = Arc::new(Mutex::new(store));
     let messages = Arc::new(Mutex::new(knot_messaging::MessageStore::new()));
     let dir = TempDir::new().expect("a temporary settings root");
-    let view =
-        cx.update(|cx| {
-              gpui_kit::init(cx);
-              WindowRegistry::install(cx);
-              crate::settings_global::install(knot_core::Settings::with_store_root(dir.path()), cx);
-              WorkspaceWindow::open(Arc::clone(&store),
-                                    Arc::clone(&messages),
-                                    workspace_id,
-                                    crate::workspace_window::OpenRoute::Manager,
-                                    cx);
-              WindowRegistry::workspace_view(WindowKey::Workspace(workspace_id), cx)
+    cx.update(|cx| {
+          gpui_kit::init(cx);
+          WindowRegistry::install(cx);
+          crate::settings_global::install(knot_core::Settings::with_store_root(dir.path()), cx);
+          WorkspaceWindow::open(Arc::clone(&store),
+                                Arc::clone(&messages),
+                                workspace_id,
+                                crate::workspace_window::OpenRoute::Manager,
+                                cx);
+      });
+    cx.run_until_parked();
+    let view = cx.update(|cx| {
+                     WindowRegistry::workspace_view(WindowKey::Workspace(workspace_id), cx)
                          .expect("opening a workspace registers its view")
-          });
+                 });
     let handle = cx.update(|cx| *cx.windows().first().expect("the workspace window"));
     Fixture { window: VisualTestContext::from_window(handle, cx),
               view,
@@ -120,6 +123,27 @@ fn an_unanswered_brief_makes_it_busy_until_it_replies(cx: &mut TestAppContext) {
            .lock()
            .add(knot_messaging::Message::new(agent, sender, "done"));
     assert_eq!(fixture.blocker(), None, "a reply settles it");
+}
+
+/// #626: a scheduled run has no grace period, so a brief left owed by a reply
+/// that came before the read would skip every later run.
+#[gpui_kit::test]
+fn a_reply_sent_before_reading_the_brief_leaves_it_free(cx: &mut TestAppContext) {
+    let mut fixture = fixture(cx);
+    let (agent, sender) = (fixture.agent, fixture.other);
+    let reply_sent = SystemTime::now() - Duration::from_secs(1);
+    {
+        let mut messages = fixture.messages.lock();
+        messages.add(knot_messaging::Message { timestamp: reply_sent - Duration::from_secs(300),
+                                       ..knot_messaging::Message::new(sender,
+                                                                      agent,
+                                                                      "please review #12") });
+        messages.add(knot_messaging::Message { timestamp: reply_sent,
+                                               ..knot_messaging::Message::new(agent, sender,
+                                                                              "done") });
+        messages.mark_read(agent);
+    }
+    assert_eq!(fixture.blocker(), None);
 }
 
 #[gpui_kit::test]

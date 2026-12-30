@@ -23,6 +23,7 @@ use uuid::Uuid;
 
 use super::apply_expansion;
 use crate::panel_commands::{LookupEntry, Matcher, active_token};
+use crate::tests::support::opened;
 use crate::window_registry::{WindowKey, WindowRegistry};
 use crate::workspace_window::WorkspaceWindow;
 use crate::workspace_window::panel::prompt::{
@@ -42,17 +43,16 @@ impl Render for Blank {
 }
 
 fn composer(cx: &mut TestAppContext, value: &str) -> (VisualTestContext, Entity<PanelInputState>) {
-    let window = cx.update(|cx| {
-                       gpui_kit::init(cx);
-                       cx.open_window(WindowOptions::default(), |window, cx| {
-                             let view = cx.new(|_| Blank);
-                             cx.new(|cx| Root::new(view, window, cx))
-                         })
-                         .expect("failed to open the test window")
-                   });
+    let window = opened(cx.update(|cx| {
+                              gpui_kit::init(cx);
+                              cx.open_window(WindowOptions::default(), move |window, cx| {
+                                    let view = cx.new(|_| Blank);
+                                    cx.new(|cx| Root::new(view, window, cx))
+                                })
+                          }),
+                        cx);
     let mut cx = VisualTestContext::from_window(window.into(), cx);
-    let input =
-        cx.update(|window, cx| new_panel_input(false, panel_input_max_rows(false), window, cx));
+    let input = cx.update(|window, cx| new_panel_input(panel_input_max_rows(false), window, cx));
     let value = value.to_string();
     let caret = value.len();
     input.update_in(&mut cx, |state, window, cx| {
@@ -148,22 +148,25 @@ fn window_with_prompt(cx: &mut TestAppContext, text: &str) -> Fixture {
     let prompt_id = prompt.id;
     let mut settings = knot_core::Settings::with_store_root(dir.path());
     settings.prompts.push(prompt);
+    cx.update(|cx| {
+          gpui_kit::init(cx);
+          WindowRegistry::install(cx);
+          crate::settings_global::install(settings, cx);
+          WorkspaceWindow::open(store,
+                                messages,
+                                workspace_id,
+                                crate::workspace_window::OpenRoute::Manager,
+                                cx);
+      });
+    cx.run_until_parked();
     let view = cx.update(|cx| {
-                     gpui_kit::init(cx);
-                     WindowRegistry::install(cx);
-                     crate::settings_global::install(settings, cx);
-                     WorkspaceWindow::open(store,
-                                           messages,
-                                           workspace_id,
-                                           crate::workspace_window::OpenRoute::Manager,
-                                           cx);
                      WindowRegistry::workspace_view(WindowKey::Workspace(workspace_id), cx)
                          .expect("opening a workspace registers its view")
                  });
     let handle = cx.update(|cx| *cx.windows().first().expect("the workspace window"));
     let mut window = VisualTestContext::from_window(handle, cx);
     let input =
-        window.update(|window, cx| new_panel_input(false, panel_input_max_rows(false), window, cx));
+        window.update(|window, cx| new_panel_input(panel_input_max_rows(false), window, cx));
     Fixture { window,
               view,
               agent,
@@ -183,6 +186,8 @@ impl Fixture {
         self.view.update_in(&mut self.window, |view, window, cx| {
                      view.expand_library_prompt(agent, prompt, 0..0, &input, window, cx)
                  });
+        // A sheet's window opens in a later task.
+        self.window.run_until_parked();
     }
 
     fn composer(&mut self) -> String {

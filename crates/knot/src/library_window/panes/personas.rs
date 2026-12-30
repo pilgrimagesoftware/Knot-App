@@ -20,6 +20,7 @@ use uuid::Uuid;
 
 use super::super::persona_editor::open_persona_editor;
 use super::super::submit::{Submission, open_submit_dialog};
+use crate::controls::ConfirmDestructive;
 use crate::library_window::LibraryWindow;
 
 /// An agent a persona is assigned to (#365).
@@ -240,7 +241,7 @@ impl LibraryWindow {
                                                             "settings.personas.delete_body",
                                                             &[("name", &name)],
                                                         ))
-                                                        .confirm()
+                                                        .confirm_destructive()
                                                         .on_ok(move |_, _, app| {
                                                             library_window.update(app, |view, cx| {
                                                                 view.delete_persona(id, cx);
@@ -327,7 +328,7 @@ impl LibraryWindow {
                                             .description(
                                                 knot_core::l10n::t("settings.personas.restore_defaults_body"),
                                             )
-                                            .confirm()
+                                            .confirm_destructive()
                                             .on_ok(move |_, _, app| {
                                                 library_window.update(app, |view, cx| {
                                                     view.restore_default_personas(cx);

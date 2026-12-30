@@ -120,6 +120,8 @@ pub(crate) struct WorkspaceWindow {
     /// state written where no notify can reach - the MCP server's thread -
     /// still repaints it (#17). Per window: every window polls the one store.
     pub(super) drawn_store_revision:             u64,
+    /// How many messages wait on the user's holds, as last drawn (#589).
+    pub(super) drawn_held_messages:              usize,
     /// Agents the repaint poll has already started because they were
     /// activated without a session (#316, #320) - so one that cannot start
     /// is not retried every tick. See `activation`.
@@ -236,8 +238,7 @@ pub(crate) struct WorkspaceWindow {
     /// prompt with inputs asks for them"): at most one per agent. Pruned in
     /// `teardown_session`, which hands the sheet to
     /// `orphaned_prompt_inputs_sheets` to be closed.
-    pub(super) prompt_inputs_sheets:
-        BTreeMap<Uuid, gpui_kit::WindowHandle<gpui_kit::component::Root>>,
+    pub(super) prompt_inputs_sheets: BTreeMap<Uuid, panel::prompt_inputs_sheet::SheetWindow>,
     /// Sheets whose composer was torn down, waiting for the repaint poll to
     /// close them. `teardown_session` has no `cx` to close a window with,
     /// and a close that waited for the next notify would ride on someone
@@ -380,6 +381,9 @@ pub(crate) struct WorkspaceWindow {
     /// window before replacing the app-wide menu bar - two open workspace
     /// windows must not fight over whose selection the Agents menu shows.
     pub(super) window_handle:                    AnyWindowHandle,
+    /// The MCP confirmation this window is showing. Its dialog owns the
+    /// request, so this stops upgrading once the dialog is gone.
+    pub(super) mcp_confirmation:                 super::mcp_confirmations::ShownConfirmation,
     /// The last name written to this window's OS title, so `render` can skip
     /// a `set_window_title` that would change nothing.
     ///

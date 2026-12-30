@@ -91,7 +91,7 @@ impl WorkspaceWindow {
         // later is then not written back (`agent-lifecycle`).
         let restart_token = agent.restart_token;
         // Ids only (#458). Whether it resumes, not what: CodeQL treats a
-        // session id as a secret (see the `on_session_id` callback below).
+        // session id as a secret (see the `on_opened` callback below).
         eprintln!("adapter starting: agent {id} type {} workspace {} window {} resume {}",
                   agent.agent_type,
                   self.workspace_id,
@@ -240,7 +240,7 @@ impl WorkspaceWindow {
                                                             startup_prompt,
                                                             times,
                                                             notices };
-                        panel_session::connect_into(&slot, request, &progress, |session_id| {
+                        panel_session::connect_into(&slot, request, &progress, |opened| {
                             // Written out straight away, not left for the next
                             // roster change: with conversations restored, this
                             // id is what the next launch loads, and nothing
@@ -251,9 +251,10 @@ impl WorkspaceWindow {
                             // before it, as `persist_agents` does.
                             let installed = {
                                 let mut store = store.lock();
-                                if !store.set_acp_session_id_if_current(id,
-                                                                        restart_token,
-                                                                        session_id.to_string())
+                                if !store.record_opened_session(id,
+                                                                restart_token,
+                                                                opened.id.to_string(),
+                                                                opened.resumed)
                                 {
                                     return;
                                 }
@@ -320,26 +321,27 @@ impl WorkspaceWindow {
             else {
                 return;
             };
-            workspace
-                .agent_ids
-                .iter()
-                .filter_map(|id| store.agent(*id))
-                .filter_map(|agent| {
-                    let latest = messages.latest_unread_id(agent.id);
-                    let check = app_state::NudgeCheck {
-                        agent_type: &agent.agent_type,
-                        mcp_enabled: true,
-                        latest_message: latest,
-                        last_nudged: self.nudged_messages.get(&agent.id).copied(),
-                        // An agent waiting on a fresh-context restart reads
-                        // its task after it, not before (#331).
-                        idle: agent.state == knot_agents::AgentState::Idle
-                              && !agent.fresh_context_requested,
-                    };
-                    app_state::inbox_prompt_message_id(check)
-                        .map(|message_id| (agent.id, message_id))
-                })
-                .collect::<Vec<_>>()
+            workspace.agent_ids
+                     .iter()
+                     .filter_map(|id| store.agent(*id))
+                     .filter_map(|agent| {
+                         // An agent waiting on a fresh-context restart reads
+                         // its task after it, not before (#331).
+                         let idle = agent.state == knot_agents::AgentState::Idle
+                                    && !agent.awaits_fresh_context();
+                         let last_nudged = self.nudged_messages.get(&agent.id).copied();
+                         let check =
+                             app_state::NudgeCheck { agent_type: &agent.agent_type,
+                                                     mcp_enabled: true,
+                                                     latest_message:
+                                                         messages.latest_unread_id(agent.id),
+                                                     last_nudged,
+                                                     idle,
+                                                     held: agent.held };
+                         let message_id = app_state::inbox_prompt_message_id(check)?;
+                         Some((agent.id, message_id))
+                     })
+                     .collect::<Vec<_>>()
         };
         for (id, message_id) in candidates {
             if self.send_inbox_nudge(id) {
@@ -349,7 +351,8 @@ impl WorkspaceWindow {
     }
 
     /// Drops the queued inbox nudges of every agent that has no unread
-    /// message left, and says whether any went - for the repaint poll's
+    /// message left to read - a task held for a fresh conversation (#627) is
+    /// not one - and says whether any went - for the repaint poll's
     /// dirty check, since a row leaving the queue changes the frame (#24).
     ///
     /// A nudge queued behind a busy or connecting session waits for that
@@ -359,14 +362,20 @@ impl WorkspaceWindow {
     /// for nothing.
     pub(in crate::workspace_window) fn drop_read_nudges(&mut self) -> bool {
         let read = {
-            let messages = self.messages.lock();
+            let (store, messages) = (self.store.lock(), self.messages.lock());
             self.panel_prompt_queues
                 .iter()
                 .filter(|(_, queue)| {
                     queue.iter()
                          .any(|prompt| prompt.origin == PromptOrigin::InboxNudge)
                 })
-                .filter(|(id, _)| messages.latest_unread_id(**id).is_none())
+                .filter(|(id, _)| {
+                    let held = store.agent(**id)
+                                    .and_then(|agent| agent.fresh_context_requested);
+                    messages.unread_for(**id)
+                            .iter()
+                            .all(|message| held == Some(message.id))
+                })
                 .map(|(id, _)| *id)
                 .collect::<Vec<_>>()
         };

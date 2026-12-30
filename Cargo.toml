@@ -5,7 +5,7 @@ members = ["crates/*"]
 [workspace.package]
 # One version for every crate: `cargo set-version` (Prepare Release) bumps it
 # here, and members inherit it with `version.workspace = true`.
-version = "1.49.1"
+version = "1.50.0"
 edition = "2024"
 license = "AGPL-3.0-only"
 repository = "https://github.com/pilgrimagesoftware/Knot-App"
@@ -61,7 +61,7 @@ security-framework = "3.7.0"
 # In-app updater (`openspec/changes/in-app-updater`, D5): orders prereleases
 # the way Cargo does, which `adapter_update`'s `version_cmp` deliberately
 # doesn't. dtolnay, no dependencies; already in the lock file through
-# `gpui-pre-macos`.
+# `gpui_platform_macos`.
 semver = "1.0.28"
 # In-app updater (D3): verify-only minisign, MIT, no dependencies, so no
 # signing code ships in the app and a release can be checked by hand with the
@@ -101,25 +101,22 @@ markdown = "1.0.0"
 # The terminal grid, `Transport` trait and GPUI `TerminalView`, shared with
 # Fernrohr. Its own repository because it is MIT, not AGPL, and its CI proves
 # the standalone build against crates.io with no `[patch]`. It pins
-# `gpui-kit = "=0.12.0"` exactly, so bump the tag together with `crates/knot`'s
+# `gpui-kit = "=1.2.0"` exactly, so bump it together with `crates/knot`'s
 # pin: two `gpui` versions in one build are two incompatible `Entity` types.
-gpui-terminal = { git = "https://github.com/pilgrimagesoftware/gpui-terminal", tag = "v0.4.0" }
+gpui-terminal = { git = "https://github.com/pilgrimagesoftware/gpui-terminal", tag = "v0.6.0" }
 
-# `gpui-base` fork, branch `knot/link-click-slop-0.12.0`, on `v0.12.0`:
-# auto-grow and row sizing on any multi-line input mode (the panel composer is
-# an `EditorState`), the Shift+Enter submit-chord fixes (#565), Markdown table
-# columns that start at their min-content width (#400), and clicks that move a
-# little still opening a link rather than selecting its text (#644).
-# `docs/adr/0011-gpui-base-fork-on-0-12.md` records the commits and the exit
-# condition.
+# `gpui-base` fork, branch `knot/fork-1.2.0`, on `v1.2.0`: auto-grow and row
+# sizing on any multi-line input mode (the panel composer is an
+# `EditorState`), Markdown table columns that start at their min-content width
+# (#400), and clicks that move a little still opening a link rather than
+# selecting its text (#644).
+# `docs/adr/0012-gpui-forks-on-1-2.md` records the commits and the exit
+# condition of both forks.
 [patch.crates-io]
-gpui-base = { git = "https://github.com/pilgrimagesoftware/gpui-kit", rev = "2c82855f5fac4be460e8bed5b611169d07d59c11" }
-# `gpui-pre` and `gpui-pre-macos` add native alternate menu items
+gpui-base = { git = "https://github.com/pilgrimagesoftware/gpui-kit", rev = "572d99d731592da0943beebc5b2103fce8215716" }
+# `gpui` and `gpui_platform_macos` add native alternate menu items
 # (`MenuItem::alternate`, `NSMenuItem.alternate`), so the Agents menu shows
 # Restart with New Conversation in Restart Agent's place while Shift is held
-# (#475). The fork is the published 0.3.15 sources plus that one commit; there
-# is no upstream repository for the snapshot to fork.
-# `docs/adr/0009-gpui-pre-menu-alternates.md` records the commit, the drafted
-# upstream PR and the exit condition.
-gpui-pre = { git = "https://github.com/pilgrimagesoftware/gpui-pre", rev = "06418cc5165bdcc08a7abad50bd558d85ca73774" }
-gpui-pre-macos = { git = "https://github.com/pilgrimagesoftware/gpui-pre", rev = "06418cc5165bdcc08a7abad50bd558d85ca73774" }
+# (#475). The fork is the published 0.3.0 sources plus that one commit.
+gpui = { git = "https://github.com/pilgrimagesoftware/gpui-pre", rev = "1c7e1ce0088c8341f466f1de9cde41f9a864e593" }
+gpui_platform_macos = { git = "https://github.com/pilgrimagesoftware/gpui-pre", rev = "1c7e1ce0088c8341f466f1de9cde41f9a864e593" }

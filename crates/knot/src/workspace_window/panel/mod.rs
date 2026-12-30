@@ -34,7 +34,7 @@ mod pane;
 mod pins;
 pub(crate) mod prompt;
 mod prompt_expansion;
-mod prompt_inputs_sheet;
+pub(super) mod prompt_inputs_sheet;
 pub(super) mod question;
 #[cfg(test)]
 mod recall_tests;
@@ -42,6 +42,8 @@ pub(crate) mod reply;
 #[cfg(test)]
 mod reply_markdown_tests;
 mod scroll_to_latest;
+#[cfg(test)]
+mod send_key_tests;
 mod session;
 #[cfg(test)]
 pub(super) use mcp_launch::hook_environment;

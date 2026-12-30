@@ -30,6 +30,7 @@ use gpui_kit::div;
 use parking_lot::Mutex;
 use tempfile::TempDir;
 
+use crate::tests::support::opened;
 use crate::tests::workspace;
 use crate::window_registry::WindowRegistry;
 use crate::workspace_window::WorkspaceWindow;
@@ -66,19 +67,23 @@ fn opening_the_same_workspace_twice_leaves_one_window(cx: &mut TestAppContext) {
                                 id,
                                 crate::workspace_window::OpenRoute::Manager,
                                 cx);
-          assert_eq!(cx.windows().len(), 1, "the first open should make a window");
-
-          for _ in 0..4 {
-              WorkspaceWindow::open(Arc::clone(&store),
-                                    Arc::clone(&messages),
-                                    id,
-                                    crate::workspace_window::OpenRoute::Manager,
-                                    cx);
-          }
-          assert_eq!(cx.windows().len(),
-                     1,
-                     "five requests for one workspace should leave one window");
+          // Three before the first has a window, three once it has.
       });
+    for _ in 0..2 {
+        cx.update(|cx| {
+              for _ in 0..3 {
+                  WorkspaceWindow::open(Arc::clone(&store),
+                                        Arc::clone(&messages),
+                                        id,
+                                        crate::workspace_window::OpenRoute::Manager,
+                                        cx);
+              }
+          });
+        cx.run_until_parked();
+        assert_eq!(cx.update(|cx| cx.windows().len()),
+                   1,
+                   "many requests for one workspace should leave one window");
+    }
 }
 
 #[gpui_kit::test]
@@ -107,10 +112,11 @@ fn two_workspaces_get_two_windows(cx: &mut TestAppContext) {
                                 second,
                                 crate::workspace_window::OpenRoute::Manager,
                                 cx);
-          assert_eq!(cx.windows().len(),
-                     2,
-                     "different workspaces keep their own windows");
       });
+    cx.run_until_parked();
+    assert_eq!(cx.update(|cx| cx.windows().len()),
+               2,
+               "different workspaces keep their own windows");
 }
 
 /// A host window with no content, standing in for the workspace manager.
@@ -131,16 +137,16 @@ impl Render for Blank {
 fn opening_from_inside_another_windows_update_still_leaves_one_window(cx: &mut TestAppContext) {
     let (store, messages, id) = store_with_one_workspace();
     let dir = TempDir::new().expect("a temporary settings root");
-    let host = cx.update(|cx| {
-                     gpui_kit::init(cx);
-                     WindowRegistry::install(cx);
-                     crate::settings_global::install(sandboxed_settings(&dir), cx);
-                     cx.open_window(WindowOptions::default(), |window, cx| {
-                           let view = cx.new(|_| Blank);
-                           cx.new(|cx| Root::new(view, window, cx))
-                       })
-                       .expect("the host window should open")
-                 });
+    let host = opened(cx.update(|cx| {
+                            gpui_kit::init(cx);
+                            WindowRegistry::install(cx);
+                            crate::settings_global::install(sandboxed_settings(&dir), cx);
+                            cx.open_window(WindowOptions::default(), move |window, cx| {
+                                  let view = cx.new(|_| Blank);
+                                  cx.new(|cx| Root::new(view, window, cx))
+                              })
+                        }),
+                      cx);
     let mut host_cx = VisualTestContext::from_window(host.into(), cx);
 
     for _ in 0..3 {
@@ -155,6 +161,7 @@ fn opening_from_inside_another_windows_update_still_leaves_one_window(cx: &mut T
                });
     }
 
+    host_cx.run_until_parked();
     let windows = host_cx.update(|_window, cx| cx.windows().len());
     assert_eq!(windows, 2,
                "the host window plus one workspace window, however many times it is asked for");

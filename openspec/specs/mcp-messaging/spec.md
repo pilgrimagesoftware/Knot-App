@@ -102,7 +102,9 @@ doing.
 
 A recipient SHALL be nudged at most once per message. A message that has
 already produced a nudge SHALL NOT produce another while it stays unread, so
-an agent that leaves its inbox unread is not prompted on every idle moment.
+an agent that leaves its inbox unread is not prompted on every idle moment. A
+hold is the exception: `check-messages` withholds messages during one, so one
+still unread when it ends SHALL be nudged about once more.
 
 Divergence from the Swift reference: the Swift app idle-gates the nudge for
 direct sends but nudges every broadcast recipient unconditionally. The Rust
@@ -115,6 +117,8 @@ effects of the same send - activation makes the recipient's session exist,
 the nudge (subject to its own idle/turn-in-flight guard, evaluated against
 the recipient's state after activation) is what tells it a message is
 waiting.
+
+A held agent SHALL NOT be nudged until its hold ends; see `agent-hold`.
 
 #### Scenario: Recipient idle at send time
 
@@ -145,6 +149,12 @@ waiting.
   going idle again
 - **THEN** no further prompt is delivered for that message
 
+#### Scenario: A hold kept the message from the nudged turn
+
+- **WHEN** a recipient is nudged, the user holds it before it reads the
+  message, and then releases it
+- **THEN** it is nudged about that message once more when it is next Idle
+
 #### Scenario: Recipient with no live session
 
 - **WHEN** a message arrives for an agent whose session is not running
@@ -158,6 +168,11 @@ waiting.
 - **THEN** nothing is delivered, the message stays unread, no activation is
   triggered, and it is delivered when that agent next has a live session and
   is idle
+
+#### Scenario: Recipient is held
+
+- **WHEN** a message arrives for an Idle recipient the user is holding
+- **THEN** nothing is delivered until the hold ends
 
 ### Requirement: Direct send activates a deactivated recipient
 
@@ -195,9 +210,14 @@ Check-messages SHALL return the caller's unread messages and, by default, mark
 them read. A caller MAY request a non-destructive read that leaves the flags
 unchanged, MAY ask for messages already read as well, and MAY limit the
 result to messages sent at or after a given time. A check SHALL mark read
-only the unread messages it returned. Unread queries SHALL report whether any
+only the unread messages it returned. A task waiting for its assignee's fresh
+conversation is held back from every check until then; see `mcp-tools`' "A task
+may start its assignee on a fresh conversation". Unread queries SHALL report whether any
 unread message exists and SHALL be able to return the most recent unread
 message id.
+
+Unread messages are held back from a held agent's checks until its hold ends;
+see `agent-hold`.
 
 #### Scenario: Check clears unread
 
@@ -210,6 +230,11 @@ message id.
 - **WHEN** an agent checks with a `since` later than an unread message was
   sent
 - **THEN** that message is not returned and is still unread
+
+#### Scenario: A held agent checks
+
+- **WHEN** a held agent checks messages with default options
+- **THEN** it receives no unread message, and all of them stay unread
 
 ### Requirement: Broadcast fan-out
 
@@ -325,13 +350,49 @@ and SHALL be rejected when the named assignee is locked. `list-agents` and
 A message SHALL be unanswered when its recipient has read it, it was sent
 directly by another agent that still exists, it is not a broadcast, a
 dispatched task's goal or a notice, and the recipient has sent no message
-other than a notice to its sender since reading it. Any such message SHALL
-settle every message from that sender read before it.
+other than a notice to its sender since it was sent. Any such message SHALL
+settle every message from that sender sent before it, including one the
+recipient had not read yet: a reply is not matched to the message it answers.
+
+An unanswered message holds its recipient back from a fresh-context restart, a
+scheduled run and an idle stop. What a restart into a new conversation reopens
+SHALL be decided by a second, wider rule: the same messages, but counting only
+replies sent since the recipient read them. A reply sent before the read may
+have crossed with the message rather than answered it, so the message SHALL be
+reopened though it holds nothing back, but only once: an agent with nothing to
+add writes to nobody, and would get it back on every reset. A message with no
+reply since it was sent SHALL be reopened on every such restart.
 
 #### Scenario: A reply settles the brief
 
 - **WHEN** an agent reads a brief and then sends its sender a message
 - **THEN** the brief is no longer unanswered
+
+#### Scenario: A reply sent before the read settles the brief
+
+- **WHEN** an agent sends a brief's sender a message after the brief was sent,
+  and only then reads the brief
+- **THEN** the brief is not unanswered, and a restart into a new conversation
+  reopens it once, unless the agent has written to the sender since reading it
+
+#### Scenario: Nothing to add after the brief comes back
+
+- **WHEN** such a brief has been reopened by one restart, and the new
+  conversation reads it, writes to nobody and is restarted into another
+- **THEN** the brief stays read and its sender gets no second notice
+
+#### Scenario: A second brief crosses with a report on the first
+
+- **WHEN** an agent reads a first brief, its sender sends a second, and the
+  agent reports on the first and only then reads the second
+- **THEN** a restart into a new conversation reopens the second brief and not
+  the first
+
+#### Scenario: An older message does not
+
+- **WHEN** an agent's last message to a sender is older than the brief that
+  sender then sends, and the agent reads the brief
+- **THEN** the brief is unanswered
 
 #### Scenario: Writing to someone else does not
 

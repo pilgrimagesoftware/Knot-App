@@ -148,7 +148,7 @@ for its context menu.
 The context menu offers companion creation (New Companion…, New Shell Companion), editing (Edit
 Agent…, Fork Agent, Duplicate Agent), placement (Move to Workspace, Save to Bench, Bench Agent…),
 opening (Open In…, Markdown Files, Config Files), and session actions (Deactivate, Register Agent,
-Lock Agent or Unlock Agent, Restart Agent, Remove Agent), showing the items that apply. A companion
+Lock Agent or Unlock Agent, Hold Agent or Release Agent, Restart Agent, Remove Agent), showing the items that apply. A companion
 shows only Edit Agent…, Open In…, and Remove Agent; a shell agent hides Register Agent. Fork carries
 the source's conversation into a new agent, Duplicate copies the agent without it, and Register Agent
 re-sends the registration prompt by hand. A duplicate is set up like its source: folder, type, avatar,
@@ -359,6 +359,38 @@ same button on the message; a pinned prompt keeps its pin button in view.
 
 Prompts and responses can be pinned; tool calls, `!` command cards and notices cannot. Pins last as
 long as the agent's session: restarting the agent, or Knot, starts with none.
+
+### Holding an agent
+
+To read a reply before the agent moves on, hold it: click the hand button on any of its responses. A
+strip above the composer shows the hold and what is waiting:
+
+```
+Held. Messages wait until you reply or release.  2 messages waiting     [Release]
+```
+
+While a turn runs, a response shows its button only when you point at it. To hold the agent then, or
+to do it from the keyboard, choose **Hold Agent** from the agent's context menu or the Agents menu.
+
+While an agent is held:
+
+- Messages to it are accepted and stay unread. Knot does not prompt it to check its inbox, and if it
+  is mid-turn and checks anyway, it is told to end its turn.
+- A new conversation asked for by a task waits, a scheduled start is skipped, and the idle timer does
+  not stop or reset the agent.
+- Autopilot does not reply for you, and another agent cannot close it.
+
+A turn already running goes on; use Stop to end it.
+
+Your next prompt ends the hold and goes ahead of the waiting messages. If the agent is mid-turn, the
+hold lasts until your prompt is delivered. A broadcast counts as your prompt to every agent it
+reaches. To let it carry on without a reply, click **Release** in
+the strip or the same button on a response, or choose **Release Agent** from a menu. `!` commands and answers to permission requests or
+question cards do not end a hold.
+
+The sidebar marks a held agent **Held**. A hold never expires by itself, but restarting or
+deactivating the agent, or quitting Knot, ends it. Closing the window keeps it, as long as the
+conversation can be resumed when you open the window again.
 
 ### Recalling a prompt
 

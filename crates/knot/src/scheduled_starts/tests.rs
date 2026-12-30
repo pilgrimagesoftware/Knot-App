@@ -84,6 +84,7 @@ impl Fixture {
     fn tick(&self, now: &ZonedDateTime, cx: &mut TestAppContext) {
         let clock = Clock::at(now.clone());
         cx.update(|cx| tick(&self.store, &self.messages, &clock, Absence::Unknown, cx));
+        cx.run_until_parked();
     }
 
     /// A tick at `now`, Knot having been awake since `since` after a break
@@ -92,6 +93,7 @@ impl Fixture {
                   cx: &mut TestAppContext) {
         let clock = Clock::at(now.clone()).awake_since(since.timestamp());
         cx.update(|cx| tick(&self.store, &self.messages, &clock, absence, cx));
+        cx.run_until_parked();
     }
 
     fn outcome(&self, cx: &mut TestAppContext) -> Option<ScheduleOutcome> {
@@ -174,6 +176,19 @@ fn an_agent_owing_a_reply_is_skipped_not_started(cx: &mut TestAppContext) {
                Some(ScheduleOutcome::Skipped(la(9, 0).timestamp(), SkipReason::OwesReply)));
     assert!(fixture.handled().is_some(),
             "a skipped run is handled, so it does not start later");
+}
+
+/// #589: a hold outlives its window, so a run with none open is skipped too.
+#[gpui_kit::test]
+fn a_held_agent_is_skipped_with_no_window_open(cx: &mut TestAppContext) {
+    let fixture = fixture(true, cx);
+    fixture.store.lock().set_held(fixture.agent, true);
+
+    fixture.tick(&la(9, 0), cx);
+
+    assert!(!fixture.activated());
+    assert_eq!(fixture.outcome(cx),
+               Some(ScheduleOutcome::Skipped(la(9, 0).timestamp(), SkipReason::Held)));
 }
 
 #[gpui_kit::test]

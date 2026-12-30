@@ -20,7 +20,7 @@ pub(super) fn forget_conversation(agent: &mut Agent) {
     agent.resume_session_id = None;
     agent.fork_session = false;
     // A fresh conversation is what a dispatched task asked for (#331).
-    agent.fresh_context_requested = false;
+    agent.fresh_context_requested = None;
 }
 
 impl AgentStore {
@@ -66,5 +66,22 @@ impl AgentStore {
             }
             _ => false,
         }
+    }
+
+    /// Records the ACP session a connection opened for `id`, under the token
+    /// guard of [`Self::set_acp_session_id_if_current`], whose answer it
+    /// returns.
+    ///
+    /// Unless it `resumed` the prior conversation, the user's hold ends, as a
+    /// restart ends it (#589): a hold outlives a closed window, but there is
+    /// nothing left to read once a new conversation has started.
+    pub fn record_opened_session(&mut self, id: Uuid, token: Uuid, session_id: String,
+                                 resumed: bool)
+                                 -> bool {
+        let current = self.set_acp_session_id_if_current(id, token, session_id);
+        if current && !resumed {
+            self.set_held(id, false);
+        }
+        current
     }
 }

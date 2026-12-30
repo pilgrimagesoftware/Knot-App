@@ -9,7 +9,8 @@
 //! itself, and `message`, `response_actions`, `rows`, `summary_row` and
 //! `tool_call` are the pieces it puts together. `pins` and `pin_strip` draw
 //! the messages the user pinned (#526), and `recall` a prompt's recall control
-//! (#561), and `context_summary` a compaction summary's collapsed
+//! (#561), `hold` a response's hold control
+//! (#589), and `context_summary` a compaction summary's collapsed
 //! entry (#610). `copy_control` is the copy button the three share.
 //! `panel_list` is the list a pane keeps
 //! across frames, and `markdown_rows` the reply state that has to outlive a row
@@ -22,6 +23,7 @@ mod context_summary;
 mod copy_control;
 mod find;
 mod find_text;
+mod hold;
 mod markdown_rows;
 mod message;
 mod panel_list;
@@ -48,6 +50,7 @@ pub(crate) use find::{
     FindColors, FindHighlight, FindMatch, FindMode, FindQuery, PlainTexts, conversation_matches,
     searched_text as find_searched_text,
 };
+pub(crate) use hold::HoldControl;
 pub(crate) use panel_list::PanelList;
 pub(crate) use pin_strip::{PinStrip, PinStripColors, render_pin_strip};
 pub(crate) use question_card::{QuestionAction, QuestionHooks, question_card_key_bindings};

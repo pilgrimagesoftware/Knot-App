@@ -1,9 +1,12 @@
-use knot_agents::AgentStore;
+use knot_agents::{Agent, AgentStore};
 use knot_mcp::ToolCallResult;
-use knot_messaging::{CheckOptions, DeliveryNotifier, MessageStore, broadcast, check, send};
+use knot_messaging::{
+    CheckOptions, DeliveryNotifier, MessageStore, Withhold, broadcast, check, send,
+};
 
 use crate::ActivationQueue;
 use crate::args::{optional_bool, optional_str, require_str};
+use crate::consts;
 use crate::lookup::{agent_not_found, find_in_workspace, workspace_members};
 use crate::responses::{
     BroadcastResponse, CheckMessagesResponse, MessageInfo, SendMessageResponse, success,
@@ -62,6 +65,28 @@ pub fn send_message(agents: &AgentStore, messages: &mut MessageStore,
     }
 }
 
+/// What `check-messages` leaves out for `agent`, and the notice saying why.
+///
+/// A hold comes first (#589): nothing unread is shown until the user releases
+/// the agent, and a restart due as well waits for that, so its notice would
+/// promise something that is not about to happen.
+///
+/// A task that asked for a fresh conversation is left out until that
+/// conversation starts (#627). Read in the old conversation it would be done
+/// there, and then either wiped by the restart or never given the clean start
+/// its plan asked for.
+fn withheld_from(agent: &Agent) -> (Withhold, Option<&'static str>) {
+    if agent.held {
+        return (Withhold::Unread, Some(consts::AGENT_HELD_NOTICE));
+    }
+    match agent.fresh_context_requested {
+        Some(task) => (Withhold::Message(task), Some(consts::TASK_HELD_NOTICE)),
+        None => (Withhold::Nothing, None),
+    }
+}
+
+/// The caller's inbox. What [`withheld_from`] names is left out in every mode
+/// and stays unread, with a notice saying so.
 pub fn check_messages(agents: &AgentStore, messages: &mut MessageStore,
                       arguments: &serde_json::Value)
                       -> ToolCallResult {
@@ -82,10 +107,12 @@ pub fn check_messages(agents: &AgentStore, messages: &mut MessageStore,
                                           reported (2026-11-12T20:00:00Z)");
         }
     };
+    let (withhold, notice) = withheld_from(agent);
     let options =
         CheckOptions { mark_as_read: optional_bool(arguments, "markAsRead").unwrap_or(true),
                        include_read: optional_bool(arguments, "includeRead").unwrap_or(false),
-                       since };
+                       since,
+                       withhold };
 
     let found = check(messages, agent.id, options);
     let infos = found.into_iter()
@@ -101,7 +128,8 @@ pub fn check_messages(agents: &AgentStore, messages: &mut MessageStore,
                      })
                      .collect();
 
-    success(&CheckMessagesResponse { messages: infos })
+    success(&CheckMessagesResponse { messages: infos,
+                                     notice })
 }
 
 pub fn broadcast_message(agents: &AgentStore, messages: &mut MessageStore,

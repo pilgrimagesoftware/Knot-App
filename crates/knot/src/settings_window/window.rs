@@ -4,14 +4,12 @@
 //!
 //! What it draws lives in `super::render` and the `panes` modules.
 
-use std::cell::RefCell;
-use std::rc::Rc;
-
-use gpui_kit::AnyWindowHandle;
 use gpui_kit::App;
 use gpui_kit::AppContext;
 use gpui_kit::Entity;
 use gpui_kit::Subscription;
+use gpui_kit::Task;
+use gpui_kit::WindowHandle;
 use gpui_kit::component::Root;
 // macOS-only: used solely by the native font-panel poll below.
 #[cfg(target_os = "macos")]
@@ -30,20 +28,21 @@ use crate::app_support::observe_system_appearance;
 use crate::consts;
 use crate::mcp_status::McpServerStatus;
 use crate::window_options::settings_window_options;
+use crate::window_registry::WindowKey;
+use crate::window_registry::activate_or_open;
 
 /// Opens the settings window, or brings it forward if already open.
-pub(crate) fn open_settings_window(handle: &Rc<RefCell<Option<AnyWindowHandle>>>, cx: &mut App) {
-    if let Some(existing) = *handle.borrow()
-       && existing.update(cx, |_, window, _| window.activate_window())
-                  .is_ok()
-    {
-        return;
-    }
+pub(crate) fn open_settings_window(cx: &mut App) {
+    activate_or_open(WindowKey::Settings, cx, open);
+}
+
+/// The settings window itself.
+fn open(cx: &mut App) -> Task<gpui_kit::Result<WindowHandle<Root>>> {
     // Seeds the inputs. Read once here rather than held: the window keeps no
     // settings of its own, and each pane reads the surface as it draws.
     let settings = crate::settings_global::read(cx);
     let options = settings_window_options(cx);
-    match cx.open_window(options, move |window, cx| {
+    cx.open_window(options, move |window, cx| {
                 // Every window tracks the OS appearance, so a light/dark flip
                 // re-resolves the system palette and repaints.
                 observe_system_appearance(window);
@@ -191,10 +190,7 @@ pub(crate) fn open_settings_window(handle: &Rc<RefCell<Option<AnyWindowHandle>>>
                 }
                 spawn_mcp_state_poll(view.clone(), cx);
                 cx.new(|cx| Root::new(view, window, cx))
-            }) {
-        Ok(window) => *handle.borrow_mut() = Some(window.into()),
-        Err(error) => eprintln!("failed to open settings window: {error}"),
-    }
+            })
 }
 
 /// The MCP server's state as the application last mirrored it, or

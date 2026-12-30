@@ -97,15 +97,21 @@ impl WorkspaceWindow {
             else {
                 continue;
             };
-            let Some(text) = prompt_queue::finish_steer(queue, entry, settled)
+            let Some(prompt) = prompt_queue::finish_steer(queue, entry, settled)
             else {
+                // Back in the queue, where a hold set while the steer was out
+                // did not see it (#589).
+                if self.is_held(id) {
+                    self.withdraw_autopilot_replies(id);
+                }
                 continue;
             };
             if let Some(slot) = self.panel_sessions.get(&id)
                && let panel_session::PanelSessionSlot::Ready(handle) = &*slot.lock()
             {
-                handle.record_steered_prompt(text);
+                handle.record_steered_prompt(prompt.text);
             }
+            self.release_for_prompt(id, prompt.origin);
         }
         drained
     }

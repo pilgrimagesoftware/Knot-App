@@ -1,4 +1,48 @@
 
+## 1.50.0 - 2026-12-30
+
+### Added
+- Let the user hold an agent
+- Keep a held agent from its inbox and from close-agent
+- Rank a held agent with the busy ones
+- Hold an agent while reading its reply
+
+
+### Changed
+- Name the times behind a fresh-context restart
+
+
+### Documentation
+- Record the gpui forks on gpui-kit 1.2
+- Describe holding an agent
+
+
+### Fixed
+- Refuse chained symlinks that leave the app bundle
+- Count PAX sizes toward the unpack cap
+- Kill npm's install scripts when an npm call ends early
+- Declare knot-processes for Unix only
+- Count a reply sent before the message was read
+- Reopen a brief that crossed with a report
+- Hand an early-answered brief over only once
+- Run taskkill from System32 and log its failures
+- Withdraw a fresh-context reset once its task is read
+- Hold a resetContext task until its restart
+- Find text in replies with footnotes
+- Send from the composer before the input sees Enter
+- Cancel destructive confirmations on Enter
+- Update zbus and zvariant for RUSTSEC-2026-0740 and 0741
+- Confirm the milder dialogs on Enter again
+- Show MCP confirmations one at a time
+- Start an MCP confirmation's delay in the active window
+- Close the gaps review found in holding an agent
+- Withdraw an Autopilot reply a steer hands back to a held agent
+- Close an inputs sheet whose agent went before it opened
+- Keep typing from denying an agent's request
+- Hold and release an agent from its menus
+
+
+
 ## 1.49.1 - 2026-12-28
 
 ### Fixed

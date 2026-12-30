@@ -30,7 +30,7 @@ use std::time::Instant;
 
 pub(crate) use awake::Absence;
 use awake::Wakefulness;
-use gpui_kit::{App, Global};
+use gpui_kit::{App, Entity, Global};
 use jiff::{Timestamp, ZonedDateTime};
 use knot_core::schedule::{Clock, RunDecision, Schedule, SkipReason, decide};
 use note::Note;
@@ -143,20 +143,23 @@ fn activity(store: &Arc<Mutex<knot_agents::AgentStore>>,
             messages: &Arc<Mutex<knot_messaging::MessageStore>>, workspace: Uuid, agent: Uuid,
             cx: &mut App)
             -> Activity {
-    match WindowRegistry::workspace_view(WindowKey::Workspace(workspace), cx) {
-        Some(view) => {
-            let view = view.read(cx);
-            Activity { busy:        view.scheduled_run_blocker(agent),
-                       last_active: view.scheduled_run_last_active(agent), }
-        }
-        // No window, no session: only a message it owes a reply to can make
-        // it busy, and nothing has been active.
-        None => {
-            Activity { busy:        owes_a_reply(&store.lock(), &messages.lock(), agent)
-                                        .then_some(SkipReason::OwesReply),
-                       last_active: None, }
-        }
+    if let Some(view) = WindowRegistry::workspace_view(WindowKey::Workspace(workspace), cx) {
+        let view = view.read(cx);
+        return Activity { busy:        view.scheduled_run_blocker(agent),
+                          last_active: view.scheduled_run_last_active(agent), };
     }
+    // No window, no session: only the user's hold, which outlives the window,
+    // or a message it owes a reply to can make it busy, and nothing has been
+    // active.
+    let store = store.lock();
+    let busy = if store.agent(agent).is_some_and(|agent| agent.held) {
+        Some(SkipReason::Held)
+    }
+    else {
+        owes_a_reply(&store, &messages.lock(), agent).then_some(SkipReason::OwesReply)
+    };
+    Activity { busy,
+               last_active: None }
 }
 
 fn record_outcome(agent: Uuid, outcome: ScheduleOutcome, cx: &mut App) {
@@ -168,15 +171,19 @@ fn record_outcome(agent: Uuid, outcome: ScheduleOutcome, cx: &mut App) {
 fn start_run(store: &Arc<Mutex<knot_agents::AgentStore>>,
              messages: &Arc<Mutex<knot_messaging::MessageStore>>, workspace: Uuid, agent: Uuid,
              cx: &mut App) {
-    if let Some(view) =
-        WorkspaceWindow::open_for_schedule(Arc::clone(store), Arc::clone(messages), workspace, cx)
-    {
+    let menu_store = Arc::clone(store);
+    let start = move |view: Entity<WorkspaceWindow>, cx: &mut App| {
         view.update(cx, |view, cx| view.start_scheduled_run(agent, cx));
         // A window opened without focus never becomes the active one, which
         // is what otherwise rebuilds the Window menu; without this nothing
         // showed that the workspace was open (#456).
-        crate::menu_bar::refresh_menu_bar_workspaces(store, cx);
-    }
+        crate::menu_bar::refresh_menu_bar_workspaces(&menu_store, cx);
+    };
+    WorkspaceWindow::open_for_schedule(Arc::clone(store),
+                                       Arc::clone(messages),
+                                       workspace,
+                                       start,
+                                       cx);
 }
 
 /// Tells `agent`'s conversation what its run at `run` did instead of

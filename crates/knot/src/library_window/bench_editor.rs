@@ -43,26 +43,28 @@ pub(crate) fn open_bench_editor(parent: WeakEntity<LibraryWindow>, entry: knot_c
     let options =
         persona_editor_window_options(knot_core::l10n::t("settings.bench_editor.title"), cx);
     let (choice, custom_text) = startup_choice::initial_choice(entry.startup_prompt.as_ref());
-    let _ = cx.open_window(options, move |window, cx| {
-                  observe_system_appearance(window);
-                  let name_input =
-                      cx.new(|cx| InputState::new(window, cx).default_value(entry.name.clone()));
-                  name_input.update(cx, |state, cx| state.focus(window, cx));
-                  let custom_input =
-                      cx.new(|cx| TextareaState::new(window, cx).default_value(custom_text));
-                  let view = cx.new(|cx| {
-                                   let subscriptions =
-                                       vec![cx.subscribe(&name_input, repaint_on_change),
-                                            cx.subscribe(&custom_input, repaint_on_change)];
-                                   BenchEditor { parent,
-                                                 id: entry.id,
-                                                 name_input,
-                                                 choice,
-                                                 custom_input,
-                                                 _subscriptions: subscriptions }
-                               });
-                  cx.new(|cx| Root::new(view, window, cx))
-              });
+    let opening =
+        cx.open_window(options, move |window, cx| {
+              observe_system_appearance(window);
+              let name_input =
+                  cx.new(|cx| InputState::new(window, cx).default_value(entry.name.clone()));
+              name_input.update(cx, |state, cx| state.focus(window, cx));
+              let custom_input =
+                  cx.new(|cx| TextareaState::new(window, cx).default_value(custom_text));
+              let view = cx.new(|cx| {
+                               let subscriptions =
+                                   vec![cx.subscribe(&name_input, repaint_on_change),
+                                        cx.subscribe(&custom_input, repaint_on_change)];
+                               BenchEditor { parent,
+                                             id: entry.id,
+                                             name_input,
+                                             choice,
+                                             custom_input,
+                                             _subscriptions: subscriptions }
+                           });
+              cx.new(|cx| Root::new(view, window, cx))
+          });
+    crate::window_registry::open_unregistered("bench editor", opening, cx);
 }
 
 /// The name gates the save button and the custom text drives the warning,

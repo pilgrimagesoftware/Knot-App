@@ -60,17 +60,20 @@ fn window(cx: &mut TestAppContext) -> Fixture {
     let messages = Arc::new(Mutex::new(knot_messaging::MessageStore::new()));
     let settings_dir = TempDir::new().expect("a temporary settings root");
     let settings = knot_core::Settings::with_store_root(settings_dir.path());
+    cx.update(|cx| {
+          gpui_kit::init(cx);
+          cx.bind_keys(crate::keymap::fixed_bindings().into_iter()
+                                                      .map(|fixed| fixed.binding));
+          WindowRegistry::install(cx);
+          crate::settings_global::install(settings, cx);
+          WorkspaceWindow::open(store,
+                                messages,
+                                workspace_id,
+                                crate::workspace_window::OpenRoute::Manager,
+                                cx);
+      });
+    cx.run_until_parked();
     let view = cx.update(|cx| {
-                     gpui_kit::init(cx);
-                     cx.bind_keys(crate::keymap::fixed_bindings().into_iter()
-                                                                 .map(|fixed| fixed.binding));
-                     WindowRegistry::install(cx);
-                     crate::settings_global::install(settings, cx);
-                     WorkspaceWindow::open(store,
-                                           messages,
-                                           workspace_id,
-                                           crate::workspace_window::OpenRoute::Manager,
-                                           cx);
                      WindowRegistry::workspace_view(WindowKey::Workspace(workspace_id), cx)
                          .expect("opening a workspace registers its view")
                  });

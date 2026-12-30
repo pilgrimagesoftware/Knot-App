@@ -1,7 +1,8 @@
 ---
 id: ADR-0009
 title: Fork gpui-pre for native alternate menu items
-status: accepted
+status: superseded
+superseded_by: ADR-0012
 date: 2026-11-25
 tags: [ui, dependencies, gpui]
 ---

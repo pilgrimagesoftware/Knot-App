@@ -87,6 +87,7 @@ impl WorkspaceWindow {
                                 is_shell,
                                 is_companion,
                                 is_locked,
+                                is_held,
                                 autopilot,
                                 header_title,
                                 persona_name,
@@ -104,6 +105,7 @@ impl WorkspaceWindow {
                                        .map(str::to_owned);
                        let menu_name = name.clone();
                        let tooltip = CompactTooltip { name:          name.clone(),
+                                                      is_held,
                                                       state,
                                                       idle_since,
                                                       input_reason: input_reason.clone(),
@@ -253,6 +255,7 @@ impl WorkspaceWindow {
                                                                            is_shell,
                                                                            is_companion,
                                                                            is_locked,
+                                                                           is_held,
                                                                            autopilot,
                                                                            header_title,
                                                                            persona_name,

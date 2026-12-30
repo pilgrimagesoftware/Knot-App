@@ -15,9 +15,6 @@
 //! `panel-rich-input`'s "The composer stays a composer" - the guard that
 //! the widget underneath is an editor and the thing on screen is not.
 
-use std::cell::RefCell;
-use std::rc::Rc;
-
 use gpui_kit::AppContext;
 use gpui_kit::Context;
 use gpui_kit::Entity;
@@ -25,41 +22,36 @@ use gpui_kit::IntoElement;
 use gpui_kit::ParentElement;
 use gpui_kit::Render;
 use gpui_kit::Styled;
-use gpui_kit::Subscription;
 use gpui_kit::TestAppContext;
 use gpui_kit::VisualTestContext;
 use gpui_kit::Window;
 use gpui_kit::WindowOptions;
 use gpui_kit::component::Root;
-use gpui_kit::component::input::InputEvent;
 use gpui_kit::div;
-use tempfile::TempDir;
 
 use crate::composer_scan::Construct;
 use crate::composer_style::ComposerStyling;
 use crate::composer_style::Palette;
-use crate::settings_global;
+use crate::tests::support::Slot;
+use crate::tests::support::opened;
 use crate::workspace_window::panel::prompt::PANEL_INPUT_ROWS_COLLAPSED;
 use crate::workspace_window::panel::prompt::PANEL_INPUT_ROWS_EXPANDED;
 use crate::workspace_window::panel::prompt::PanelInput;
 use crate::workspace_window::panel::prompt::PanelInputState;
-use crate::workspace_window::panel::prompt::enter_sends;
 use crate::workspace_window::panel::prompt::new_panel_input;
 use crate::workspace_window::panel::prompt::panel_input_max_rows;
 use crate::workspace_window::panel::prompt::sends_on;
 use crate::workspace_window::panel::reply::insert_reply_quote;
 
-/// A window holding just the composer, plus the `PressEnter` events it
-/// emitted.
+/// A window holding just the composer.
 ///
 /// The composer has to be drawn and focused for a keystroke to reach it at
 /// all: the input's key bindings live in its own key context, so a state
-/// entity with no element on screen sees nothing. That is also why this
-/// probe is worth its weight - it is the only shape that can tell "Enter
-/// sent" from "Enter typed a newline".
+/// entity with no element on screen sees nothing. What sends is
+/// the window's business, tested there
+/// (`workspace_window::panel::send_key_tests`).
 struct ComposerProbe {
-    input:         Entity<PanelInputState>,
-    _subscription: Subscription,
+    input: Entity<PanelInputState>,
 }
 
 impl Render for ComposerProbe {
@@ -69,98 +61,31 @@ impl Render for ComposerProbe {
     }
 }
 
-/// The `shift` flag of every `PressEnter` the composer emitted, in order.
-///
-/// Which chord *sends* is the window's business, not the widget's; what the
-/// widget decides is which chord reports at all.
-type Enters = Rc<RefCell<Vec<bool>>>;
-
-/// A focused composer built the way the window builds it, for the given
-/// send-chord setting.
-fn composer(cx: &mut TestAppContext, shift_to_send: bool)
-            -> (VisualTestContext, Entity<PanelInputState>, Enters) {
-    let enters: Enters = Rc::new(RefCell::new(Vec::new()));
-    let mut input = None;
-    let window = {
-        let input = &mut input;
-        let enters = enters.clone();
-        cx.update(|cx| {
-              gpui_kit::init(cx);
-              cx.open_window(WindowOptions::default(), |window, cx| {
-                    let state =
-                        new_panel_input(shift_to_send, panel_input_max_rows(false), window, cx);
-                    *input = Some(state.clone());
-                    let view = cx.new(|cx| {
-                                     let subscription =
-                            cx.subscribe(&state,
-                                         move |_: &mut ComposerProbe,
-                                               _,
-                                               event: &InputEvent,
-                                               _| {
-                                             if let InputEvent::PressEnter { shift, .. } = event {
-                                                 enters.borrow_mut().push(*shift);
-                                             }
-                                         });
-                                     ComposerProbe { input:         state,
-                                                     _subscription: subscription, }
-                                 });
-                    cx.new(|cx| Root::new(view, window, cx))
-                })
-                .expect("the composer window should open")
-          })
-    };
+/// A focused composer built the way the window builds it.
+fn composer(cx: &mut TestAppContext) -> (VisualTestContext, Entity<PanelInputState>) {
+    let input = Slot::new();
+    let input_slot = input.clone();
+    let window = opened(cx.update(|cx| {
+                              gpui_kit::init(cx);
+                              cx.open_window(WindowOptions::default(), move |window, cx| {
+                                    let input =
+                                        new_panel_input(panel_input_max_rows(false), window, cx);
+                                    input_slot.set(input.clone());
+                                    let view = cx.new(|_| ComposerProbe { input });
+                                    cx.new(|cx| Root::new(view, window, cx))
+                                })
+                          }),
+                        cx);
     let mut cx = VisualTestContext::from_window(window.into(), cx);
-    let input = input.expect("the composer was built");
+    let input = input.take();
     input.update_in(&mut cx, |state, window, cx| state.focus(window, cx));
     cx.run_until_parked();
-    (cx, input, enters)
+    (cx, input)
 }
 
 /// The composer's text, as the agent would receive it.
 fn value(cx: &mut VisualTestContext, input: &Entity<PanelInputState>) -> String {
     cx.update(|_, cx| input.read(cx).value().to_string())
-}
-
-/// What a chord actually does to an isolated composer, for both settings.
-///
-/// Both chords emit `PressEnter` regardless of setting - the emit sits
-/// outside the branch in `gpui-base`'s `enter()` - but only the *non-submit*
-/// chord for the active setting should ever leave a newline behind. A
-/// submit chord that also inserts a newline (at the cursor, anywhere in the
-/// text) is exactly issue #565: Shift+Enter both submitted and spliced a
-/// stray newline into the sent text.
-///
-/// So the setting's whole effect lives in the window's subscription
-/// predicate ([`sends_on`]) and in `send_panel_prompt` replacing the
-/// buffer - the widget itself must never type anything on the keystroke
-/// that submits. That is exactly what the `Editor` swap must preserve, and
-/// a change in any cell here is the signal that it did not.
-#[gpui_kit::test]
-fn each_chord_reports_and_types_the_same_either_way_round(cx: &mut TestAppContext) {
-    for shift_to_send in [false, true] {
-        let (mut cx, input, enters) = composer(cx, shift_to_send);
-        // Whichever chord sends per this setting, it must never also type -
-        // that's the asymmetry issue #565 was about.
-        let value_after_enter = if shift_to_send { "\n" } else { "" };
-
-        cx.simulate_keystrokes("enter");
-        cx.run_until_parked();
-        assert_eq!((value(&mut cx, &input), enters.borrow().clone()),
-                   (value_after_enter.to_string(), vec![false]),
-                   "Enter reports with shift=false and inserts a newline only \
-                    when it is not the submit chord \
-                    (agent_panel_shift_enter_sends={shift_to_send})");
-
-        cx.simulate_keystrokes("shift-enter");
-        cx.run_until_parked();
-        assert_eq!((value(&mut cx, &input), enters.borrow().clone()),
-                   // Shift+Enter inserts a newline on top of `enter`'s only
-                   // when shift is *not* the submit chord.
-                   ("\n".to_string(), vec![false, true]),
-                   "Shift+Enter reports with shift=true and inserts a second \
-                    newline only when it is not the submit chord \
-                    (agent_panel_shift_enter_sends={shift_to_send})");
-    }
 }
 
 /// The send chord itself, which is the predicate and nothing else.
@@ -176,44 +101,15 @@ fn the_send_chord_follows_the_setting() {
             "Enter is the newline when the setting is on");
 }
 
-/// A composer built under one setting sends on the other chord once the
-/// setting changes, without being rebuilt (#429).
-///
-/// The composer is built with the setting off and then the surface is
-/// flipped, which is what the settings window does to a panel that is
-/// already open. A chord captured at build time answers the old way round
-/// here.
-#[gpui_kit::test]
-fn a_built_composer_follows_a_later_setting_change(cx: &mut TestAppContext) {
-    let (mut cx, input, _) = composer(cx, false);
-    let dir = TempDir::new().expect("a temporary settings root");
-    cx.update(|_, cx| {
-          settings_global::install(knot_core::Settings::with_store_root(dir.path()), cx);
-          settings_global::write(cx, |settings| {
-              settings.agent_panel_shift_enter_sends = false
-          });
-          assert!(enter_sends(&input, false, cx),
-                  "Enter sends while the setting is off");
-
-          settings_global::write(cx, |settings| settings.agent_panel_shift_enter_sends = true);
-          assert!(enter_sends(&input, true, cx),
-                  "Shift+Enter sends once the setting is on, in the same composer");
-          assert!(!enter_sends(&input, false, cx), "and Enter is the newline");
-      });
-}
-
-/// Ordinary characters are unaffected by either setting - the guard that
-/// says the send chord was bound, not the whole keyboard.
+/// Ordinary characters reach the buffer.
 #[gpui_kit::test]
 fn typing_reaches_the_buffer(cx: &mut TestAppContext) {
-    let (mut cx, input, enters) = composer(cx, false);
+    let (mut cx, input) = composer(cx);
 
     cx.simulate_keystrokes("h i");
     cx.run_until_parked();
 
     assert_eq!(value(&mut cx, &input), "hi");
-    assert!(enters.borrow().is_empty(),
-            "no keystroke here is a send chord");
 }
 
 /// The expand control re-issues the auto-grow bound, so collapsed and
@@ -245,7 +141,7 @@ fn expanding_and_collapsing_pick_the_two_row_bounds() {
 /// the tests below do.
 #[gpui_kit::test]
 fn the_composer_is_an_editor_that_is_not_laid_out_as_one(cx: &mut TestAppContext) {
-    let (mut cx, input, _) = composer(cx, false);
+    let (mut cx, input) = composer(cx);
 
     assert!(cx.update(|_, cx| input.read(cx).is_code_editor()),
             "the state is an EditorState - that is what carries decorations, and the reason for \
@@ -260,7 +156,7 @@ fn the_composer_is_an_editor_that_is_not_laid_out_as_one(cx: &mut TestAppContext
 /// leaving the code-editor layout is what turns it off - no flag is set.
 #[gpui_kit::test]
 fn typing_an_opening_bracket_leaves_it_alone(cx: &mut TestAppContext) {
-    let (mut cx, input, _) = composer(cx, false);
+    let (mut cx, input) = composer(cx);
 
     cx.simulate_keystrokes("(");
     cx.run_until_parked();
@@ -280,7 +176,7 @@ fn typing_an_opening_bracket_leaves_it_alone(cx: &mut TestAppContext) {
 /// so, and what fails if a bump loses that commit.
 #[gpui_kit::test]
 fn a_newline_does_not_inherit_the_previous_lines_indent(cx: &mut TestAppContext) {
-    let (mut cx, input, _) = composer(cx, false);
+    let (mut cx, input) = composer(cx);
 
     input.update_in(&mut cx, |state, window, cx| {
              state.set_value("    indented", window, cx);
@@ -303,7 +199,7 @@ fn a_newline_does_not_inherit_the_previous_lines_indent(cx: &mut TestAppContext)
 /// composer never turns it off; this is the guard on that default.
 #[gpui_kit::test]
 fn a_long_line_is_not_turned_into_a_horizontal_scroll(cx: &mut TestAppContext) {
-    let (mut cx, input, _) = composer(cx, false);
+    let (mut cx, input) = composer(cx);
 
     let long = "wrap ".repeat(200);
     input.update_in(&mut cx, |state, window, cx| {
@@ -322,7 +218,7 @@ fn a_long_line_is_not_turned_into_a_horizontal_scroll(cx: &mut TestAppContext) {
 /// the styling exists, which is the shape a restored draft arrives in.
 fn styled(cx: &mut TestAppContext, text: &str)
           -> (VisualTestContext, Entity<PanelInputState>, ComposerStyling) {
-    let (mut cx, input, _) = composer(cx, false);
+    let (mut cx, input) = composer(cx);
     let text = text.to_string();
     input.update_in(&mut cx, |state, window, cx| {
              state.set_value(text, window, cx)
@@ -468,7 +364,7 @@ fn an_appearance_switch_repaints_without_rescanning(cx: &mut TestAppContext) {
 /// requirement is about.
 #[gpui_kit::test]
 fn a_reply_quotes_the_response_and_types_below_it(cx: &mut TestAppContext) {
-    let (mut cx, input, _) = composer(cx, false);
+    let (mut cx, input) = composer(cx);
 
     input.update_in(&mut cx, |state, window, cx| {
              insert_reply_quote(state, "first line\nsecond line", window, cx);
@@ -484,7 +380,7 @@ fn a_reply_quotes_the_response_and_types_below_it(cx: &mut TestAppContext) {
 /// A draft the user had begun is kept, with the quote a paragraph below it.
 #[gpui_kit::test]
 fn a_reply_keeps_the_draft_already_in_the_composer(cx: &mut TestAppContext) {
-    let (mut cx, input, _) = composer(cx, false);
+    let (mut cx, input) = composer(cx);
 
     input.update_in(&mut cx, |state, window, cx| {
              state.set_value("a draft", window, cx);

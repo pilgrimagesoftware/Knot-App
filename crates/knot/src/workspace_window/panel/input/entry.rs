@@ -1,9 +1,9 @@
 //! The row the user types into: the add-context control, the composer
 //! itself, and the send or stop button at its end.
 //!
-//! The composer's own wiring - the lookup keys and the paste interception -
-//! is applied here, around the widget rather than inside it, so the widget
-//! stays the one thing the rich-input change swaps.
+//! The composer's own wiring - the lookup keys, the send key and the paste
+//! interception - is applied here, around the widget rather than inside it, so
+//! the widget stays the one thing the rich-input change swaps.
 
 use gpui_kit::ClickEvent;
 use gpui_kit::Context;
@@ -50,6 +50,8 @@ impl WorkspaceWindow {
         else {
             "Send (Enter)"
         };
+        let composer = self.wire_panel_lookup_keys(div().flex_1().min_w_0(), id, input, cx);
+        let composer = self.wire_panel_send_key(composer, id, blocked, cx);
         h_flex()
                     .w_full()
                     .min_w_0()
@@ -68,9 +70,7 @@ impl WorkspaceWindow {
                             })),
                     )
                     .child(
-                        self.wire_panel_lookup_keys(div()
-                            .flex_1()
-                            .min_w_0(), id, input, cx)
+                        composer
                             // Here, around the composer, so the shortcut
                             // reaches it only while the composer has focus
                             // (`keybindings`: "No composer focused").

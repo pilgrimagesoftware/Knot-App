@@ -24,6 +24,8 @@ use crate::panel_view::context_summary::ContextSummaryRow;
 use crate::panel_view::context_summary::render_context_summary;
 use crate::panel_view::context_summary::toggle_tooltip_key;
 use crate::panel_view::message_tests::panel_style;
+use crate::tests::support::Slot;
+use crate::tests::support::opened;
 
 const TOGGLE: &str = "panel-context-summary-0";
 const TEXT: &str = "panel-context-summary-text-0";
@@ -81,21 +83,22 @@ fn open_window(cx: &mut gpui_kit::TestAppContext) -> Opened {
     cx.update(gpui_kit::init);
     let state = Rc::new(RefCell::new(summarized_state()));
     let shared = Rc::clone(&state);
-    let mut markdown = None;
-    let window = cx.update(|cx| {
-                       cx.open_window(WindowOptions::default(), |window, cx| {
-                             let text = cx.new(|cx| TextViewState::markdown(SUMMARY, cx));
-                             markdown = Some(text.clone());
-                             let view = cx.new(|_| SummaryView { state:    shared,
-                                                                 markdown: text, });
-                             cx.new(|cx| Root::new(view, window, cx))
-                         })
-                         .expect("the summary window opens")
-                   });
+    let markdown = Slot::new();
+    let markdown_slot = markdown.clone();
+    let window = opened(cx.update(|cx| {
+                              cx.open_window(WindowOptions::default(), move |window, cx| {
+                                    let text = cx.new(|cx| TextViewState::markdown(SUMMARY, cx));
+                                    markdown_slot.set(text.clone());
+                                    let view = cx.new(|_| SummaryView { state:    shared,
+                                                                        markdown: text, });
+                                    cx.new(|cx| Root::new(view, window, cx))
+                                })
+                          }),
+                        cx);
     let cx = gpui_kit::VisualTestContext::from_window(window.into(), cx);
     cx.run_until_parked();
     Opened { state,
-             markdown: markdown.expect("the window built the summary's state"),
+             markdown: markdown.take(),
              cx }
 }
 

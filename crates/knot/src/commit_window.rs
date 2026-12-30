@@ -107,17 +107,18 @@ pub(crate) fn open_commit_window(on_commit: impl Fn(String, CommitOutcome, &mut 
                                  + 'static,
                                  cx: &mut App) {
     let options = commit_window_options(cx);
-    let _ = cx.open_window(options, move |window, cx| {
-                  // Every window tracks the OS appearance, so a light/dark flip
-                  // re-resolves the system palette and repaints (#480).
-                  observe_system_appearance(window);
-                  let message = cx.new(|cx| {
-                                      TextareaState::new(window, cx)
+    let opening =
+        cx.open_window(options, move |window, cx| {
+              // Every window tracks the OS appearance, so a light/dark flip
+              // re-resolves the system palette and repaints (#480).
+              observe_system_appearance(window);
+              let message = cx.new(|cx| {
+                                  TextareaState::new(window, cx)
                         .placeholder(knot_core::l10n::t("git_panel.commit_placeholder"))
                         .auto_grow(4, 16)
-                                  });
-                  let view = cx.new(|cx| {
-                                   let subscription =
+                              });
+              let view = cx.new(|cx| {
+                               let subscription =
                         cx.subscribe_in(&message,
                                         window,
                                         |view: &mut CommitWindow, _, event, window, cx| {
@@ -138,18 +139,19 @@ pub(crate) fn open_commit_window(on_commit: impl Fn(String, CommitOutcome, &mut 
                                                 _ => {}
                                             }
                                         });
-                                   message.update(cx, |state, cx| state.focus(window, cx));
-                                   CommitWindow { message,
-                                                  on_commit: Box::new(on_commit),
-                                                  pending: None,
-                                                  error: None,
-                                                  _subscription: subscription }
-                               });
-                  // `Root` is what gives the window the theme's text colour and
-                  // UI font; without it both fall back to
-                  // GPUI's defaults.
-                  cx.new(|cx| Root::new(view, window, cx))
-              });
+                               message.update(cx, |state, cx| state.focus(window, cx));
+                               CommitWindow { message,
+                                              on_commit: Box::new(on_commit),
+                                              pending: None,
+                                              error: None,
+                                              _subscription: subscription }
+                           });
+              // `Root` is what gives the window the theme's text colour and
+              // UI font; without it both fall back to
+              // GPUI's defaults.
+              cx.new(|cx| Root::new(view, window, cx))
+          });
+    crate::window_registry::open_unregistered("commit", opening, cx);
 }
 
 impl Render for CommitWindow {

@@ -24,6 +24,7 @@ use uuid::Uuid;
 use crate::app_bootstrap::OpenImport;
 use crate::import_window::ImportWindow;
 use crate::import_window::register_import_action;
+use crate::tests::support::opened;
 
 /// A root view with no content of its own: these assertions count windows,
 /// they do not read a rendered frame.
@@ -38,17 +39,16 @@ impl Render for Blank {
 /// The active window the menu dispatches through, plus the registered
 /// handler.
 fn app_with_one_window(cx: &mut TestAppContext) -> AnyWindowHandle {
-    cx.update(|cx| {
-          gpui_kit::init(cx);
-          crate::settings_global::install(knot_core::Settings::default(), cx);
-          register_import_action(Arc::new(Mutex::new(knot_agents::AgentStore::new())), cx);
-          let window = cx.open_window(WindowOptions::default(), |window, cx| {
-                             let view = cx.new(|_| Blank);
-                             cx.new(|cx| Root::new(view, window, cx))
-                         })
-                         .expect("failed to open the test window");
-          window.into()
-      })
+    opened(cx.update(|cx| {
+                 gpui_kit::init(cx);
+                 crate::settings_global::install(knot_core::Settings::default(), cx);
+                 register_import_action(Arc::new(Mutex::new(knot_agents::AgentStore::new())), cx);
+                 cx.open_window(WindowOptions::default(), |window, cx| {
+                       let view = cx.new(|_| Blank);
+                       cx.new(|cx| Root::new(view, window, cx))
+                   })
+             }),
+           cx).into()
 }
 
 fn window_count(cx: &mut TestAppContext) -> usize {

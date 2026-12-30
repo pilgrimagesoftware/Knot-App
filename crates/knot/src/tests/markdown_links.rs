@@ -24,6 +24,8 @@ use gpui_kit::point;
 use gpui_kit::px;
 
 use crate::markdown_view::{MarkdownStyle, markdown_view_for};
+use crate::tests::support::Slot;
+use crate::tests::support::opened;
 
 struct LinkProbe {
     state: Entity<TextViewState>,
@@ -44,21 +46,21 @@ impl Render for LinkProbe {
 /// notification list is private to gpui-kit.
 #[gpui_kit::test]
 fn a_file_link_is_not_handed_to_the_system(cx: &mut TestAppContext) {
-    let mut state = None;
-    let window = cx.update(|cx| {
+    let state = Slot::new();
+    let state_slot = state.clone();
+    let window = opened(cx.update(|cx| {
                        gpui_kit::init(cx);
-                       cx.open_window(WindowOptions::default(), |window, cx| {
+                       cx.open_window(WindowOptions::default(), move |window, cx| {
                              let text = cx.new(|cx| {
                                               TextViewState::markdown("[full log](file:///tmp/knot-link-policy-test.command)",
                                                                       cx)
                                           });
-                             state = Some(text.clone());
+                             state_slot.set(text.clone());
                              let view = cx.new(|_| LinkProbe { state: text });
                              cx.new(|cx| Root::new(view, window, cx))
                          })
-                         .expect("the probe window should open")
-                   });
-    let state = state.expect("the probe built its state");
+                   }), cx);
+    let state = state.take();
     let mut cx = VisualTestContext::from_window(window.into(), cx);
     cx.run_until_parked();
 

@@ -11,7 +11,7 @@ jobs:
   prepare:
     uses: pilgrimagesoftware/github-actions/.github/workflows/rust-prepare-release.yaml@81ec97e9cfea91553587c0fe3839d11b0e00050c # master
     with:
-      project-number: 5
+      project-number: 11
       base-branch: main
       reviewer: paulyhedral
       release-label: release

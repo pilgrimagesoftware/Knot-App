@@ -19,8 +19,6 @@ pub(crate) use composer::PANEL_INPUT_ROWS_EXPANDED;
 pub(crate) use composer::PanelInput;
 pub(crate) use composer::PanelInputState;
 #[cfg(test)]
-pub(crate) use composer::enter_sends;
-#[cfg(test)]
 pub(crate) use composer::new_panel_input;
 #[cfg(test)]
 pub(crate) use composer::panel_input_max_rows;

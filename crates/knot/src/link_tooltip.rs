@@ -13,6 +13,7 @@ use gpui_kit::AnyView;
 use gpui_kit::App;
 use gpui_kit::AppContext;
 use gpui_kit::Context;
+use gpui_kit::Empty;
 use gpui_kit::InteractiveElement;
 use gpui_kit::IntoElement;
 use gpui_kit::ParentElement;
@@ -60,7 +61,13 @@ impl Render for LinkLabel {
 
 /// The label for a link to `url`. gpui-kit calls this while it lays the link
 /// out, so the window's line height is that of the link's text.
+///
+/// A footnote's link gets an empty one: it stays in the text, at an address
+/// gpui-kit makes up.
 pub(crate) fn link_label(url: &SharedString, window: &mut Window, cx: &mut App) -> AnyView {
+    if url.starts_with("#fn-") || url.starts_with("#fnref-") {
+        return cx.new(|_| Empty).into();
+    }
     let text = tooltip_text(url);
     let line_height = window.line_height();
     cx.new(|_| LinkLabel { text, line_height }).into()
