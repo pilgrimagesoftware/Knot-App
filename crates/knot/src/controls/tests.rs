@@ -1,4 +1,4 @@
-//! Who a keystroke answers for in a destructive confirmation.
+//! Who a keystroke answers for in a confirmation.
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -12,13 +12,16 @@ use gpui_kit::VisualTestContext;
 use gpui_kit::WindowOptions;
 use gpui_kit::component::Root;
 use gpui_kit::component::WindowExt;
+use gpui_kit::component::dialog::AlertDialog;
 
 use super::ConfirmDestructive;
 use crate::tests::support::opened;
 
-/// Opens the dialog, presses each of `keys`, and reports whether it was
-/// confirmed and whether it is still open.
-fn answered_by(keys: &[&'static str], cx: &mut TestAppContext) -> (bool, bool) {
+/// Opens a dialog with the buttons `buttons` gives it, presses each of `keys`,
+/// and reports whether it was confirmed and whether it is still open.
+fn answered_by(buttons: fn(AlertDialog) -> AlertDialog, keys: &[&'static str],
+               cx: &mut TestAppContext)
+               -> (bool, bool) {
     let window = opened(cx.update(|cx| {
                               gpui_kit::init(cx);
                               cx.open_window(WindowOptions::default(), |window, cx| {
@@ -33,12 +36,10 @@ fn answered_by(keys: &[&'static str], cx: &mut TestAppContext) -> (bool, bool) {
     window.update(|window, cx| {
               window.open_alert_dialog(cx, move |alert, _, _| {
                         let on_ok = Rc::clone(&on_ok);
-                        alert.title("Delete it?")
-                             .confirm_destructive()
-                             .on_ok(move |_, _, _| {
-                                 on_ok.set(true);
-                                 true
-                             })
+                        buttons(alert.title("Delete it?")).on_ok(move |_, _, _| {
+                                                              on_ok.set(true);
+                                                              true
+                                                          })
                     });
           });
     window.run_until_parked();
@@ -54,11 +55,20 @@ fn answered_by(keys: &[&'static str], cx: &mut TestAppContext) -> (bool, bool) {
 
 #[gpui_kit::test]
 fn enter_cancels(cx: &mut TestAppContext) {
-    assert_eq!(answered_by(&["enter"], cx), (false, false));
+    assert_eq!(answered_by(AlertDialog::confirm_destructive, &["enter"], cx),
+               (false, false));
 }
 
 /// The keyboard still reaches OK: it is the next stop after Cancel.
 #[gpui_kit::test]
 fn tab_then_enter_confirms(cx: &mut TestAppContext) {
-    assert_eq!(answered_by(&["tab", "enter"], cx), (true, false));
+    assert_eq!(answered_by(AlertDialog::confirm_destructive, &["tab", "enter"], cx),
+               (true, false));
+}
+
+/// The milder confirmations use gpui-kit's own `confirm`, which focuses OK.
+#[gpui_kit::test]
+fn enter_confirms_an_ordinary_confirmation(cx: &mut TestAppContext) {
+    assert_eq!(answered_by(AlertDialog::confirm, &["enter"], cx),
+               (true, false));
 }

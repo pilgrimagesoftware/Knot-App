@@ -73,7 +73,9 @@ Enter presses that are newlines, and `submit_on_enter` is no longer used.
 - 1.2 gives Enter in an alert dialog to the focused button, where 0.12 always
   confirmed. The focus starts on OK unless its variant says otherwise. Knot's
   destructive confirmations go through `controls::ConfirmDestructive`, which
-  puts it on Cancel, so Enter now cancels them.
+  puts it on Cancel, so Enter now cancels them. The milder ones (clear source
+  folder, revoke trust, remove a listed pull request or a library location)
+  keep the kit's `confirm`, where Enter still confirms.
 - `App::open_window` returns a task. `window_registry` keeps requests made
   while a window is opening, so a single-instance window still opens once.
 - Deleting or force-pushing either branch breaks CI. Keep the 0.7 and 0.12

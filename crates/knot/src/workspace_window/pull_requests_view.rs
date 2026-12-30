@@ -16,7 +16,6 @@ use knot_forge::GhRunner;
 use uuid::Uuid;
 
 use super::WorkspaceWindow;
-use crate::controls::ConfirmDestructive;
 use crate::pull_request_filter::{PullRequestGroup, PullRequestRow};
 use crate::pull_request_groups;
 use crate::pull_request_state::{self, PullRequestCounts};
@@ -230,7 +229,7 @@ impl WorkspaceWindow {
                   let agent_ids = agent_ids.clone();
                   alert.title(knot_core::l10n::t("pull_requests.remove_title"))
                        .description(body.clone())
-                       .confirm_destructive()
+                       .confirm()
                        .on_ok(move |_, _, app| {
                            entity.update(app, |view, cx| {
                                      view.remove_pull_requests(&[(agent_ids.clone(), url.clone())],

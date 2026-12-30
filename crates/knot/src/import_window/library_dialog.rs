@@ -43,7 +43,6 @@ use uuid::Uuid;
 
 use super::library::LocationRef;
 use super::window::ImportWindow;
-use crate::controls::ConfirmDestructive;
 
 /// Which kind the add dialog's form currently offers a field for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -180,7 +179,7 @@ impl ImportWindow {
                   alert.title(knot_core::l10n::t("import.library_remove_title"))
                        .description(knot_core::l10n::t_with("import.library_remove_body",
                                                             &[("name", &name)]))
-                       .confirm_destructive()
+                       .confirm()
                        .on_ok(move |_, window, app| {
                            import_window.update(app, |view, cx| {
                                             view.remove_selected_location(window, cx);

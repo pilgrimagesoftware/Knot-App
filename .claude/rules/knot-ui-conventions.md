@@ -42,6 +42,8 @@ and dialogs; follow them for any new pane, dialog, or window in `crates/knot`.
   before applying (delete persona, restore defaults, delete workspace, etc).
   Build it with `.confirm_destructive()` (`controls::ConfirmDestructive`), not
   gpui-kit's `.confirm()`: that one focuses OK, so a stray Enter deletes.
+  Plain `.confirm()` is for removals that are easy to redo (clear source
+  folder, revoke trust, remove a listed pull request or library location).
 - Opening a window: `App::open_window` returns a task and the window exists
   only later. Go through `window_registry` (`activate_or_open` for a
   single-instance window, `open_unregistered` otherwise). Dropping the task
