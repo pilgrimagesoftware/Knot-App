@@ -192,6 +192,25 @@ fn a_queued_prompt_keeps_it_awake(cx: &mut TestAppContext) {
     assert!(fixture.activated());
 }
 
+/// #589: the user held it and walked away from the reply they were reading.
+#[gpui_kit::test]
+fn a_hold_keeps_it_awake(cx: &mut TestAppContext) {
+    for action in [IdleAction::Deactivate, IdleAction::Reset] {
+        let mut fixture = fixture(IdlePolicy::Custom(rule(30, action)), cx);
+        let token = fixture.restart_token();
+        let start = SystemTime::now();
+        fixture.store.lock().set_held(fixture.agent, true);
+
+        fixture.check(start);
+        fixture.check(start + mins(60));
+
+        assert!(fixture.activated(), "{action:?}");
+        assert_eq!(fixture.restart_token(), token, "{action:?}");
+        fixture.window.update(|window, _| window.remove_window());
+        fixture.window.run_until_parked();
+    }
+}
+
 #[gpui_kit::test]
 fn an_unanswered_brief_keeps_it_awake(cx: &mut TestAppContext) {
     let mut fixture = fixture(IdlePolicy::Custom(rule(30, IdleAction::Reset)), cx);

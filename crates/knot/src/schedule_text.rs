@@ -74,6 +74,7 @@ pub(crate) const fn missed_key(absence: Absence) -> &'static str {
 /// The catalog entry for a run skipped for `reason`.
 pub(crate) fn skip_key(reason: SkipReason) -> &'static str {
     match reason {
+        SkipReason::Held => "agent.schedule_skipped_held",
         SkipReason::TurnInProgress => "agent.schedule_skipped_turn",
         SkipReason::PermissionPending => "agent.schedule_skipped_permission",
         SkipReason::QuestionPending => "agent.schedule_skipped_question",

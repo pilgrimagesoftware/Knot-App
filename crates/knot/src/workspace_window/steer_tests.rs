@@ -213,6 +213,30 @@ fn a_prompt_handed_back_waits_at_the_head(cx: &mut TestAppContext) {
                vec![("also the tests".into(), false, false)]);
 }
 
+/// #589: a steered prompt is the user's answer once the agent has taken it;
+/// one handed back has not reached it, so the hold stays.
+#[gpui_kit::test]
+fn a_delivered_steer_ends_a_hold(cx: &mut TestAppContext) {
+    for (outcome, held) in [("injected", false), ("promptRequired", true)] {
+        let fixture = queued_behind_a_turn(true, outcome, cx);
+        let agent = fixture.agent;
+        cx.update(|cx| fixture.view.update(cx, |view, _| view.hold_agent(agent)));
+
+        assert!(fixture.steer(cx));
+
+        assert_eq!(cx.update(|cx| fixture.view.read(cx).is_held(agent)),
+                   held,
+                   "{outcome}");
+        cx.update(|cx| {
+              for window in cx.windows() {
+                  let closed = window.update(cx, |_, window, _| window.remove_window());
+                  assert!(closed.is_ok());
+              }
+          });
+        cx.run_until_parked();
+    }
+}
+
 /// An agent that did not advertise steering is offered nothing to steer
 /// with, and nothing is sent.
 #[gpui_kit::test]

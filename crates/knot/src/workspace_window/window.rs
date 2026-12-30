@@ -120,6 +120,8 @@ pub(crate) struct WorkspaceWindow {
     /// state written where no notify can reach - the MCP server's thread -
     /// still repaints it (#17). Per window: every window polls the one store.
     pub(super) drawn_store_revision:             u64,
+    /// How many messages wait on the user's holds, as last drawn (#589).
+    pub(super) drawn_held_messages:              usize,
     /// Agents the repaint poll has already started because they were
     /// activated without a session (#316, #320) - so one that cannot start
     /// is not retried every tick. See `activation`.

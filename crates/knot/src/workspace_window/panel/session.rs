@@ -320,26 +320,27 @@ impl WorkspaceWindow {
             else {
                 return;
             };
-            workspace
-                .agent_ids
-                .iter()
-                .filter_map(|id| store.agent(*id))
-                .filter_map(|agent| {
-                    let latest = messages.latest_unread_id(agent.id);
-                    let check = app_state::NudgeCheck {
-                        agent_type: &agent.agent_type,
-                        mcp_enabled: true,
-                        latest_message: latest,
-                        last_nudged: self.nudged_messages.get(&agent.id).copied(),
-                        // An agent waiting on a fresh-context restart reads
-                        // its task after it, not before (#331).
-                        idle: agent.state == knot_agents::AgentState::Idle
-                              && !agent.awaits_fresh_context(),
-                    };
-                    app_state::inbox_prompt_message_id(check)
-                        .map(|message_id| (agent.id, message_id))
-                })
-                .collect::<Vec<_>>()
+            workspace.agent_ids
+                     .iter()
+                     .filter_map(|id| store.agent(*id))
+                     .filter_map(|agent| {
+                         // An agent waiting on a fresh-context restart reads
+                         // its task after it, not before (#331).
+                         let idle = agent.state == knot_agents::AgentState::Idle
+                                    && !agent.awaits_fresh_context();
+                         let last_nudged = self.nudged_messages.get(&agent.id).copied();
+                         let check =
+                             app_state::NudgeCheck { agent_type: &agent.agent_type,
+                                                     mcp_enabled: true,
+                                                     latest_message:
+                                                         messages.latest_unread_id(agent.id),
+                                                     last_nudged,
+                                                     idle,
+                                                     held: agent.held };
+                         let message_id = app_state::inbox_prompt_message_id(check)?;
+                         Some((agent.id, message_id))
+                     })
+                     .collect::<Vec<_>>()
         };
         for (id, message_id) in candidates {
             if self.send_inbox_nudge(id) {

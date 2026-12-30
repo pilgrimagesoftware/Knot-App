@@ -19,6 +19,9 @@
 //! wait on each other for good (#618). The restart reopens the brief, so the
 //! new conversation has it. An agent in error is not held at all: it
 //! cannot answer, and the restart is what recovers it (#625).
+//!
+//! An agent the user is holding is not restarted until they release it
+//! (#589).
 
 use std::time::SystemTime;
 
@@ -27,8 +30,10 @@ use knot_agents::{Agent, AgentState};
 use uuid::Uuid;
 
 use super::idle::{AgentIdle, idle_start};
+use super::prompt_queue::PromptOrigin;
 use super::{WorkspaceWindow, workspace_agent_ids};
 use crate::consts::FRESH_CONTEXT_REPLY_GRACE;
+use crate::panel_session::PanelSessionSlot;
 
 impl WorkspaceWindow {
     /// Restarts, without their conversations, this workspace's agents that
@@ -41,7 +46,7 @@ impl WorkspaceWindow {
     pub(super) fn restart_for_fresh_context_at(&mut self, now: SystemTime,
                                                cx: &mut Context<Self>)
                                                -> bool {
-        let ids = {
+        let mut ids = {
             // The free function, under this one lock: the method takes the
             // store lock itself, and `parking_lot` locks are not reentrant.
             let store = self.store.lock();
@@ -64,18 +69,56 @@ impl WorkspaceWindow {
                                                           })
                                                           .collect::<Vec<Uuid>>()
         };
+        // After the locks: this takes the session's.
+        ids.retain(|id| !self.user_prompt_under_way(*id));
         if ids.is_empty() {
             return false;
         }
         self.restart_agents(&ids, false, cx);
         true
     }
+
+    /// Whether `id` has a turn running, or a prompt of the user's waiting
+    /// for one, that the store does not show yet: it learns of a turn a
+    /// channel later, so an agent the user has just answered still reads
+    /// Idle, and the restart would discard their answer (#589).
+    ///
+    /// Only what a session will still get to counts. A failed prompt waits
+    /// for the user, and a session that ended or never connected sends
+    /// nothing: waiting on those would hold the task for good (#625).
+    fn user_prompt_under_way(&self, id: Uuid) -> bool {
+        let turn_active = match self.panel_sessions.get(&id).map(|slot| slot.lock()) {
+            Some(slot) => match &*slot {
+                PanelSessionSlot::Connecting(_) => false,
+                PanelSessionSlot::Ready(handle) => {
+                    let state = handle.state();
+                    let state = state.lock();
+                    if state.ended.is_some() {
+                        return false;
+                    }
+                    state.turn_active
+                }
+                PanelSessionSlot::Failed(_) | PanelSessionSlot::Retired => return false,
+            },
+            None => return false,
+        };
+        turn_active
+        || self.panel_prompt_queues.get(&id).is_some_and(|queue| {
+                                                queue.iter().any(|prompt| {
+                                                                prompt.origin == PromptOrigin::User
+                                                                && !prompt.failed
+                                                            })
+                                            })
+    }
 }
 
 /// Whether `agent` asked for a fresh conversation and has no turn under way
-/// that a restart would cut short.
+/// that a restart would cut short, and is not held: the user is reading the
+/// conversation the restart would replace (#589).
 pub(super) fn ready_for_fresh_context(agent: &Agent) -> bool {
-    agent.awaits_fresh_context() && !matches!(agent.state, AgentState::Running | AgentState::Input)
+    agent.awaits_fresh_context()
+    && !agent.held
+    && !matches!(agent.state, AgentState::Running | AgentState::Input)
 }
 
 /// Whether a reply `agent` owes holds its fresh-context restart: a brief it

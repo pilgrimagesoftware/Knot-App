@@ -84,8 +84,15 @@ impl WorkspaceWindow {
     /// fallback in [`Self::deliver_prompt`] types without pressing Return,
     /// which suits a broadcast the user may want to edit but left an
     /// Autopilot reply sitting unsent at the prompt.
+    ///
+    /// Dropped, with a notice, while the user holds `id`: it answers for
+    /// them, and holding says they mean to answer themselves (#589).
     pub(in crate::workspace_window) fn deliver_autopilot_reply(&mut self, id: Uuid, text: &str)
                                                                -> bool {
+        if self.is_held(id) {
+            self.autopilot_notice(id, "autopilot.notice.held");
+            return false;
+        }
         self.autopilot_notice(id, "autopilot.notice.replied");
         if self.deliver_panel_prompt(id, text.to_string(), PromptOrigin::Autopilot) {
             return true;
@@ -169,6 +176,8 @@ impl WorkspaceWindow {
                         let view = view.clone();
                         move |_window: &mut gpui_kit::Window, app: &mut gpui_kit::App| {
                             view.update(app, |view, cx| {
+                                // The user's own answer, so it ends a hold.
+                                view.release_agent(id);
                                 view.deliver_autopilot_reply(id, "yes, continue");
                                 cx.notify();
                             });

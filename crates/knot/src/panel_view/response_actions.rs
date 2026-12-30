@@ -60,8 +60,8 @@ pub(super) struct ResponseActions {
     pub(super) reveal_on_hover: bool,
 }
 
-/// A finalized response's action bar: copy, reply, pin, scroll to the user
-/// message that prompted it, and scroll to the top of the conversation.
+/// A finalized response's action bar: copy, reply, pin, hold, scroll to the
+/// user message that prompted it, and scroll to the top of the conversation.
 ///
 /// On an earlier response the bar appears only while the response is
 /// hovered, as a prompt's copy control does. It is `Visibility::Hidden`, not
@@ -117,6 +117,9 @@ pub(super) fn render_response_actions(actions: ResponseActions, list: &ListState
                                        index,
                                        pinned,
                                        callbacks.on_toggle_pin.clone()))
+        .children(callbacks.hold
+                           .as_ref()
+                           .map(|control| super::hold::hold_button(index, control)))
         .children(user_index.map(|user_index| {
             Button::new(("panel-scroll-to-user", index as u64))
                 .icon(IconName::ArrowUp)

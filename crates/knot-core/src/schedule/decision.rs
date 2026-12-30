@@ -55,6 +55,8 @@ impl Clock {
 /// discard.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SkipReason {
+    /// The user is holding it while they read its conversation (#589).
+    Held,
     TurnInProgress,
     PermissionPending,
     /// A question card is waiting for an answer (#430).

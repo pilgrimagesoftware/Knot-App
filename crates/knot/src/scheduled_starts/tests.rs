@@ -178,6 +178,19 @@ fn an_agent_owing_a_reply_is_skipped_not_started(cx: &mut TestAppContext) {
             "a skipped run is handled, so it does not start later");
 }
 
+/// #589: a hold outlives its window, so a run with none open is skipped too.
+#[gpui_kit::test]
+fn a_held_agent_is_skipped_with_no_window_open(cx: &mut TestAppContext) {
+    let fixture = fixture(true, cx);
+    fixture.store.lock().set_held(fixture.agent, true);
+
+    fixture.tick(&la(9, 0), cx);
+
+    assert!(!fixture.activated());
+    assert_eq!(fixture.outcome(cx),
+               Some(ScheduleOutcome::Skipped(la(9, 0).timestamp(), SkipReason::Held)));
+}
+
 #[gpui_kit::test]
 fn a_run_past_the_grace_period_is_missed_and_opens_nothing(cx: &mut TestAppContext) {
     let fixture = fixture(true, cx);

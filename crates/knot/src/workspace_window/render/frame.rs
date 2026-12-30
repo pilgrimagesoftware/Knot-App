@@ -59,6 +59,7 @@ impl WorkspaceWindow {
                                       is_shell: agent.is_shell(),
                                       is_companion: agent.is_companion,
                                       is_locked: agent.locked,
+                                      is_held: agent.held,
                                       autopilot: agent.autopilot_applies(autopilot_enabled),
                                       header_title: agent.header_title().to_string(),
                                       persona_name,
