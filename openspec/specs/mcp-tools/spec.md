@@ -174,9 +174,17 @@ the agent attributed to the caller and return the new agent id.
 close the target only if the caller created it; otherwise it SHALL fail with a
 message stating the caller may only close agents it created.
 
+A held target SHALL NOT be closed; see `agent-hold`.
+
 #### Scenario: Cannot close a user-created agent
 
 - **WHEN** an agent calls `close-agent` targeting an agent it did not create
+- **THEN** the call fails and nothing is closed
+
+#### Scenario: Cannot close a held agent
+
+- **WHEN** an agent calls `close-agent` targeting an agent it created that the
+  user is holding
 - **THEN** the call fails and nothing is closed
 
 ### Requirement: create-worktree
@@ -527,6 +535,10 @@ result and unread, whatever options it is called with, and SHALL return a
 once the assignee ends its turn (#627). Other messages SHALL be returned as
 usual. Any restart into a new conversation SHALL release the task.
 
+While the assignee is held (`agent-hold`) the restart SHALL wait, and the hold's
+own rules for `check-messages` SHALL apply instead of the two above on other
+messages and the `notice`.
+
 #### Scenario: An idle assignee starts fresh
 
 - **WHEN** a `resetContext` task is dispatched to an idle agent
@@ -555,6 +567,13 @@ usual. Any restart into a new conversation SHALL release the task.
 
 - **WHEN** a task without `resetContext` is dispatched
 - **THEN** the assignee is not restarted
+
+#### Scenario: A held assignee
+
+- **WHEN** a `resetContext` task is dispatched to an idle agent the user is
+  holding
+- **THEN** it is restarted only after the hold ends, and then nudged to read
+  the task
 
 ### Requirement: A reset does not cut work short
 

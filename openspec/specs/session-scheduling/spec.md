@@ -76,6 +76,9 @@ Each skip SHALL be logged, and a skip for a turn in progress or for recent
 activity SHALL be noted in the agent's conversation. The next occurrence is
 unaffected.
 
+A run SHALL also be skipped, and recorded as skipped because the agent is
+held, while the user is holding it (`agent-hold`).
+
 #### Scenario: Busy at run time
 
 - **WHEN** a run comes due while the agent is working
@@ -112,6 +115,12 @@ unaffected.
 - **WHEN** a run comes due while the agent's question card is pending
 - **THEN** the run is skipped and recorded as skipped because a question is
   waiting for an answer, and the card stays as it was
+
+#### Scenario: A held agent
+
+- **WHEN** a run comes due for an idle agent the user is holding
+- **THEN** the run is skipped, its row says the agent was held, and the
+  conversation stays
 
 ### Requirement: Missed runs run at most once, and only when recent
 
@@ -186,6 +195,8 @@ pending question card, no unanswered message it holds, and no running
 background process its latest turn started. Typing, sending, or scrolling in
 its conversation or terminal SHALL restart the idle period.
 
+A held agent (`agent-hold`) SHALL NOT count as idle.
+
 #### Scenario: Scrolling back counts as activity
 
 - **WHEN** the user scrolls an agent's conversation 25 minutes into a
@@ -204,6 +215,12 @@ its conversation or terminal SHALL restart the idle period.
 - **WHEN** an agent's turn has ended but a test run it started is still
   running
 - **THEN** the agent is not idle until that process ends
+
+#### Scenario: A hold keeps it awake
+
+- **WHEN** the user holds an agent and leaves it for longer than its idle
+  period
+- **THEN** it is neither deactivated nor reset
 
 ### Requirement: An idle reset does not run the startup prompt
 
