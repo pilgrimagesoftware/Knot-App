@@ -145,5 +145,5 @@ pub(crate) const PIN_FLASH_DURATION: Duration = Duration::from_millis(1400);
 pub(crate) const MCP_CONFIRM_EXPIRY_POLL_INTERVAL: Duration = Duration::from_millis(500);
 
 /// How long Allow stays disabled in an MCP confirmation after its dialog
-/// comes to the front. Deny works at once.
+/// comes to the front of the active window. Deny works at once.
 pub(crate) const MCP_CONFIRM_ALLOW_DELAY: Duration = Duration::from_millis(500);

@@ -396,6 +396,26 @@ fn allow_waits_again_after_another_dialog(cx: &mut TestAppContext) {
     assert_eq!(answered.try_recv(), Ok(true));
 }
 
+/// The delay runs only while the window is active.
+#[gpui_kit::test]
+fn allow_waits_for_the_window_to_be_active(cx: &mut TestAppContext) {
+    let (mut fixture, _queue, mut answered) = queued(cx);
+    fixture.window.deactivate_window();
+    assert!(shown(&mut fixture));
+    wait(&mut fixture, MCP_CONFIRM_ALLOW_DELAY * 2);
+    let allow = allow_bounds(&mut fixture).expect("Allow is drawn").center();
+
+    fixture.window.update(|window, _| window.activate_window());
+    fixture.window.run_until_parked();
+    assert!(fixture.window.update(|window, _| window.is_window_active()));
+    click(&mut fixture, allow);
+    assert_eq!(answered.try_recv(), Err(TryRecvError::Empty));
+
+    wait(&mut fixture, MCP_CONFIRM_ALLOW_DELAY);
+    click(&mut fixture, allow);
+    assert_eq!(answered.try_recv(), Ok(true));
+}
+
 /// However each dialog closes, the next request in line follows it; one that
 /// expired while waiting is passed over.
 #[gpui_kit::test]

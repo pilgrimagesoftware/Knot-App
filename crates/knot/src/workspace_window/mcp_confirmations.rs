@@ -38,7 +38,8 @@ type Slot = Arc<Mutex<Option<PendingConfirmation>>>;
 pub(in crate::workspace_window) type ShownConfirmation = Weak<Mutex<Option<PendingConfirmation>>>;
 
 /// When a dialog's Allow can be clicked: once the dialog has been drawn in
-/// front of every other for [`MCP_CONFIRM_ALLOW_DELAY`].
+/// front of every other, in the active window, for
+/// [`MCP_CONFIRM_ALLOW_DELAY`].
 #[derive(Default)]
 struct AllowDelay {
     dialog:      Cell<Option<DialogId>>,
@@ -75,9 +76,11 @@ impl AllowDelay {
                .is_some_and(|since| now.duration_since(since) >= MCP_CONFIRM_ALLOW_DELAY)
     }
 
+    /// Whether the dialog is the top one of the active window. gpui redraws a
+    /// window when it is activated or deactivated, so `draw` sees each change.
     fn in_front(&self, window: &mut gpui_kit::Window, cx: &mut gpui_kit::App) -> bool {
         let dialog = self.dialog.get();
-        dialog.is_some() && window.active_dialog(cx) == dialog
+        window.is_window_active() && dialog.is_some() && window.active_dialog(cx) == dialog
     }
 }
 
