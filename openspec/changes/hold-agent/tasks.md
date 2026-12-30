@@ -27,45 +27,50 @@
 - [x] 2.6 Tests: `close-agent` on a held agent removes neither it nor its
       companions, and works after release; a caller that did not create it
       still gets the permission message
+- [x] 2.7 The registry ranks a held agent with the busy ones, for
+      `describe-agents` and for `dispatch-task`'s pick by capability
+- [x] 2.8 Tests: the ranking held and released; a task by capability goes to
+      a free agent; one naming a held agent, or that only it can do, is
+      delivered and waits
 
 ## 3. Window
 
-- [ ] 3.1 Hold: set the flag, withdraw queued nudges and forget them, stop
+- [x] 3.1 Hold: set the flag, withdraw queued nudges and forget them, stop
       following output
-- [ ] 3.2 Release by the user; release when a user prompt is handed over, by
+- [x] 3.2 Release by the user; release when a user prompt is handed over, by
       direct send, queue or steer
-- [ ] 3.3 `NudgeCheck` gains `held`; no nudge while it is set
-- [ ] 3.4 The fresh-context restart waits while held, and while a turn is
+- [x] 3.3 `NudgeCheck` gains `held`; no nudge while it is set
+- [x] 3.4 The fresh-context restart waits while held, and while a turn is
       active or a user prompt is queued
-- [ ] 3.5 `SkipReason::Held` from `scheduled_run_blocker`, which also keeps
+- [x] 3.5 `SkipReason::Held` from `scheduled_run_blocker`, which also keeps
       the idle policy away
-- [ ] 3.6 Autopilot's reply is dropped, with a notice, while held
+- [x] 3.6 Autopilot's reply is dropped, with a notice, while held
 
 ## 4. View
 
-- [ ] 4.1 Hold and Release button in the response action bar
-- [ ] 4.2 The strip above the composer: waiting count, pending restart,
+- [x] 4.1 Hold and Release button in the response action bar
+- [x] 4.2 The strip above the composer: waiting count, pending restart,
       Release
-- [ ] 4.3 Sidebar "Held" line, and the compact sidebar's tooltip
-- [ ] 4.4 `en.yml` keys for every new string
+- [x] 4.3 Sidebar "Held" line, and the compact sidebar's tooltip
+- [x] 4.4 `en.yml` keys for every new string
 
 ## 5. Window tests
 
-- [ ] 5.1 Held: no nudge for a new message, nor for one already queued
-- [ ] 5.2 Release: exactly one nudge
-- [ ] 5.3 Submit: the user's prompt goes before the nudge, for an idle agent
+- [x] 5.1 Held: no nudge for a new message, nor for one already queued
+- [x] 5.2 Release: exactly one nudge
+- [x] 5.3 Submit: the user's prompt goes before the nudge, for an idle agent
       and for one in a turn with a nudge already queued
-- [ ] 5.4 A queued prompt that is deleted leaves the agent held
-- [ ] 5.5 The restart waits while held, happens after release, and does not
+- [x] 5.4 A queued prompt that is deleted leaves the agent held
+- [x] 5.5 The restart waits while held, happens after release, and does not
       cut off the user's prompt while the store still says Idle
-- [ ] 5.6 A scheduled start is skipped and an idle reset does not happen
+- [x] 5.6 A scheduled start is skipped and an idle reset does not happen
       while held
-- [ ] 5.7 An Autopilot reply is not sent while held
-- [ ] 5.8 The button and the strip's Release are reached with Tab and pressed
+- [x] 5.7 An Autopilot reply is not sent while held
+- [x] 5.8 The button and the strip's Release are reached with Tab and pressed
       from the keyboard
 
 ## 6. Docs
 
-- [ ] 6.1 `docs/site/latest/agents.md`: holding an agent
-- [ ] 6.2 `docs/site/latest/coordination.md`: what a sender and a held agent
+- [x] 6.1 `docs/site/latest/agents.md`: holding an agent
+- [x] 6.2 `docs/site/latest/coordination.md`: what a sender and a held agent
       see

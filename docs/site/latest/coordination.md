@@ -65,7 +65,7 @@ If an agent's adapter stops sending its credential, its calls to Knot's tools ar
 | Tool | Purpose |
 | --- | --- |
 | `send-message` | Send one message to one agent in the caller's workspace. |
-| `check-messages` | Read the caller's unread messages, marking them read unless a non-destructive read is requested. `includeRead: true` lists read messages too, and `since` (an RFC 3339 time) limits the list to messages sent at or after it. A `notice` in the result means a `resetContext` task is waiting for the caller to end its turn. |
+| `check-messages` | Read the caller's unread messages, marking them read unless a non-destructive read is requested. `includeRead: true` lists read messages too, and `since` (an RFC 3339 time) limits the list to messages sent at or after it. A `notice` in the result means a `resetContext` task is waiting for the caller to end its turn, or the user is holding the caller. |
 | `broadcast-message` | Send one message to every eligible agent in the caller's workspace; returns the count created. |
 
 ### Agents and worktrees
@@ -73,7 +73,7 @@ If an agent's adapter stops sending its credential, its calls to Knot's tools ar
 | Tool | Purpose |
 | --- | --- |
 | `create-agent` | Create an agent from explicit fields, or deploy a bench template; the new agent is attributed to the caller. |
-| `close-agent` | Close an agent, allowed only for an agent the caller created. |
+| `close-agent` | Close an agent, allowed only for an agent the caller created, and not while the user is holding it. |
 | `create-worktree` | Create a worktree on a new branch and return its path; `path` puts it where the project says worktrees go. |
 
 Two kinds of call wait for you to confirm a dialog that names the agent asking, the command and the folder: `create-agent` for a shell agent that runs a command, and a worktree (from `create-worktree`, or `create-agent` with `createWorktree: true`) placed outside the repository's parent folder. **Deny**, closing the dialog, or no answer within two minutes fails the call and creates nothing. A dialog still open when the two minutes run out says the request expired, and **Allow** no longer does anything. Control, bidirectional and zero-width characters in the command or folder are shown written out (for example `\u{202e}`), never obeyed; the repository trust banner shows git settings the same way. A plain shell, and a worktree beside its repository, go ahead without asking.
@@ -149,6 +149,8 @@ Routing is workspace-scoped: a recipient outside the sender's workspace is treat
 
 A locked agent is shut out of agent messaging. A direct send to it fails with "Recipient is locked and cannot receive messages", so the message never starts it; broadcast skips it; and `dispatch-task` passes over it when matching by capability, or fails when it is the named assignee. A locked agent's own sends fail with "Locked agents cannot send messages", and its broadcasts reach no one. `list-agents` and `describe-agents` report `locked` for each agent.
 
+A held agent is one whose conversation the user is reading ([Holding an agent]({{ '/latest/agents/' | relative_url }}#holding-an-agent)). Unlike a locked one it still receives messages: a send succeeds, the message stays unread, and the agent is prompted to read it once the user replies or releases it. Until then its `check-messages` lists no unread message and returns a `notice` telling it to end its turn, and `close-agent` on it fails with a message saying to try again later. `list-agents` and `describe-agents` report `held`, so check it before treating an idle agent with unread work as stuck.
+
 A new message is unread. `check-messages` returns the caller's unread messages and, by default, marks them read; the caller can request a non-destructive read that leaves the flags alone. Unread queries report whether anything is unread and the most recent unread message id. Cleanup caps stored read messages at 100, dropping the oldest read messages and never an unread one.
 
 `check-messages` with `includeRead: true` also lists messages already read, each marked `read: true`, and `since` (an RFC 3339 time, in the form each message's `timestamp` is given) limits the list to messages sent at or after it. A check marks read only the messages it returned, so one that `since` left out stays unread.
@@ -161,7 +163,7 @@ When a message is stored and the recipient is idle, Knot delivers a short "check
 
 Every agent and bench template carries a one-line description, a set of capability tags, and a cost tier of `low`, `medium`, or `high`, defaulting to `medium`. Tags are opaque: matched by case-insensitive equality, never parsed, and never restricted to a fixed list. Each entry also reports derived fields the caller does not set: the tools reachable by its agent type, and its status, which for a live agent is the automatic state, the agent-set status text, and the registered flag, and for a template is `template`.
 
-`describe-agents` answers a capability query with the entries carrying every requested tag, ranked so the cheapest agent able to start soonest comes first: idle live agents, then live agents in any other state, then deployable templates; within each group by ascending cost tier, then name. The ordering is a recommendation, not an assignment. A tag no entry carries returns an empty list rather than an error.
+`describe-agents` answers a capability query with the entries carrying every requested tag, ranked so the cheapest agent able to start soonest comes first: idle live agents, then live agents that are working or held by the user, then deployable templates; within each group by ascending cost tier, then name. The ordering is a recommendation, not an assignment. A tag no entry carries returns an empty list rather than an error.
 
 An orchestrating agent learns its team by querying the registry rather than from stored text that names teammates, so adding, retagging, removing, or re-pricing an agent changes the next query's answer with no edit elsewhere.
 

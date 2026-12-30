@@ -18,8 +18,9 @@ the task asking for the restart was sent instead of from a turn ending. An agent
 restart the user asks for SHALL NOT wait.
 
 Such a restart SHALL also wait while the agent is held (`agent-hold`), whatever
-its state and however long it has been idle, and while its session has a turn
-in progress or an undelivered prompt from the user that has not failed.
+its state and however long it has been idle, and while its live session has a
+turn in progress or an undelivered prompt from the user that has not failed. A
+session that ended or failed to connect SHALL NOT keep it waiting.
 
 #### Scenario: The reset waits for the reply
 

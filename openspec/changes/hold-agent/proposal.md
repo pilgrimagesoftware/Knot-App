@@ -26,6 +26,8 @@ pick up your work", from a button beside Copy, Reply and Pin.
 - A held agent shows a "Held" line on its sidebar row and a strip above its
   composer with a Release button. `list-agents` reports `held`, so an
   orchestrator can tell a held agent from a stuck one.
+- `describe-agents`, and `dispatch-task` when it picks an assignee by
+  capability, rank a held agent with the busy ones rather than the idle ones.
 
 ## Decisions
 
@@ -41,7 +43,8 @@ reasoning and the alternatives.
 
 ## Impact
 
-- `knot-agents`: a runtime `held` flag on `Agent`, never saved.
+- `knot-agents`: a runtime `held` flag on `Agent`, never saved. The registry
+  ranks a held agent with the busy ones.
 - `knot-messaging`, `knot-mcp-tools`: `check-messages` withholding and notice;
   `close-agent` refuses a held target;
   `held` in `list-agents` and `describe-agents`.
@@ -49,7 +52,7 @@ reasoning and the alternatives.
 - `knot`: the button, the strip, the sidebar line, and the checks in the
   nudge, restart, schedule, idle and Autopilot paths.
 - Specs: ADDED `agent-hold`. MODIFIED `mcp-messaging`, `mcp-tools`,
-  `agent-lifecycle`, `session-scheduling`.
+  `agent-lifecycle`, `agent-registry`, `session-scheduling`.
 - Docs: `docs/site/latest/agents.md`, `docs/site/latest/coordination.md`.
 - No new dependency and no `unsafe`.
 

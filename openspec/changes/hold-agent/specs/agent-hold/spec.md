@@ -104,13 +104,21 @@ and an answer to a permission request or a question card SHALL NOT end a hold.
 ### Requirement: Autopilot does not answer for a held agent
 
 While an agent is held, a reply Autopilot wrote for the user SHALL NOT be sent
-or queued, and the conversation SHALL note that it was not sent.
+or queued, and the conversation SHALL note that it was not sent. A reply the
+user chooses in Autopilot's dialog is the user's own: it SHALL end the hold and
+be sent.
 
 #### Scenario: A reply lands during a hold
 
 - **WHEN** Autopilot classifies a turn as one to continue and its agent is
   held
 - **THEN** no prompt is sent, then or after release, and a notice says so
+
+#### Scenario: The user continues from the dialog
+
+- **WHEN** the user chooses Yes, Continue in Autopilot's dialog for a held
+  agent
+- **THEN** the hold ends and the reply is sent
 
 ### Requirement: Another agent cannot close a held agent
 

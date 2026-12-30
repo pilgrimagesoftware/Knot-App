@@ -73,8 +73,10 @@ Release by prompt needs one more check. `ready_for_fresh_context` reads the
 agent's state from the store, and the activity tracker writes that a moment
 after the prompt is sent. A tick in between sees an idle agent and would
 restart it over the user's answer. The restart therefore also waits while the
-panel session has a turn active or a user prompt queued. A failed queued
-prompt does not count, or it would hold the restart until someone noticed it.
+panel session has a turn active or a user prompt queued. Only what the session
+will still get to counts: a failed prompt waits for the user, and a session
+that ended or never connected sends nothing. Waiting on those would hold the
+task for good, which is #625 again.
 
 Once the answer's turn ends, the restart goes ahead and replaces the
 conversation, as `resetContext` asks. A user who wants to read that reply too
@@ -105,9 +107,22 @@ up two more.
 - **Autopilot** (decision 3): a reply it wrote for the user is dropped while
   the agent is held, and the conversation notes that. Queueing it is worse: it
   would arrive after the user's own answer, as a second and possibly opposite
-  one. Classification still runs, so the agent is still marked as awaiting
-  input.
+  one. Classification still runs, so a reply that needs the user still marks
+  the agent as awaiting input and still opens the dialog. **Yes, Continue** in
+  that dialog is the user's own answer, so it releases the hold and is sent.
 - **Startup prompt**: goes only to a new session, which is never held.
+
+## Ranking a held agent
+
+`describe-agents` lists the cheapest agent able to start soonest first, and
+`dispatch-task` takes the first of those for a task assigned by capability. A
+held agent is Idle in the store but starts nothing until the user releases it,
+so ranked as idle it would take tasks a free agent could do now. It ranks with
+the working agents instead.
+
+It is not skipped, as a locked agent is: messages to it are accepted. If it is
+the only match, or the task names it, it gets the task, which waits for the
+release.
 
 ## Decision 4: `close-agent` on a held agent
 
@@ -157,7 +172,8 @@ conversation stays on screen and the agent stays held.
 By the user, and so not blocked: Restart and Restart All, Deactivate and
 Deactivate All with their new-session variants, Remove and Close All, Bench,
 Move to Workspace, an edit that restarts the agent, deleting the workspace,
-and quitting. Each ends the hold.
+and quitting. Each ends the hold. Closing the window does not: the agent stays
+in the store, held, and its scheduled starts are still skipped.
 
 ## Where the user sees and ends it
 
