@@ -30,7 +30,9 @@ use std::ops::Range;
 use gpui_kit::App;
 use gpui_kit::Context;
 use gpui_kit::Entity;
+use gpui_kit::Task;
 use gpui_kit::Window;
+use gpui_kit::WindowHandle;
 use gpui_kit::component::Root;
 use uuid::Uuid;
 
@@ -165,6 +167,14 @@ impl WorkspaceWindow {
             }
         };
         let opening = open_prompt_inputs_sheet(request, on_open, on_close, cx);
+        self.track_sheet_opening(id, opening, cx);
+    }
+
+    /// Records `opening` as `id`'s sheet until it is built, and forgets it if
+    /// it fails, so the next choice can open one.
+    fn track_sheet_opening(&mut self, id: Uuid,
+                           opening: Task<gpui_kit::Result<WindowHandle<Root>>>,
+                           cx: &mut Context<Self>) {
         let task = cx.spawn(async move |view, cx| {
                          if let Err(error) = opening.await {
                              eprintln!("failed to open the prompt inputs window: {error}");

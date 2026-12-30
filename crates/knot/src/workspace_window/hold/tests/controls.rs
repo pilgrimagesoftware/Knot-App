@@ -1,8 +1,11 @@
 //! The response's hold control and the strip above the composer.
 
+use std::cell::Cell;
+use std::rc::Rc;
+
 use gpui_kit::TestAppContext;
 
-use super::fixture;
+use super::{Fixture, fixture};
 
 /// The response's control holds, the strip appears and releases.
 #[gpui_kit::test]
@@ -37,9 +40,43 @@ fn both_controls_work_from_the_keyboard(cx: &mut TestAppContext) {
     }
 }
 
-/// Messages arrive off the main thread; the strip's count follows them.
+/// A message arrives on the MCP server's thread, with nothing to notify from:
+/// the poll has to redraw the strip counting it, and only once.
 #[gpui_kit::test]
-fn a_message_for_a_held_agent_repaints_once(cx: &mut TestAppContext) {
+fn the_poll_redraws_the_strip_for_a_message_that_arrives(cx: &mut TestAppContext) {
+    let mut fixture = fixture(cx);
+    fixture.window
+           .update(|_, cx| cx.set_global(crate::menu_bar::MenuBarState::default()));
+    fixture.hold();
+    let redraws = Rc::new(Cell::new(0));
+    let counted = Rc::clone(&redraws);
+    let view = fixture.view.clone();
+    let _observing =
+        fixture.window
+               .update(|_, cx| cx.observe(&view, move |_, _| counted.set(counted.get() + 1)));
+    let tick = |fixture: &mut Fixture| {
+        redraws.set(0);
+        fixture.window
+               .executor()
+               .advance_clock(crate::consts::REPAINT_POLL_INTERVAL);
+        fixture.window.run_until_parked();
+        redraws.get()
+    };
+    // What the hold itself and opening the window left to draw.
+    for _ in 0..3 {
+        tick(&mut fixture);
+    }
+    assert_eq!(tick(&mut fixture), 0, "nothing changed, so nothing redraws");
+
+    fixture.receive("during the hold");
+
+    assert_eq!(tick(&mut fixture), 1);
+    assert_eq!(tick(&mut fixture), 0, "once");
+}
+
+/// What the poll asks: whether the count waiting on holds has changed.
+#[gpui_kit::test]
+fn only_a_message_to_a_held_agent_changes_the_waiting_count(cx: &mut TestAppContext) {
     let mut fixture = fixture(cx);
     fixture.receive("before the hold");
     assert!(!fixture.update(|view, _| view.held_messages_changed()));

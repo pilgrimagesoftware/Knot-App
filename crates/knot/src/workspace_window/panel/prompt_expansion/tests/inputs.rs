@@ -8,6 +8,7 @@ use std::ops::Range;
 
 use gpui_kit::AnyWindowHandle;
 use gpui_kit::Focusable;
+use gpui_kit::Task;
 use gpui_kit::TestAppContext;
 
 use super::Fixture;
@@ -199,6 +200,23 @@ fn deactivating_the_agent_closes_its_sheet(cx: &mut TestAppContext) {
 
     assert!(!fixture.is_open(sheet));
     assert_eq!(fixture.composer(), "");
+}
+
+/// A sheet that could not open is forgotten, so the next choice opens one
+/// rather than waiting for it.
+#[gpui_kit::test]
+fn a_failed_open_lets_the_next_choice_open_a_sheet(cx: &mut TestAppContext) {
+    let mut fixture = window_with_prompt(cx, QUEST);
+    let agent = fixture.agent;
+    fixture.view.update(&mut fixture.window, |view, cx| {
+                    let failed = std::io::Error::other("no window");
+                    view.track_sheet_opening(agent, Task::ready(Err(failed.into())), cx);
+                });
+    fixture.window.run_until_parked();
+
+    fixture.choose();
+
+    assert!(fixture.sheet().is_some());
 }
 
 /// "Closing the workspace window closes its sheets".
