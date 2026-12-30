@@ -293,6 +293,7 @@ impl WorkspaceWindow {
                     panel_finds: BTreeMap::new(),
                     panel_questions: BTreeMap::new(),
                     window_handle: window.window_handle(),
+                    mcp_confirmation: std::sync::Weak::new(),
                     titled_as: workspace_name.clone(),
                     panel_pending_context: BTreeMap::new(),
                     panel_composer_styling: BTreeMap::new(),
