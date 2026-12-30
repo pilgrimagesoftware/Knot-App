@@ -202,6 +202,28 @@ fn deactivating_the_agent_closes_its_sheet(cx: &mut TestAppContext) {
     assert_eq!(fixture.composer(), "");
 }
 
+/// Removed after its sheet is requested and before it is built, the agent
+/// leaves no sheet behind: it would have no composer to insert into.
+#[gpui_kit::test]
+fn removing_the_agent_closes_a_sheet_still_opening(cx: &mut TestAppContext) {
+    let mut fixture = window_with_prompt(cx, QUEST);
+    let before = fixture.open_windows();
+    let (agent, prompt, input) = (fixture.agent, fixture.prompt, fixture.input.clone());
+
+    fixture.view
+           .update_in(&mut fixture.window, |view, window, cx| {
+               view.expand_library_prompt(agent, prompt, 0..0, &input, window, cx);
+               assert!(matches!(view.prompt_inputs_sheets.get(&agent),
+                                Some(SheetWindow::Opening { .. })),
+                       "still opening, or this tests nothing");
+               view.remove_agent_unpersisted(agent);
+           });
+    fixture.tick();
+
+    assert_eq!(fixture.open_windows(), before);
+    assert_eq!(fixture.sheet(), None);
+}
+
 /// A sheet that could not open is forgotten, so the next choice opens one
 /// rather than waiting for it.
 #[gpui_kit::test]

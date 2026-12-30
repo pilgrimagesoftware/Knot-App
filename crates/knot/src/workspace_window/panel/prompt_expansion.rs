@@ -153,16 +153,21 @@ impl WorkspaceWindow {
                 return;
             };
             // The sheet closes, inserting nothing, when the workspace window
-            // goes. An agent torn down while it is open closes it through
+            // goes. An agent torn down before then closes it through
             // `close_orphaned_prompt_inputs_sheets`.
             let closes = window.observe_release(&owner, cx, |_, window, _| window.remove_window());
             sheet.update(cx, |sheet, _| sheet.keep(closes));
             // Recorded as the window is built, so a teardown always finds
-            // either the pending open or the window.
+            // either the pending open or the window. No entry means the
+            // teardown came first: the poll closes the sheet.
             if let Some(handle) = window.window_handle().downcast::<Root>() {
                 owner.update(cx, |view, _| {
-                         view.prompt_inputs_sheets
-                             .insert(id, SheetWindow::Open(handle));
+                         if let Some(entry) = view.prompt_inputs_sheets.get_mut(&id) {
+                             *entry = SheetWindow::Open(handle);
+                         }
+                         else {
+                             view.orphaned_prompt_inputs_sheets.push(handle);
+                         }
                      });
             }
         };

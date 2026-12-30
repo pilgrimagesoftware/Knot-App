@@ -86,7 +86,8 @@ pub(in crate::workspace_window) struct PromptInputsSheet {
 
 /// A composer's inputs sheet, from the request for it.
 pub(in crate::workspace_window) enum SheetWindow {
-    /// Requested, not open yet. Dropping the task cancels the open.
+    /// Requested, not open yet. Dropping the task does not stop the window
+    /// opening: gpui has already queued that ahead of it.
     Opening {
         _task: Task<()>,
     },
@@ -95,7 +96,8 @@ pub(in crate::workspace_window) enum SheetWindow {
 
 /// Opens the sheet for `request`. `on_open` runs with the sheet as its window
 /// is built; `on_close` runs exactly once, when the sheet closes for any
-/// reason. Dropping the returned task before then opens nothing.
+/// reason. Dropping the returned task before then does
+/// not stop it.
 pub(in crate::workspace_window) fn open_prompt_inputs_sheet(
     request: SheetRequest,
     on_open: impl FnOnce(&Entity<PromptInputsSheet>, &mut Window, &mut App) + 'static,
