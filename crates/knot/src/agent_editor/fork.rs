@@ -60,6 +60,7 @@ impl AgentPrefill {
                                  awaiting_reason: _,
                                  session_limit: _,
                                  fresh_context_requested: _,
+                                 held: _,
                                  status_text: _,
                                  working_dir: _,
                                  is_registered: _,

@@ -197,6 +197,7 @@ fn test_agent(name: &str, registered: bool) -> Agent {
             status_text:             String::new(),
             working_dir:             None,
             fresh_context_requested: None,
+            held:                    false,
             is_registered:           registered,
             is_pending_start:        false,
             terminal_title:          String::new(),

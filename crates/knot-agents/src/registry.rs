@@ -33,6 +33,9 @@ pub enum RegistryStatus {
         /// Shut out of agent messaging (#310): listed, so a caller knows why
         /// a message to it fails, but never a task's assignee.
         locked:        bool,
+        /// Held by the user, who is reading its conversation (#589): a
+        /// message to it is accepted and waits until they release it.
+        held:          bool,
     },
     Template,
 }
@@ -44,6 +47,12 @@ impl RegistryStatus {
     /// never locked.
     pub fn is_locked(&self) -> bool {
         matches!(self, Self::Live { locked: true, .. })
+    }
+
+    /// Whether this is a live agent the user is holding; a template never is.
+    #[must_use]
+    pub fn is_held(&self) -> bool {
+        matches!(self, Self::Live { held: true, .. })
     }
 
     pub fn is_idle_agent(&self) -> bool {
@@ -178,7 +187,8 @@ impl<'a> RegistryView<'a> {
                                                              status_text:   agent.status_text
                                                                                  .clone(),
                                                              is_registered: agent.is_registered,
-                                                             locked:        agent.locked, }, }
+                                                             locked:        agent.locked,
+                                                             held:          agent.held, }, }
     }
 
     fn entry_for_bench(&self, bench: &BenchAgent) -> RegistryEntry {

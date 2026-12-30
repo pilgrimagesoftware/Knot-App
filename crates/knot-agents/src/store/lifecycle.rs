@@ -44,6 +44,7 @@ impl AgentStore {
                             awaiting_reason: None,
                             session_limit: None,
                             fresh_context_requested: None,
+                            held: false,
                             status_text: String::new(),
                             working_dir: None,
                             is_registered: false,
@@ -200,16 +201,18 @@ impl AgentStore {
         for companion_id in self.companions(id) {
             deactivated.extend(self.deactivate(companion_id));
         }
-        let mut moved_home = false;
+        let mut changed = false;
         if let Some(agent) = self.agent_mut(id) {
             agent.activated = false;
             // Its next session starts in its folder, so its git is read
             // from there again (#25): a deactivated agent is no longer in
             // the worktree it reported.
-            moved_home = agent.working_dir.take().is_some();
+            changed = agent.working_dir.take().is_some();
+            // The conversation the user was reading is over (#589).
+            changed |= std::mem::take(&mut agent.held);
             deactivated.push(id);
         }
-        if moved_home {
+        if changed {
             self.revise();
         }
         deactivated
@@ -224,6 +227,11 @@ impl AgentStore {
         agent.terminal_title = String::new();
         // A restarted agent starts in its folder, wherever it had moved.
         agent.working_dir = None;
+        // Knot restarts no held agent by itself, so this restart is the
+        // user's and ends their hold (#589).
+        if std::mem::take(&mut agent.held) {
+            self.revise();
+        }
         Ok(())
     }
 
