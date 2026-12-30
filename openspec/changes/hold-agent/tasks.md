@@ -74,3 +74,14 @@
 - [x] 6.1 `docs/site/latest/agents.md`: holding an agent
 - [x] 6.2 `docs/site/latest/coordination.md`: what a sender and a held agent
       see
+
+## 7. Review round 1
+
+- [x] 7.1 A message withheld from the turn its nudge started is nudged again
+      after release
+- [x] 7.2 Holding withdraws a queued Autopilot reply, with the notice
+- [x] 7.3 The restart does not wait for a prompt behind a usage limit or a
+      failed one, and keeps the queue
+- [x] 7.4 "Yes, Continue" releases and sends, tested
+- [x] 7.5 A hold survives a reopened window only if the conversation resumed
+- [x] 7.6 A broadcast ends each recipient's hold: spec, docs, test

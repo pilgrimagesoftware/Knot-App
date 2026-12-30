@@ -380,12 +380,14 @@ While an agent is held:
 A turn already running goes on; use Stop to end it.
 
 Your next prompt ends the hold and goes ahead of the waiting messages. If the agent is mid-turn, the
-hold lasts until your prompt is delivered. To let it carry on without a reply, click **Release** in
+hold lasts until your prompt is delivered. A broadcast counts as your prompt to every agent it
+reaches. To let it carry on without a reply, click **Release** in
 the strip or the same button on a response. `!` commands and answers to permission requests or
 question cards do not end a hold.
 
 The sidebar marks a held agent **Held**. A hold never expires by itself, but restarting or
-deactivating the agent, or quitting Knot, ends it.
+deactivating the agent, or quitting Knot, ends it. Closing the window keeps it, as long as the
+conversation can be resumed when you open the window again.
 
 ### Recalling a prompt
 

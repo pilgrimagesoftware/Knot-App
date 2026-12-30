@@ -42,9 +42,14 @@ there never overrides them. It is not in `SavedAgent`.
 
 The prompt queue is first in, first out, so a nudge already waiting in it
 would go ahead of the user's answer. Holding therefore withdraws queued nudges
-(`prompt_queue::drop_nudges`) and forgets that they were sent
-(`nudged_messages`), so the poll nudges once after release. A nudge the agent
-already received is not forgotten: it had its one nudge.
+(`prompt_queue::drop_nudges`), and Autopilot replies with them (decision 3).
+
+Holding also forgets which message the agent was last nudged about
+(`nudged_messages`), whether or not a nudge was still queued. An agent nudged
+about a message and then held may never see it: `check-messages` withholds it
+from the very turn the nudge started. If the release sent nothing, that
+message would wait until another arrived, although the hold notice promises a
+prompt. If the agent did read it, nothing is unread and no nudge is due.
 
 The hold ends when the user's prompt is **handed to the agent**, not when the
 user presses Return. For an idle agent these are the same moment. For one in a
@@ -56,7 +61,8 @@ deleted or recalled from the queue leaves the agent held.
 `deliver_panel_prompt_with`, the queue's `drain_panel_prompt`, and a steer that
 was delivered. All three release through one function, for
 `PromptOrigin::User` only. That origin covers the composer, the dashboard's
-quick prompt, Send prompt to, and checklist and review submissions. A `!`
+quick prompt, Send prompt to, a broadcast (for each agent it reaches), and
+checklist and review submissions. A `!`
 command, a permission answer and a question card's answer are not prompts and
 do not release.
 
@@ -73,10 +79,12 @@ Release by prompt needs one more check. `ready_for_fresh_context` reads the
 agent's state from the store, and the activity tracker writes that a moment
 after the prompt is sent. A tick in between sees an idle agent and would
 restart it over the user's answer. The restart therefore also waits while the
-panel session has a turn active or a user prompt queued. Only what the session
-will still get to counts: a failed prompt waits for the user, and a session
-that ended or never connected sends nothing. Waiting on those would hold the
-task for good, which is #625 again.
+panel session has a turn active or a user prompt queued. Only a prompt the
+queue will still send without the user doing more counts
+(`prompt_queue::sends_a_user_prompt`): not a failed one, one behind a failed
+one, or one a usage limit holds, and nothing in a session that ended or never
+connected. Waiting on those could hold the task for good, which is #625 again.
+The restart keeps the queue, so the user's prompt is not lost.
 
 Once the answer's turn ends, the restart goes ahead and replaces the
 conversation, as `resetContext` asks. A user who wants to read that reply too
@@ -110,7 +118,9 @@ up two more.
   one. Classification still runs, so a reply that needs the user still marks
   the agent as awaiting input and still opens the dialog. **Yes, Continue** in
   that dialog is the user's own answer, so it releases the hold and is sent.
-- **Startup prompt**: goes only to a new session, which is never held.
+- **Startup and registration prompts**: a new conversation is never held. A
+  restart ends the hold, and so does a connection that could not load the
+  conversation (`AgentStore::record_opened_session`), before anything is sent.
 
 ## Ranking a held agent
 
@@ -173,7 +183,9 @@ By the user, and so not blocked: Restart and Restart All, Deactivate and
 Deactivate All with their new-session variants, Remove and Close All, Bench,
 Move to Workspace, an edit that restarts the agent, deleting the workspace,
 and quitting. Each ends the hold. Closing the window does not: the agent stays
-in the store, held, and its scheduled starts are still skipped.
+in the store, held, and its scheduled starts are still skipped. Opening it again
+keeps the hold if the conversation resumes, and ends it if a new one starts,
+since there is nothing left to read.
 
 ## Where the user sees and ends it
 

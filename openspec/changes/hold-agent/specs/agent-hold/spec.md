@@ -10,7 +10,9 @@ to the response it was set from. Holding SHALL stop the panel following new
 output. It SHALL NOT stop a turn that is running.
 
 A hold SHALL be kept in memory only. Restarting or deactivating the agent
-SHALL end it.
+SHALL end it. Closing its window SHALL NOT. When its session is started again,
+the hold SHALL stay if the conversation resumed, and SHALL end before anything
+is sent if a new one started instead.
 
 #### Scenario: Hold from a response
 
@@ -29,13 +31,25 @@ SHALL end it.
 - **WHEN** Knot is restarted while an agent is held
 - **THEN** the agent is not held
 
+#### Scenario: The window is reopened and the conversation resumes
+
+- **WHEN** the window of a held agent is closed and opened again, and its
+  conversation is loaded
+- **THEN** the agent is still held
+
+#### Scenario: The window is reopened on a new conversation
+
+- **WHEN** the same happens and the conversation cannot be loaded
+- **THEN** the agent is not held, and the new session is registered as usual
+
 ### Requirement: A held agent's messages wait
 
 While an agent is held, the system SHALL NOT send it an inbox nudge, and SHALL
 withdraw one still waiting in its prompt queue. Messages to it SHALL be
-accepted and kept unread. When the hold ends with unread messages it has not
-been nudged about, a withdrawn nudge not counting as one, the agent SHALL be
-nudged once, under the usual conditions.
+accepted and kept unread. When the hold ends with unread messages, the
+agent SHALL be nudged once, under the usual conditions, even about one it was
+nudged about before or during the hold: the hold may have withheld that message
+from the turn the nudge started.
 
 #### Scenario: A message arrives during a hold
 
@@ -53,6 +67,17 @@ nudged once, under the usual conditions.
 - **WHEN** the user releases an idle agent that received three messages while
   held
 - **THEN** it is nudged once
+
+#### Scenario: Held during the turn a nudge started
+
+- **WHEN** an agent is nudged about a message, the user holds it before it
+  reads the message, and then releases it
+- **THEN** it is nudged again once it is idle
+
+#### Scenario: Held after reading
+
+- **WHEN** the agent had already read the message when the user held it
+- **THEN** the release sends no nudge
 
 ### Requirement: check-messages during a hold
 
@@ -81,7 +106,8 @@ a task awaiting a fresh conversation, and SHALL NOT promise a restart.
 A hold SHALL end when a prompt the user sent is handed to the agent, whether
 sent directly, taken from the queue, or steered into the running turn. That
 prompt SHALL reach the agent before any inbox nudge. While it waits in the
-queue the agent SHALL stay held. A prompt Knot sends by itself, a `!` command,
+queue the agent SHALL stay held. A broadcast by the user is a prompt from the
+user to each agent it reaches, and SHALL end each one's hold in the same way. A prompt Knot sends by itself, a `!` command,
 and an answer to a permission request or a question card SHALL NOT end a hold.
 
 #### Scenario: Answering an idle agent
@@ -101,10 +127,16 @@ and an answer to a permission request or a question card SHALL NOT end a hold.
 - **WHEN** the user deletes that prompt before it is delivered
 - **THEN** the agent is still held
 
+#### Scenario: A broadcast
+
+- **WHEN** the user broadcasts to all agents while one of them is held and idle
+- **THEN** that agent gets the prompt and is no longer held
+
 ### Requirement: Autopilot does not answer for a held agent
 
 While an agent is held, a reply Autopilot wrote for the user SHALL NOT be sent
-or queued, and the conversation SHALL note that it was not sent. A reply the
+or queued, and one already queued SHALL be withdrawn. The conversation SHALL
+note that it was not sent. A reply the
 user chooses in Autopilot's dialog is the user's own: it SHALL end the hold and
 be sent.
 
@@ -113,6 +145,12 @@ be sent.
 - **WHEN** Autopilot classifies a turn as one to continue and its agent is
   held
 - **THEN** no prompt is sent, then or after release, and a notice says so
+
+#### Scenario: A reply was already queued
+
+- **WHEN** the user holds an agent in a turn whose queue contains an Autopilot
+  reply
+- **THEN** the reply leaves the queue without being sent, and a notice says so
 
 #### Scenario: The user continues from the dialog
 

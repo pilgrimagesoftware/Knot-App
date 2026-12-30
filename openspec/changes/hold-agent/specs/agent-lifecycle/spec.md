@@ -19,8 +19,10 @@ restart the user asks for SHALL NOT wait.
 
 Such a restart SHALL also wait while the agent is held (`agent-hold`), whatever
 its state and however long it has been idle, and while its live session has a
-turn in progress or an undelivered prompt from the user that has not failed. A
-session that ended or failed to connect SHALL NOT keep it waiting.
+turn in progress or a queued prompt from the user that it will still send
+without the user acting. A prompt that failed, one queued behind it, one held
+by a usage limit, and a session that ended or failed to connect SHALL NOT keep
+it waiting. Prompts still queued SHALL stay queued through the restart.
 
 #### Scenario: The reset waits for the reply
 
@@ -68,3 +70,9 @@ session that ended or failed to connect SHALL NOT keep it waiting.
 - **WHEN** a restart is due for a held agent and the user sends it a prompt
 - **THEN** the prompt's turn runs to its end in the same conversation, and the
   restart happens after it
+
+#### Scenario: The user's prompt waits behind a usage limit
+
+- **WHEN** a restart is due for an agent that is not held, and the user's
+  prompt is queued behind a usage limit or a failed prompt
+- **THEN** the restart goes ahead, and the prompt is still queued after it

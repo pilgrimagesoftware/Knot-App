@@ -19,7 +19,9 @@ doing.
 
 A recipient SHALL be nudged at most once per message. A message that has
 already produced a nudge SHALL NOT produce another while it stays unread, so
-an agent that leaves its inbox unread is not prompted on every idle moment.
+an agent that leaves its inbox unread is not prompted on every idle moment. A
+hold is the exception: `check-messages` withholds messages during one, so one
+still unread when it ends SHALL be nudged about once more.
 
 Divergence from the Swift reference: the Swift app idle-gates the nudge for
 direct sends but nudges every broadcast recipient unconditionally. The Rust
@@ -63,6 +65,12 @@ A held agent SHALL NOT be nudged until its hold ends; see `agent-hold`.
 - **WHEN** a recipient is nudged about a message and leaves it unread while
   going idle again
 - **THEN** no further prompt is delivered for that message
+
+#### Scenario: A hold kept the message from the nudged turn
+
+- **WHEN** a recipient is nudged, the user holds it before it reads the
+  message, and then releases it
+- **THEN** it is nudged about that message once more when it is next Idle
 
 #### Scenario: Recipient with no live session
 
