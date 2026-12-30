@@ -379,6 +379,9 @@ pub(crate) struct WorkspaceWindow {
     /// window before replacing the app-wide menu bar - two open workspace
     /// windows must not fight over whose selection the Agents menu shows.
     pub(super) window_handle:                    AnyWindowHandle,
+    /// The MCP confirmation this window is showing. Its dialog owns the
+    /// request, so this stops upgrading once the dialog is gone.
+    pub(super) mcp_confirmation:                 super::mcp_confirmations::ShownConfirmation,
     /// The last name written to this window's OS title, so `render` can skip
     /// a `set_window_title` that would change nothing.
     ///

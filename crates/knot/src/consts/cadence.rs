@@ -143,3 +143,7 @@ pub(crate) const PIN_FLASH_DURATION: Duration = Duration::from_millis(1400);
 /// stopped waiting, so it can say the request expired. The call's timeout is
 /// minutes; half a second is soon enough to read and costs a lock per tick.
 pub(crate) const MCP_CONFIRM_EXPIRY_POLL_INTERVAL: Duration = Duration::from_millis(500);
+
+/// How long Allow stays disabled in an MCP confirmation after its dialog
+/// comes to the front. Deny works at once.
+pub(crate) const MCP_CONFIRM_ALLOW_DELAY: Duration = Duration::from_millis(500);
