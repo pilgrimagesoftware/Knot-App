@@ -9,6 +9,7 @@ use gpui_kit::component::WindowExt;
 use uuid::Uuid;
 
 use super::composer::PanelInputState;
+use crate::controls::ConfirmDestructive;
 use crate::workspace_window::WorkspaceWindow;
 use crate::workspace_window::prompt_queue;
 
@@ -36,7 +37,7 @@ impl WorkspaceWindow {
                   let input = input.clone();
                   alert.title(knot_core::l10n::t("panel.replace_composer_title"))
                        .description(knot_core::l10n::t("panel.replace_composer_body"))
-                       .confirm()
+                       .confirm_destructive()
                        .on_ok(move |_, window, app| {
                            view.update(app, |view, cx| {
                                    view.take_queued_prompt_into(&input, id, prompt_id, window, cx);

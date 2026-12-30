@@ -13,6 +13,7 @@ use gpui_kit::component::tab::{Tab, TabBar};
 use gpui_kit::div;
 
 use crate::adapter_updates::AdapterUpdates;
+use crate::controls::ConfirmDestructive;
 use crate::settings_window::SettingsWindow;
 
 impl SettingsWindow {
@@ -215,7 +216,7 @@ impl SettingsWindow {
                                                     .description(knot_core::l10n::t(
                                                         "settings.coding.clear_source_folder_body",
                                                     ))
-                                                    .confirm()
+                                                    .confirm_destructive()
                                                     .on_ok(move |_, _, app| {
                                                         settings_window.update(app, |view, cx| {
                                                             view.clear_source_folder(cx);

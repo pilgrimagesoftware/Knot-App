@@ -82,6 +82,31 @@ fn enter_denies(cx: &mut TestAppContext) {
     assert_eq!(answered.try_recv(), Ok(false));
 }
 
+/// Tab then Enter is what someone types to pick a lookup entry and send, so
+/// no way of moving the focus may reach Allow either.
+#[gpui_kit::test]
+fn no_keystrokes_allow(cx: &mut TestAppContext) {
+    for keys in [["tab", "enter"],
+                 ["tab", "space"],
+                 ["shift-tab", "enter"],
+                 ["shift-tab", "space"],
+                 ["right", "enter"],
+                 ["down", "space"]]
+    {
+        let (mut fixture, _queue, mut answered) = queued(cx);
+        assert!(shown(&mut fixture), "the dialog opens");
+
+        for key in keys {
+            press(&mut fixture, key);
+            fixture.window.run_until_parked();
+        }
+
+        assert_eq!(answered.try_recv(), Ok(false), "{keys:?}");
+        fixture.window.update(|window, _| window.remove_window());
+        fixture.window.run_until_parked();
+    }
+}
+
 #[gpui_kit::test]
 fn only_a_click_on_allow_answers_yes(cx: &mut TestAppContext) {
     let (mut fixture, _queue, mut answered) = queued(cx);

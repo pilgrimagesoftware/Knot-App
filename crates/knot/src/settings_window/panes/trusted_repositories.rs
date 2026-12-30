@@ -11,6 +11,7 @@ use gpui_kit::base::v_flex;
 use gpui_kit::component::WindowExt;
 use gpui_kit::div;
 
+use crate::controls::ConfirmDestructive;
 use crate::settings_window::SettingsWindow;
 
 impl SettingsWindow {
@@ -39,7 +40,7 @@ impl SettingsWindow {
                                    let path = path.clone();
                                    alert.title(knot_core::l10n::t("repository_trust.revoke"))
                                         .description(question.clone())
-                                        .confirm()
+                                        .confirm_destructive()
                                         .on_ok(move |_, _, app| {
                                             settings_window.update(app, |view, cx| {
                                                                view.revoke_trust(&path, cx);

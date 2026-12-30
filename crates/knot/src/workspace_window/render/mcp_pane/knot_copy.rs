@@ -19,6 +19,7 @@ use gpui_kit::{
 use knot_git::visible;
 use knot_mcp_probe::{ConfigScope, ScopedRemoval, ServerRow};
 
+use crate::controls::ConfirmDestructive;
 use crate::workspace_window::WorkspaceWindow;
 use crate::workspace_window::mcp_panel::rows::KnotRow;
 use crate::workspace_window::mcp_panel::summary::state_label;
@@ -115,7 +116,7 @@ fn confirm_removal(agent_id: uuid::Uuid, copy: &ServerRow, removal: &[ScopedRemo
               let copy = copy.clone();
               alert.title(title.clone())
                    .description(body.clone())
-                   .confirm()
+                   .confirm_destructive()
                    .on_ok(move |_, _, app| {
                        view.update(app, |view, cx| {
                                if view.request_mcp_removal(agent_id, &copy, cx) {

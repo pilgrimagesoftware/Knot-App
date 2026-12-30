@@ -18,6 +18,7 @@ use gpui_kit::{App, AppContext, ClipboardItem, Context, Entity, Subscription, Wi
 use uuid::Uuid;
 
 use super::WorkspaceWindow;
+use crate::controls::ConfirmDestructive;
 use crate::pull_request_filter::{
     self, PullRequestGroup, PullRequestSort, RowCategory, ViewFilter,
 };
@@ -169,7 +170,7 @@ impl WorkspaceWindow {
                   let rows = rows.clone();
                   alert.title(knot_core::l10n::t("pull_requests.bulk_remove_title"))
                        .description(body.clone())
-                       .confirm()
+                       .confirm_destructive()
                        .on_ok(move |_, _, app| {
                            entity.update(app, |view, cx| {
                                      view.remove_pull_requests(&rows, cx);
