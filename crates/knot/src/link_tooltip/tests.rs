@@ -33,8 +33,27 @@ struct LinkProbe {
     /// Draws the paragraph at the bottom of the window, not the top.
     at_bottom: bool,
     font_size: f32,
-    /// Draws the paragraph as a heading.
-    heading:   bool,
+    opening:   Opening,
+}
+
+/// What the paragraph starts with.
+#[derive(Debug, Clone, Copy)]
+enum Opening {
+    Link,
+    /// A link, the paragraph being a heading.
+    HeadingLink,
+    /// A footnote reference.
+    Footnote,
+}
+
+impl Opening {
+    fn markdown(self) -> &'static str {
+        match self {
+            Self::Link => "[the docs](https://example.com/docs) and then some plain words",
+            Self::HeadingLink => "# [the docs](https://example.com/docs) and then some plain words",
+            Self::Footnote => "[^note] and then some plain words\n\n[^note]: The note.",
+        }
+    }
 }
 
 impl Render for LinkProbe {
@@ -53,8 +72,7 @@ impl Render for LinkProbe {
         column.children(self.shown.then(|| {
                   crate::markdown_view::markdown_view(
                 "link-probe",
-                format!("{}[the docs](https://example.com/docs) and then some plain words",
-                        if self.heading { "# " } else { "" }),
+                self.opening.markdown(),
                 "Helvetica".into(),
                 &crate::markdown_view::MarkdownStyle::new(
                     cx.theme(),
@@ -79,7 +97,7 @@ fn window_and_probe(cx: &mut TestAppContext) -> (VisualTestContext, gpui_kit::En
                                     let view = cx.new(|_| LinkProbe { shown:     true,
                                                                       at_bottom: false,
                                                                       font_size: 14.,
-                                                                      heading:   false, });
+                                                                      opening:   Opening::Link, });
                                     probe_slot.set(view.clone());
                                     cx.new(|cx| Root::new(view, window, cx))
                                 })
@@ -126,6 +144,23 @@ fn plain_text_shows_no_url(cx: &mut TestAppContext) {
     assert!(tooltip_shown(&mut cx));
 
     point_at(&mut cx, 250., 10.);
+    assert!(!tooltip_shown(&mut cx));
+}
+
+/// A footnote's number links to its note through an address gpui-kit makes
+/// up, which says nothing to a reader.
+#[gpui_kit::test]
+fn a_footnote_shows_no_address(cx: &mut TestAppContext) {
+    let (mut cx, probe) = window_and_probe(cx);
+    probe.update(&mut cx, |probe, cx| {
+             probe.opening = Opening::Footnote;
+             cx.notify();
+         });
+    cx.run_until_parked();
+
+    point_at(&mut cx, 10., 300.);
+    point_at(&mut cx, 2., 8.);
+
     assert!(!tooltip_shown(&mut cx));
 }
 
@@ -193,14 +228,14 @@ fn dragging_across_a_link_does_not_open_it(cx: &mut TestAppContext) {
 fn the_label_does_not_cover_the_link(cx: &mut TestAppContext) {
     let (mut cx, probe) = window_and_probe(cx);
     let height = f32::from(cx.update(|window, _| window.viewport_size().height));
-    for (font_size, heading, at_bottom, line_height) in [(14., false, false, 22.),
-                                                         (24., false, false, 38.),
-                                                         (24., false, true, 38.),
-                                                         (24., true, false, 58.)]
+    for (font_size, opening, at_bottom, line_height) in [(14., Opening::Link, false, 22.),
+                                                         (24., Opening::Link, false, 38.),
+                                                         (24., Opening::Link, true, 38.),
+                                                         (24., Opening::HeadingLink, false, 58.)]
     {
         probe.update(&mut cx, |probe, cx| {
-                 (probe.font_size, probe.heading, probe.at_bottom) =
-                     (font_size, heading, at_bottom);
+                 (probe.font_size, probe.opening, probe.at_bottom) =
+                     (font_size, opening, at_bottom);
                  cx.notify();
              });
         // Off the link first, so the label is placed afresh.
@@ -216,7 +251,7 @@ fn the_label_does_not_cover_the_link(cx: &mut TestAppContext) {
             label.top() >= px(line_height)
         };
         assert!(clear,
-                "{font_size}px, heading {heading}, at bottom {at_bottom}: {label:?}");
+                "{font_size}px, {opening:?}, at bottom {at_bottom}: {label:?}");
     }
 }
 
