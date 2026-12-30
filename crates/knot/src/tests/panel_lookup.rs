@@ -51,8 +51,7 @@ fn prompt(cx: &mut TestAppContext, value: &str, caret: usize)
                           }),
                         cx);
     let mut cx = VisualTestContext::from_window(window.into(), cx);
-    let input =
-        cx.update(|window, cx| new_panel_input(false, panel_input_max_rows(false), window, cx));
+    let input = cx.update(|window, cx| new_panel_input(panel_input_max_rows(false), window, cx));
     let value = value.to_string();
     input.update_in(&mut cx, |state, window, cx| {
              state.set_value(value, window, cx);

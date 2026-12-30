@@ -42,6 +42,8 @@ pub(crate) mod reply;
 #[cfg(test)]
 mod reply_markdown_tests;
 mod scroll_to_latest;
+#[cfg(test)]
+mod send_key_tests;
 mod session;
 #[cfg(test)]
 pub(super) use mcp_launch::hook_environment;

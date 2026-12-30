@@ -61,8 +61,7 @@ fn composer(cx: &mut TestAppContext, text: &str) -> (VisualTestContext, Entity<P
         opened(cx.update(|cx| {
                      gpui_kit::init(cx);
                      cx.open_window(WindowOptions::default(), move |window, cx| {
-                           let state =
-                               new_panel_input(false, panel_input_max_rows(false), window, cx);
+                           let state = new_panel_input(panel_input_max_rows(false), window, cx);
                            input_slot.set(state.clone());
                            let view = cx.new(|_| Probe { input: state });
                            cx.new(|cx| Root::new(view, window, cx))

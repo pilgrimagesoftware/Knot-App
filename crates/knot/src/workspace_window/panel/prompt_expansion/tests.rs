@@ -52,8 +52,7 @@ fn composer(cx: &mut TestAppContext, value: &str) -> (VisualTestContext, Entity<
                           }),
                         cx);
     let mut cx = VisualTestContext::from_window(window.into(), cx);
-    let input =
-        cx.update(|window, cx| new_panel_input(false, panel_input_max_rows(false), window, cx));
+    let input = cx.update(|window, cx| new_panel_input(panel_input_max_rows(false), window, cx));
     let value = value.to_string();
     let caret = value.len();
     input.update_in(&mut cx, |state, window, cx| {
@@ -167,7 +166,7 @@ fn window_with_prompt(cx: &mut TestAppContext, text: &str) -> Fixture {
     let handle = cx.update(|cx| *cx.windows().first().expect("the workspace window"));
     let mut window = VisualTestContext::from_window(handle, cx);
     let input =
-        window.update(|window, cx| new_panel_input(false, panel_input_max_rows(false), window, cx));
+        window.update(|window, cx| new_panel_input(panel_input_max_rows(false), window, cx));
     Fixture { window,
               view,
               agent,
