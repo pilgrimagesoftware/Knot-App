@@ -36,6 +36,7 @@ pub(super) struct ExpandedAgentRow {
     pub(super) is_shell:       bool,
     pub(super) is_companion:   bool,
     pub(super) is_locked:      bool,
+    pub(super) is_held:        bool,
     pub(super) autopilot:      bool,
     pub(super) header_title:   String,
     pub(super) persona_name:   Option<String>,
@@ -63,6 +64,7 @@ pub(super) fn expanded_agent_row_body(row: ExpandedAgentRow, title_font_name: &s
                            is_shell,
                            is_companion,
                            is_locked,
+                           is_held,
                            autopilot,
                            header_title,
                            persona_name,
@@ -139,6 +141,17 @@ pub(super) fn expanded_agent_row_body(row: ExpandedAgentRow, title_font_name: &s
                                                               title_font_size,
                                                               cx)
                                               }))
+                           // Held by the user (#589): what it is sent
+                           // waits, and an agent held and forgotten
+                           // would otherwise look merely idle.
+                           .children(is_held.then(|| {
+                                                detail_line(gpui_kit::assets::IconName::Hand,
+                                                            knot_core::l10n::t("agent.held"),
+                                                            DetailLineSize::Small,
+                                                            title_font_name.clone(),
+                                                            title_font_size,
+                                                            cx)
+                                            }))
                            // Autopilot reads this agent's replies
                            // and may answer or flag them (#323).
                            .children(autopilot.then(|| {

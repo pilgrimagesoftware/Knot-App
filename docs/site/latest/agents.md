@@ -360,6 +360,35 @@ same button on the message; a pinned prompt keeps its pin button in view.
 Prompts and responses can be pinned; tool calls, `!` command cards and notices cannot. Pins last as
 long as the agent's session: restarting the agent, or Knot, starts with none.
 
+### Holding an agent
+
+To read a reply before the agent moves on, hold it: click the hand button on any of its responses. A
+strip above the composer shows the hold and what is waiting:
+
+```
+Held. Messages wait until you reply or release.  2 messages waiting     [Release]
+```
+
+While an agent is held:
+
+- Messages to it are accepted and stay unread. Knot does not prompt it to check its inbox, and if it
+  is mid-turn and checks anyway, it is told to end its turn.
+- A new conversation asked for by a task waits, a scheduled start is skipped, and the idle timer does
+  not stop or reset the agent.
+- Autopilot does not reply for you, and another agent cannot close it.
+
+A turn already running goes on; use Stop to end it.
+
+Your next prompt ends the hold and goes ahead of the waiting messages. If the agent is mid-turn, the
+hold lasts until your prompt is delivered. A broadcast counts as your prompt to every agent it
+reaches. To let it carry on without a reply, click **Release** in
+the strip or the same button on a response. `!` commands and answers to permission requests or
+question cards do not end a hold.
+
+The sidebar marks a held agent **Held**. A hold never expires by itself, but restarting or
+deactivating the agent, or quitting Knot, ends it. Closing the window keeps it, as long as the
+conversation can be resumed when you open the window again.
+
 ### Recalling a prompt
 
 Sent a prompt with a typo, or with half of what you meant to say? While its turn is running, the

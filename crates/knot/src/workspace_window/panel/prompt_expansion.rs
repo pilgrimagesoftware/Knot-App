@@ -30,7 +30,9 @@ use std::ops::Range;
 use gpui_kit::App;
 use gpui_kit::Context;
 use gpui_kit::Entity;
+use gpui_kit::Task;
 use gpui_kit::Window;
+use gpui_kit::WindowHandle;
 use gpui_kit::component::Root;
 use uuid::Uuid;
 
@@ -151,20 +153,33 @@ impl WorkspaceWindow {
                 return;
             };
             // The sheet closes, inserting nothing, when the workspace window
-            // goes. An agent torn down while it is open closes it through
+            // goes. An agent torn down before then closes it through
             // `close_orphaned_prompt_inputs_sheets`.
             let closes = window.observe_release(&owner, cx, |_, window, _| window.remove_window());
             sheet.update(cx, |sheet, _| sheet.keep(closes));
             // Recorded as the window is built, so a teardown always finds
-            // either the pending open or the window.
+            // either the pending open or the window. No entry means the
+            // teardown came first: the poll closes the sheet.
             if let Some(handle) = window.window_handle().downcast::<Root>() {
                 owner.update(cx, |view, _| {
-                         view.prompt_inputs_sheets
-                             .insert(id, SheetWindow::Open(handle));
+                         if let Some(entry) = view.prompt_inputs_sheets.get_mut(&id) {
+                             *entry = SheetWindow::Open(handle);
+                         }
+                         else {
+                             view.orphaned_prompt_inputs_sheets.push(handle);
+                         }
                      });
             }
         };
         let opening = open_prompt_inputs_sheet(request, on_open, on_close, cx);
+        self.track_sheet_opening(id, opening, cx);
+    }
+
+    /// Records `opening` as `id`'s sheet until it is built, and forgets it if
+    /// it fails, so the next choice can open one.
+    fn track_sheet_opening(&mut self, id: Uuid,
+                           opening: Task<gpui_kit::Result<WindowHandle<Root>>>,
+                           cx: &mut Context<Self>) {
         let task = cx.spawn(async move |view, cx| {
                          if let Err(error) = opening.await {
                              eprintln!("failed to open the prompt inputs window: {error}");

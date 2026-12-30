@@ -6,6 +6,8 @@ use serde_json::json;
 
 use super::*;
 
+mod hold;
+
 fn registered(store: &mut AgentStore, folder: &str) -> uuid::Uuid {
     let id = store.create(folder, CreateOptions::default());
     store.set_registered(id, true);

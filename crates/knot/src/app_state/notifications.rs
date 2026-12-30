@@ -18,6 +18,9 @@ pub(crate) struct NudgeCheck<'a> {
     pub(crate) last_nudged:    Option<Uuid>,
     /// The agent's state is Idle. A nudge must not land mid-work.
     pub(crate) idle:           bool,
+    /// The user is reading its conversation (#589): nothing starts a turn
+    /// in it until they reply or release it.
+    pub(crate) held:           bool,
 }
 
 // The bool form of `inbox_prompt_message_id`, kept because the spec's
@@ -27,8 +30,8 @@ pub(crate) struct NudgeCheck<'a> {
 ///
 /// Every condition here is one the spec names: MCP off means no messaging at
 /// all; a shell agent cannot receive messages; an unread message that has
-/// already been nudged about must not nudge again on the next poll; and a
-/// busy agent is nudged later instead.
+/// already been nudged about must not nudge again on the next poll; a busy
+/// agent is nudged later instead; and a held one once it is released.
 ///
 /// Whether the session can take a prompt *this instant* is deliberately not
 /// a condition. That was checked here and the nudge dropped when it failed,
@@ -51,7 +54,11 @@ pub(crate) fn should_inject_inbox_prompt(check: NudgeCheck<'_>) -> bool {
 /// repaint poll the moment a condition above changes without the caller
 /// changing with it.
 pub(crate) fn inbox_prompt_message_id(check: NudgeCheck<'_>) -> Option<Uuid> {
-    if !(check.mcp_enabled && !knot_core::agent_type::is_shell(check.agent_type) && check.idle) {
+    if !check.mcp_enabled
+       || knot_core::agent_type::is_shell(check.agent_type)
+       || !check.idle
+       || check.held
+    {
         return None;
     }
     check.latest_message

@@ -118,7 +118,8 @@ fn inbox_prompt_requires_new_unread_message_for_non_shell_mcp_agent() {
                              mcp_enabled:    true,
                              latest_message: Some(message),
                              last_nudged:    None,
-                             idle:           true, };
+                             idle:           true,
+                             held:           false, };
 
     assert!(should_inject_inbox_prompt(ready));
     assert!(!should_inject_inbox_prompt(NudgeCheck { last_nudged: Some(message),
@@ -134,6 +135,9 @@ fn inbox_prompt_requires_new_unread_message_for_non_shell_mcp_agent() {
     assert!(!should_inject_inbox_prompt(NudgeCheck { idle: false,
                                                      ..ready }),
             "a working agent is nudged when it next goes idle, not now");
+    assert!(!should_inject_inbox_prompt(NudgeCheck { held: true,
+                                                     ..ready }),
+            "a held agent is nudged once the user releases it");
 }
 
 /// The id carried out is the one the caller must record as nudged, so the
@@ -146,7 +150,8 @@ fn inbox_prompt_message_id_carries_the_message_the_nudge_is_about() {
                              mcp_enabled:    true,
                              latest_message: Some(message),
                              last_nudged:    None,
-                             idle:           true, };
+                             idle:           true,
+                             held:           false, };
 
     assert_eq!(inbox_prompt_message_id(ready), Some(message));
     assert_eq!(inbox_prompt_message_id(NudgeCheck { last_nudged: Some(message),
@@ -189,7 +194,8 @@ fn a_session_busy_right_now_no_longer_suppresses_the_nudge() {
                              mcp_enabled:    true,
                              latest_message: Some(message),
                              last_nudged:    None,
-                             idle:           true, };
+                             idle:           true,
+                             held:           false, };
 
     assert_eq!(inbox_prompt_message_id(check), Some(message));
 }
@@ -204,7 +210,8 @@ fn a_second_message_nudges_again() {
                              mcp_enabled:    true,
                              latest_message: Some(second),
                              last_nudged:    Some(first),
-                             idle:           true, };
+                             idle:           true,
+                             held:           false, };
     assert!(should_inject_inbox_prompt(check));
 }
 

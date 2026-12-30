@@ -143,20 +143,23 @@ fn activity(store: &Arc<Mutex<knot_agents::AgentStore>>,
             messages: &Arc<Mutex<knot_messaging::MessageStore>>, workspace: Uuid, agent: Uuid,
             cx: &mut App)
             -> Activity {
-    match WindowRegistry::workspace_view(WindowKey::Workspace(workspace), cx) {
-        Some(view) => {
-            let view = view.read(cx);
-            Activity { busy:        view.scheduled_run_blocker(agent),
-                       last_active: view.scheduled_run_last_active(agent), }
-        }
-        // No window, no session: only a message it owes a reply to can make
-        // it busy, and nothing has been active.
-        None => {
-            Activity { busy:        owes_a_reply(&store.lock(), &messages.lock(), agent)
-                                        .then_some(SkipReason::OwesReply),
-                       last_active: None, }
-        }
+    if let Some(view) = WindowRegistry::workspace_view(WindowKey::Workspace(workspace), cx) {
+        let view = view.read(cx);
+        return Activity { busy:        view.scheduled_run_blocker(agent),
+                          last_active: view.scheduled_run_last_active(agent), };
     }
+    // No window, no session: only the user's hold, which outlives the window,
+    // or a message it owes a reply to can make it busy, and nothing has been
+    // active.
+    let store = store.lock();
+    let busy = if store.agent(agent).is_some_and(|agent| agent.held) {
+        Some(SkipReason::Held)
+    }
+    else {
+        owes_a_reply(&store, &messages.lock(), agent).then_some(SkipReason::OwesReply)
+    };
+    Activity { busy,
+               last_active: None }
 }
 
 fn record_outcome(agent: Uuid, outcome: ScheduleOutcome, cx: &mut App) {

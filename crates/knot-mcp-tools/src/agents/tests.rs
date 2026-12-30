@@ -8,6 +8,8 @@ use uuid::Uuid;
 
 use super::*;
 
+mod hold;
+
 #[test]
 fn register_agent_returns_roster() {
     let mut store = AgentStore::new();

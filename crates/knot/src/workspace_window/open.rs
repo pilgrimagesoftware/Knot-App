@@ -246,6 +246,7 @@ impl WorkspaceWindow {
                     nudged_messages: BTreeMap::new(),
                     panel_handoffs: BTreeMap::new(),
                     drawn_store_revision: 0,
+                    drawn_held_messages: 0,
                     start_requested: std::collections::BTreeSet::new(),
                     notified_awaiting: BTreeMap::new(),
                     workspace_id,

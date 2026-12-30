@@ -33,28 +33,40 @@ pub enum RegistryStatus {
         /// Shut out of agent messaging (#310): listed, so a caller knows why
         /// a message to it fails, but never a task's assignee.
         locked:        bool,
+        /// Held by the user, who is reading its conversation (#589): a
+        /// message to it is accepted and waits until they release it.
+        held:          bool,
     },
     Template,
 }
 
 impl RegistryStatus {
-    /// Whether this entry is a live agent with nothing in flight - the
-    /// first rank group, since it can start now.
     /// Whether this is a live agent locked against messaging; a template is
     /// never locked.
     pub fn is_locked(&self) -> bool {
         matches!(self, Self::Live { locked: true, .. })
     }
 
+    /// Whether this is a live agent the user is holding; a template never is.
+    #[must_use]
+    pub fn is_held(&self) -> bool {
+        matches!(self, Self::Live { held: true, .. })
+    }
+
+    /// Whether this entry is a live agent that can start now: nothing in
+    /// flight, and not held, since what it is sent waits for the user. The
+    /// first rank group.
     pub fn is_idle_agent(&self) -> bool {
         matches!(self,
                  Self::Live { state: AgentState::Idle,
+                              held: false,
                               .. })
     }
 
     fn rank(&self) -> u8 {
         match self {
             Self::Live { state: AgentState::Idle,
+                         held: false,
                          .. } => 0,
             Self::Live { .. } => 1,
             Self::Template => 2,
@@ -178,7 +190,8 @@ impl<'a> RegistryView<'a> {
                                                              status_text:   agent.status_text
                                                                                  .clone(),
                                                              is_registered: agent.is_registered,
-                                                             locked:        agent.locked, }, }
+                                                             locked:        agent.locked,
+                                                             held:          agent.held, }, }
     }
 
     fn entry_for_bench(&self, bench: &BenchAgent) -> RegistryEntry {

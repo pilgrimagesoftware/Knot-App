@@ -37,6 +37,7 @@ mod git_panel_state;
 mod handoff;
 #[cfg(test)]
 mod handoff_tests;
+mod hold;
 pub(crate) mod idle;
 #[cfg(test)]
 mod inbox_nudge_tests;

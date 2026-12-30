@@ -430,6 +430,7 @@ impl WorkspaceWindow {
                                 .with_reply(on_reply)
                                 .with_pins(Self::pin_toggle(pin_slot))
                                 .with_context_summary(Self::context_summary_toggle(summary_slot))
+                                .with_hold(self.hold_control(id, cx))
                                 .with_recall(Self::recall_control(id, cx))
                                 .with_question(question),
                                 self.key_hints.shown().is_some(),

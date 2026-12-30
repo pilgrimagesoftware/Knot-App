@@ -42,6 +42,9 @@ pub(crate) struct PanelCallbacks {
     pub(crate) on_recall:              RecallCallback,
     /// Opens or closes one context summary, by its index (#610).
     pub(crate) on_toggle_summary:      Rc<dyn Fn(usize)>,
+    /// Holds or releases the agent (#589); `None` where there is no agent to
+    /// hold, and then no control is drawn.
+    pub(crate) hold:                   Option<super::hold::HoldControl>,
     /// The question card's controls, when the window lends them.
     pub(crate) question:               Option<super::question_card::QuestionHooks>,
 }
@@ -64,6 +67,7 @@ impl PanelCallbacks {
                on_toggle_pin:          Rc::new(|_| {}),
                on_recall:              Rc::new(|_, _, _| {}),
                on_toggle_summary:      Rc::new(|_| {}),
+               hold:                   None,
                question:               None, }
     }
 
@@ -113,6 +117,12 @@ impl PanelCallbacks {
                               on_recall: impl Fn(usize, &mut Window, &mut App) + 'static)
                               -> Self {
         self.on_recall = Rc::new(on_recall);
+        self
+    }
+
+    /// Adds the hold control on responses (#589).
+    pub(crate) fn with_hold(mut self, hold: super::hold::HoldControl) -> Self {
+        self.hold = Some(hold);
         self
     }
 

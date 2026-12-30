@@ -12,6 +12,7 @@ fn tooltip(state: AgentState, status: &str) -> CompactTooltip {
                      input_reason:  None,
                      session_limit: None,
                      is_shell:      false,
+                     is_held:       false,
                      status:        status.into(),
                      scheduling:    Vec::new(), }
 }
@@ -54,4 +55,14 @@ fn a_shell_agent_shows_no_state() {
     let mut shell = tooltip(AgentState::Idle, "zsh");
     shell.is_shell = true;
     assert_eq!(compact_tooltip(&shell), "Builder\nzsh");
+}
+
+/// #589: a held agent looks merely idle otherwise.
+#[test]
+fn a_held_agent_says_so() {
+    let mut held = tooltip(AgentState::Idle, "");
+    held.is_held = true;
+    let line = knot_core::l10n::t("agent.held");
+    assert_ne!(line, "agent.held", "the key must resolve");
+    assert_eq!(compact_tooltip(&held).lines().last(), Some(line.as_str()));
 }

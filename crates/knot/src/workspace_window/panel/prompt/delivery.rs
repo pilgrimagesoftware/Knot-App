@@ -183,6 +183,7 @@ impl WorkspaceWindow {
                 .push(QueuedPanelPrompt::new(text, origin).with_draft(draft));
             return true;
         };
+        self.release_for_prompt(id, origin);
         let _runtime_guard = self.runtime.enter();
         self.runtime.spawn(async move {
                         if let Err(error) = session.prompt(&text).await {
@@ -268,14 +269,19 @@ impl WorkspaceWindow {
                    prompt.text.clone(),
                    prompt.origin.follows(reader_at_tail),
                    prompt.draft.clone());
-            let sent = (handle.session(), handle.recorder(), prompt.text.clone(), prompt.id);
+            let sent = (handle.session(),
+                        handle.recorder(),
+                        prompt.text.clone(),
+                        prompt.id,
+                        prompt.origin);
             self.panel_prompts_in_flight.insert(id, prompt);
             Some(sent)
         };
-        let Some((session, recorder, text, prompt_id)) = candidate()
+        let Some((session, recorder, text, prompt_id, origin)) = candidate()
         else {
             return false;
         };
+        self.release_for_prompt(id, origin);
         let results = Arc::clone(&self.panel_prompt_results);
         self.runtime.spawn(async move {
                         let result = session.prompt(&text)

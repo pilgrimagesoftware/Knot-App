@@ -56,6 +56,7 @@ pub fn agent_info(entry: &RegistryEntry) -> AgentInfo {
                 status,
                 is_registered,
                 locked: entry.status.is_locked(),
+                held: entry.status.is_held(),
                 description: entry.description.clone(),
                 capabilities: entry.capabilities.iter().cloned().collect(),
                 tools: entry.tools.clone(),
