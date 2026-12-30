@@ -5,7 +5,7 @@ use std::time::{Duration, SystemTime};
 use knot_agents::{AgentState, AgentStore, CreateOptions};
 use uuid::Uuid;
 
-use super::{held_for_reply, ready_for_fresh_context, reply_overdue};
+use super::{ReplyClock, held_for_reply, ready_for_fresh_context, reply_overdue};
 use crate::consts::FRESH_CONTEXT_REPLY_GRACE;
 
 #[test]
@@ -51,6 +51,13 @@ fn agent(state: AgentState, idle_since: Option<SystemTime>) -> knot_agents::Agen
     agent
 }
 
+/// A clock reading `now` with no request sent and the pane untouched.
+fn untouched(now: SystemTime) -> ReplyClock {
+    ReplyClock { requested_at: None,
+                 last_user_activity: None,
+                 now }
+}
+
 /// #618: the grace is counted from the end of the last turn, inclusive, and
 /// only while idle.
 #[test]
@@ -85,22 +92,20 @@ fn user_activity_restarts_the_grace() {
     let touched = since + FRESH_CONTEXT_REPLY_GRACE - Duration::from_secs(1);
 
     assert!(!reply_overdue(&idle,
-                           None,
-                           Some(touched),
-                           since + FRESH_CONTEXT_REPLY_GRACE));
+                           ReplyClock { last_user_activity: Some(touched),
+                                        ..untouched(since + FRESH_CONTEXT_REPLY_GRACE) }));
     assert!(reply_overdue(&idle,
-                          None,
-                          Some(touched),
-                          touched + FRESH_CONTEXT_REPLY_GRACE));
+                          ReplyClock { last_user_activity: Some(touched),
+                                       ..untouched(touched + FRESH_CONTEXT_REPLY_GRACE) }));
     assert!(reply_overdue(&idle,
-                          None,
-                          Some(since - Duration::from_secs(60)),
-                          since + FRESH_CONTEXT_REPLY_GRACE),
+                          ReplyClock { last_user_activity: Some(since
+                                                                - Duration::from_secs(60)),
+                                       ..untouched(since + FRESH_CONTEXT_REPLY_GRACE) }),
             "activity before the turn ended does not extend it");
 }
 
 fn reply_overdue_untouched(agent: &knot_agents::Agent, now: SystemTime) -> bool {
-    reply_overdue(agent, None, None, now)
+    reply_overdue(agent, untouched(now))
 }
 
 /// #625: an agent in error cannot answer, so an owed reply never holds its
@@ -111,23 +116,19 @@ fn an_owed_reply_holds_every_state_but_error() {
     let since = SystemTime::UNIX_EPOCH + Duration::from_secs(1_000_000);
 
     assert!(!held_for_reply(&agent(AgentState::Error, Some(since)),
-                            None,
-                            None,
-                            since,
+                            untouched(since),
                             || true));
-    assert!(!held_for_reply(&agent(AgentState::Error, None), None, None, since, || {
+    assert!(!held_for_reply(&agent(AgentState::Error, None), untouched(since), || {
                 panic!("an agent in error is not asked whether it owes a reply")
             }));
     for state in [AgentState::Idle, AgentState::Running, AgentState::Input] {
-        assert!(held_for_reply(&agent(state, Some(since)), None, None, since, || true),
+        assert!(held_for_reply(&agent(state, Some(since)), untouched(since), || true),
                 "{state:?}");
-        assert!(!held_for_reply(&agent(state, Some(since)), None, None, since, || false),
+        assert!(!held_for_reply(&agent(state, Some(since)), untouched(since), || false),
                 "{state:?}: nothing owed");
     }
     assert!(!held_for_reply(&agent(AgentState::Idle, Some(since)),
-                            None,
-                            None,
-                            since + FRESH_CONTEXT_REPLY_GRACE,
+                            untouched(since + FRESH_CONTEXT_REPLY_GRACE),
                             || true),
             "idle past the grace (#618)");
 }
@@ -142,11 +143,20 @@ fn with_no_turn_end_the_grace_counts_from_the_request() {
     let second = Duration::from_secs(1);
     let idle = agent(AgentState::Idle, None);
 
-    assert!(!reply_overdue(&idle, Some(asked), None, due - second));
-    assert!(reply_overdue(&idle, Some(asked), None, due));
-    assert!(!reply_overdue(&idle, Some(asked), Some(asked + second), due));
+    assert!(!reply_overdue(&idle,
+                           ReplyClock { requested_at: Some(asked),
+                                        ..untouched(due - second) }));
+    assert!(reply_overdue(&idle,
+                          ReplyClock { requested_at: Some(asked),
+                                       ..untouched(due) }));
+    assert!(!reply_overdue(&idle,
+                           ReplyClock { requested_at: Some(asked),
+                                        last_user_activity: Some(asked + second),
+                                        ..untouched(due) }));
 
     let finished = agent(AgentState::Idle, Some(asked - FRESH_CONTEXT_REPLY_GRACE));
-    assert!(reply_overdue(&finished, Some(asked), None, asked),
+    assert!(reply_overdue(&finished,
+                          ReplyClock { requested_at: Some(asked),
+                                       ..untouched(asked) }),
             "a recorded turn end is what counts");
 }
