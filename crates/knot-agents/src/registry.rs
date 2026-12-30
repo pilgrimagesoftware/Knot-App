@@ -41,8 +41,6 @@ pub enum RegistryStatus {
 }
 
 impl RegistryStatus {
-    /// Whether this entry is a live agent with nothing in flight - the
-    /// first rank group, since it can start now.
     /// Whether this is a live agent locked against messaging; a template is
     /// never locked.
     pub fn is_locked(&self) -> bool {
@@ -55,15 +53,20 @@ impl RegistryStatus {
         matches!(self, Self::Live { held: true, .. })
     }
 
+    /// Whether this entry is a live agent that can start now: nothing in
+    /// flight, and not held, since what it is sent waits for the user. The
+    /// first rank group.
     pub fn is_idle_agent(&self) -> bool {
         matches!(self,
                  Self::Live { state: AgentState::Idle,
+                              held: false,
                               .. })
     }
 
     fn rank(&self) -> u8 {
         match self {
             Self::Live { state: AgentState::Idle,
+                         held: false,
                          .. } => 0,
             Self::Live { .. } => 1,
             Self::Template => 2,

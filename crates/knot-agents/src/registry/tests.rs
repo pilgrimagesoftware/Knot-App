@@ -120,6 +120,29 @@ fn an_idle_expensive_agent_outranks_a_busy_cheap_one() {
     assert_eq!(names(&entries), vec!["costly-but-free", "cheap-but-busy"]);
 }
 
+/// "A held agent ranks with the busy ones" (#589): what it is sent waits for
+/// the user, however cheap and idle it is.
+#[test]
+fn a_held_agent_ranks_with_the_busy_ones() {
+    let mut store = AgentStore::new();
+    let caller = tagged(&mut store, "caller", &[], CostTier::Medium, None);
+    let mut make = |name: &str, cost| tagged(&mut store, name, &["rust"], cost, Some(caller));
+    let held = make("held", CostTier::Medium);
+    let busy = make("busy", CostTier::High);
+    make("free", CostTier::High);
+    store.agent_mut(busy).unwrap().state = AgentState::Running;
+    let query = RegistryQuery::for_capabilities(["rust"].iter().collect());
+
+    store.set_held(held, true);
+    let entries = view(&store, &[]).candidates(caller, &query);
+    assert_eq!(names(&entries), vec!["free", "held", "busy"]);
+    assert!(!entries[1].status.is_idle_agent());
+
+    store.set_held(held, false);
+    let entries = view(&store, &[]).candidates(caller, &query);
+    assert_eq!(names(&entries), vec!["held", "free", "busy"]);
+}
+
 /// A template can always be deployed, but it has to be started first, so it
 /// ranks behind every live agent however cheap it claims to be.
 #[test]
