@@ -6,6 +6,8 @@ use gpui_kit::SharedString;
 use gpui_kit::Window;
 use gpui_kit::component::WindowExt;
 
+use crate::controls::ConfirmDestructive;
+
 /// Asks the user to confirm, and runs `on_confirm` if they do.
 ///
 /// Deferred rather than opened inline because a `PopupMenu` dismisses
@@ -38,7 +40,7 @@ pub(in crate::workspace_window) fn confirm_then_in_window(window: &mut Window, a
                         let on_confirm = on_confirm.clone();
                         alert.title(title.clone())
                              .description(description.clone())
-                             .confirm()
+                             .confirm_destructive()
                              .on_ok(move |_, window, app| {
                                  on_confirm(window, app);
                                  true

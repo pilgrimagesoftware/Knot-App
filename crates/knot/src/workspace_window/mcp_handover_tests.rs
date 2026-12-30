@@ -66,18 +66,19 @@ fn opening_the_workspace_removes_a_leftover_handover_terminal(cx: &mut TestAppCo
     let settings = TempDir::new().expect("a temporary settings root");
     let messages = Arc::new(Mutex::new(knot_messaging::MessageStore::new()));
 
+    cx.update(|cx| {
+          gpui_kit::init(cx);
+          WindowRegistry::install(cx);
+          crate::settings_global::install(knot_core::Settings::with_store_root(settings.path()),
+                                          cx);
+          WorkspaceWindow::open(Arc::clone(&leftover.store),
+                                messages,
+                                leftover.workspace,
+                                crate::workspace_window::OpenRoute::Manager,
+                                cx);
+      });
+    cx.run_until_parked();
     let view = cx.update(|cx| {
-                     gpui_kit::init(cx);
-                     WindowRegistry::install(cx);
-                     crate::settings_global::install(
-                         knot_core::Settings::with_store_root(settings.path()),
-                         cx,
-                     );
-                     WorkspaceWindow::open(Arc::clone(&leftover.store),
-                                           messages,
-                                           leftover.workspace,
-                                           crate::workspace_window::OpenRoute::Manager,
-                                           cx);
                      WindowRegistry::workspace_view(WindowKey::Workspace(leftover.workspace), cx)
                          .expect("opening a workspace registers its view")
                  });

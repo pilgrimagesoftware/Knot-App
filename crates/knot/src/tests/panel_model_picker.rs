@@ -242,6 +242,9 @@ fn confirming_a_model_records_it_against_the_agent(cx: &mut TestAppContext) {
                                 workspace_id,
                                 crate::workspace_window::OpenRoute::Manager,
                                 cx);
+      });
+    cx.run_until_parked();
+    cx.update(|cx| {
           let view = WindowRegistry::workspace_view(WindowKey::Workspace(workspace_id), cx)
             .expect("opening a workspace registers its view");
 

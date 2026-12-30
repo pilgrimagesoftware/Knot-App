@@ -6,7 +6,6 @@
 
 use std::sync::Arc;
 
-use gpui_kit::AnyWindowHandle;
 use gpui_kit::App;
 use gpui_kit::AppContext;
 use gpui_kit::component::Root;
@@ -34,20 +33,14 @@ pub(crate) fn open_library_window(library: Library, store: Arc<Mutex<knot_agents
                                   cx: &mut App) {
     activate_or_open(library.window_key(), cx, move |cx| {
         let options = library_window_options(library, cx);
-        match cx.open_window(options, move |window, cx| {
-                    // Every window tracks the OS appearance, so a light/dark
-                    // flip re-resolves the system palette and repaints.
-                    observe_system_appearance(window);
-                    let view = cx.new(|_| LibraryWindow { store,
-                                                          messages,
-                                                          library });
-                    cx.new(|cx| Root::new(view, window, cx))
-                }) {
-            Ok(window) => Some(AnyWindowHandle::from(window)),
-            Err(error) => {
-                eprintln!("failed to open {} window: {error}", library.title());
-                None
-            }
-        }
+        cx.open_window(options, move |window, cx| {
+              // Every window tracks the OS appearance, so a light/dark
+              // flip re-resolves the system palette and repaints.
+              observe_system_appearance(window);
+              let view = cx.new(|_| LibraryWindow { store,
+                                                    messages,
+                                                    library });
+              cx.new(|cx| Root::new(view, window, cx))
+          })
     });
 }

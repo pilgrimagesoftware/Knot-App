@@ -16,6 +16,7 @@ fn open_editor(cx: &mut TestAppContext) -> (VisualTestContext, TempDir) {
           // No library window behind it: saving is not exercised here.
           open_prompt_editor(None, cx);
       });
+    cx.run_until_parked();
     let handle = cx.update(|cx| *cx.windows().last().expect("the prompt editor opened"));
     let window = VisualTestContext::from_window(handle, cx);
     window.run_until_parked();
@@ -88,6 +89,7 @@ fn an_existing_prompt_opens_with_the_caret_in_its_text(cx: &mut TestAppContext) 
           crate::settings_global::install(knot_core::Settings::with_store_root(dir.path()), cx);
           open_prompt_editor(Some(prompt), cx);
       });
+    cx.run_until_parked();
     let handle = cx.update(|cx| *cx.windows().last().expect("the prompt editor opened"));
     let mut window = VisualTestContext::from_window(handle, cx);
     window.run_until_parked();
@@ -109,6 +111,7 @@ fn a_duplicate_opens_on_the_copy_with_the_caret_in_its_name(cx: &mut TestAppCont
           crate::settings_global::install(settings, cx);
           super::duplicate_and_edit(original, cx);
       });
+    cx.run_until_parked();
     let handle = cx.update(|cx| *cx.windows().last().expect("the prompt editor opened"));
     let mut window = VisualTestContext::from_window(handle, cx);
     window.run_until_parked();
@@ -149,6 +152,7 @@ fn saving_redraws_the_open_prompts_window(cx: &mut TestAppContext) {
                                                      cx);
           open_prompt_editor(None, cx);
       });
+    cx.run_until_parked();
     let (library, editor) = cx.update(|cx| {
                                   let windows = cx.windows();
                                   (*windows.first().expect("the Prompts window"),
@@ -193,6 +197,7 @@ fn a_prompt_opened_with_text_is_new_and_starts_at_its_name(cx: &mut TestAppConte
           crate::settings_global::install(knot_core::Settings::with_store_root(dir.path()), cx);
           super::open_prompt_editor_with_text("review the diff".into(), cx);
       });
+    cx.run_until_parked();
     let handle = cx.update(|cx| *cx.windows().last().expect("the prompt editor opened"));
     let mut window = VisualTestContext::from_window(handle, cx);
     window.run_until_parked();
@@ -289,19 +294,18 @@ fn duplicating_redraws_the_open_prompts_window(cx: &mut TestAppContext) {
     let mut settings = knot_core::Settings::with_store_root(dir.path());
     let original = settings.add_prompt("Review", "review it")
                            .expect("a valid prompt");
-    let library =
-        cx.update(|cx| {
-              gpui_kit::init(cx);
-              crate::window_registry::WindowRegistry::install(cx);
-              crate::settings_global::install(settings, cx);
-              let store =
-                  std::sync::Arc::new(parking_lot::Mutex::new(knot_agents::AgentStore::new()));
-              crate::library_window::open_library_window(crate::library_window::Library::Prompts,
-                                                         store,
-                                                         std::sync::Arc::default(),
-                                                         cx);
-              *cx.windows().first().expect("the Prompts window")
-          });
+    cx.update(|cx| {
+          gpui_kit::init(cx);
+          crate::window_registry::WindowRegistry::install(cx);
+          crate::settings_global::install(settings, cx);
+          let store = std::sync::Arc::new(parking_lot::Mutex::new(knot_agents::AgentStore::new()));
+          crate::library_window::open_library_window(crate::library_window::Library::Prompts,
+                                                     store,
+                                                     std::sync::Arc::default(),
+                                                     cx);
+      });
+    cx.run_until_parked();
+    let library = cx.update(|cx| *cx.windows().first().expect("the Prompts window"));
     let mut library = VisualTestContext::from_window(library, cx);
     library.run_until_parked();
     assert!(library.debug_bounds("prompt-row-1").is_none(),

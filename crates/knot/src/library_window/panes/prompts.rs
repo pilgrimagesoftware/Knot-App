@@ -27,6 +27,7 @@ use uuid::Uuid;
 
 use super::super::prompt_editor::{duplicate_and_edit, open_prompt_editor};
 use super::super::submit::{Submission, open_submit_dialog};
+use crate::controls::ConfirmDestructive;
 use crate::library_window::LibraryWindow;
 
 /// A prompt's text as one line for its row: line breaks become spaces, and
@@ -206,7 +207,7 @@ fn confirm_delete(library_window: &gpui_kit::Entity<LibraryWindow>, prompt: &Pro
               let library_window = library_window.clone();
               alert.title(knot_core::l10n::t("settings.prompts.delete_title"))
                    .description(body.clone())
-                   .confirm()
+                   .confirm_destructive()
                    .on_ok(move |_, _, app| {
                        library_window.update(app, |view, cx| view.delete_prompt(id, cx));
                        true

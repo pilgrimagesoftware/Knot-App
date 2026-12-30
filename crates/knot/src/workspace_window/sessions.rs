@@ -24,6 +24,7 @@ use crate::app_state::apply_terminal_status;
 use crate::panel_state;
 use crate::workspace_window::WorkspaceWindow;
 use crate::workspace_window::pane_focus::FocusTarget;
+use crate::workspace_window::panel::prompt_inputs_sheet::SheetWindow;
 use crate::workspace_window::runs_a_terminal_process;
 
 impl WorkspaceWindow {
@@ -293,8 +294,9 @@ impl WorkspaceWindow {
         self.panel_states.remove(&id);
         self.panel_prompt_inputs.remove(&id);
         // The composer is going, so its inputs sheet closes, inserting
-        // nothing. No `cx` here: the repaint poll closes it.
-        if let Some(sheet) = self.prompt_inputs_sheets.remove(&id) {
+        // nothing. No `cx` here: the repaint poll closes it. One still
+        // opening is cancelled by dropping it.
+        if let Some(SheetWindow::Open(sheet)) = self.prompt_inputs_sheets.remove(&id) {
             self.orphaned_prompt_inputs_sheets.push(sheet);
         }
         // Both dropdowns and both of their subscriptions, keyed by agent -

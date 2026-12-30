@@ -34,6 +34,8 @@ use gpui_kit::div;
 use gpui_kit::point;
 use gpui_kit::px;
 
+use crate::tests::support::opened;
+
 /// Counts of which handlers a click reached.
 #[derive(Clone, Default)]
 struct Hits {
@@ -86,14 +88,14 @@ fn probe_window(stops: bool, cx: &mut TestAppContext) -> (VisualTestContext, Hit
     let hits = Hits::default();
     let window = {
         let hits = hits.clone();
-        cx.update(move |cx| {
-              gpui_kit::init(cx);
-              cx.open_window(WindowOptions::default(), |window, cx| {
-                    let view = cx.new(|_| RowProbe { hits, stops });
-                    cx.new(|cx| Root::new(view, window, cx))
-                })
-                .expect("the probe window should open")
-          })
+        opened(cx.update(move |cx| {
+                     gpui_kit::init(cx);
+                     cx.open_window(WindowOptions::default(), move |window, cx| {
+                           let view = cx.new(|_| RowProbe { hits, stops });
+                           cx.new(|cx| Root::new(view, window, cx))
+                       })
+                 }),
+               cx)
     };
     (VisualTestContext::from_window(window.into(), cx), hits)
 }

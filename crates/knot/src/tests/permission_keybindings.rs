@@ -29,6 +29,7 @@ use parking_lot::Mutex;
 
 use crate::app_bootstrap::install_actions_and_keys;
 use crate::app_bootstrap::{PanelPermissionAllow, PanelPermissionAllowAlways, PanelPermissionDeny};
+use crate::tests::support::opened;
 
 /// A root view with no content: nothing here reads the rendered frame, only
 /// the keymap the window resolves against.
@@ -50,16 +51,15 @@ fn app_with_bindings(cx: &mut TestAppContext) -> AnyWindowHandle {
     std::mem::forget(dir);
 
     let store = Arc::new(Mutex::new(knot_agents::AgentStore::new()));
-    cx.update(|cx| {
-          gpui_kit::init(cx);
-          install_actions_and_keys(&settings, store, cx);
-          cx.open_window(WindowOptions::default(), |window, cx| {
-                let view = cx.new(|_| Blank);
-                cx.new(|cx| Root::new(view, window, cx))
-            })
-            .expect("failed to open the test window")
-            .into()
-      })
+    opened(cx.update(|cx| {
+                 gpui_kit::init(cx);
+                 install_actions_and_keys(&settings, store, cx);
+                 cx.open_window(WindowOptions::default(), |window, cx| {
+                       let view = cx.new(|_| Blank);
+                       cx.new(|cx| Root::new(view, window, cx))
+                   })
+             }),
+           cx).into()
 }
 
 /// The action the highest-precedence binding for `keystroke` invokes.

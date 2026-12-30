@@ -61,11 +61,12 @@ pub(crate) fn open_agent_editor(store: Arc<Mutex<knot_agents::AgentStore>>,
         knot_core::l10n::t("agent_editor.title_new")
     };
     let options = agent_window_options(&title, cx);
-    let _ = cx.open_window(options, move |window, cx| {
-                  // Every window tracks the OS appearance, so a light/dark flip
-                  // re-resolves the system palette and repaints.
-                  observe_system_appearance(window);
-                  let name_input =
+    let opening =
+        cx.open_window(options, move |window, cx| {
+              // Every window tracks the OS appearance, so a light/dark flip
+              // re-resolves the system palette and repaints.
+              observe_system_appearance(window);
+              let name_input =
                 cx.new(|cx| {
                     InputState::new(window, cx).placeholder(knot_core::l10n::t("agent_editor.name"))
                                                .default_value(editing.as_ref()
@@ -75,25 +76,25 @@ pub(crate) fn open_agent_editor(store: Arc<Mutex<knot_agents::AgentStore>>,
                                                                      })
                                                                      .unwrap_or_default())
                 });
-                  let shell_command_input = cx.new(|cx| {
-                                                  InputState::new(window, cx)
+              let shell_command_input = cx.new(|cx| {
+                                              InputState::new(window, cx)
                       .placeholder(knot_core::l10n::t("agent_editor.shell_command"))
                       .default_value(prefill.shell_command.clone().unwrap_or_default())
-                                              });
-                  let description_input = cx.new(|cx| {
-                                                InputState::new(window, cx)
+                                          });
+              let description_input = cx.new(|cx| {
+                                            InputState::new(window, cx)
                       .placeholder(knot_core::l10n::t("agent_editor.description_placeholder"))
                       .default_value(editing.as_ref()
                                             .map(|a| a.description.clone())
                                             .or_else(|| prefill.description.clone())
                                             .unwrap_or_default())
-                                            });
-                  // Comma-separated, because a tag set is short and typing one
-                  // is faster than managing a chip list for it. `Capabilities`
-                  // normalizes whatever is typed, so spacing and case here do
-                  // not matter.
-                  let capabilities_input = cx.new(|cx| {
-                                                 InputState::new(window, cx)
+                                        });
+              // Comma-separated, because a tag set is short and typing one
+              // is faster than managing a chip list for it. `Capabilities`
+              // normalizes whatever is typed, so spacing and case here do
+              // not matter.
+              let capabilities_input = cx.new(|cx| {
+                                             InputState::new(window, cx)
                       .placeholder(knot_core::l10n::t("agent_editor.capabilities_placeholder"))
                       .default_value(editing.as_ref()
                                             .map(|a| &a.capabilities)
@@ -105,41 +106,43 @@ pub(crate) fn open_agent_editor(store: Arc<Mutex<knot_agents::AgentStore>>,
                                                     .join(", ")
                                             })
                                             .unwrap_or_default())
-                                             });
-                  let avatar_input = cx.new(|cx| {
-                                           InputState::new(window, cx).default_value(
+                                         });
+              let avatar_input = cx.new(|cx| {
+                                       InputState::new(window, cx).default_value(
                 editing
                     .as_ref()
                     .map(|a| a.avatar.clone())
                     .or_else(|| prefill.avatar.clone())
                     .unwrap_or_else(|| consts::DEFAULT_AGENT_AVATAR.to_string()),
             )
-                                       });
-                  let stored_startup = editing.as_ref()
-                                              .map(|a| a.startup_prompt.clone())
-                                              .unwrap_or_else(|| prefill.startup_prompt.clone());
-                  let (startup_choice, startup_text) =
-                      crate::startup_choice::initial_choice(stored_startup.as_ref());
-                  let startup_custom_input = cx.new(|cx| {
-                                                   TextareaState::new(window, cx)
+                                   });
+              let stored_startup = editing.as_ref()
+                                          .map(|a| a.startup_prompt.clone())
+                                          .unwrap_or_else(|| prefill.startup_prompt.clone());
+              let (startup_choice, startup_text) =
+                  crate::startup_choice::initial_choice(stored_startup.as_ref());
+              let startup_custom_input = cx.new(|cx| {
+                                               TextareaState::new(window, cx)
                       .placeholder(knot_core::l10n::t("agent_editor.startup_prompt_placeholder"))
                       .default_value(startup_text)
-                                               });
-                  // Schedule and idle policy (#404): the agent's own when
-                  // editing, none and the fork source's policy otherwise.
-                  let scheduling = super::scheduling::SchedulingFields::new(
-                      editing.as_ref().and_then(|agent| agent.schedule.as_ref()),
-                      editing.as_ref()
-                             .map(|agent| agent.idle_policy)
-                             .or(prefill.idle_policy)
-                             .unwrap_or_default(),
-                      window,
-                      cx,
-                  );
-                  let view = cx.new(|cx| {
-                                   let mut scheduling = scheduling;
-                                   scheduling.subscribe(window, cx);
-                                   let avatar_subscription = cx.subscribe_in(
+                                           });
+              // Schedule and idle policy (#404): the agent's own when
+              // editing, none and the fork source's policy otherwise.
+              let scheduling =
+                  super::scheduling::SchedulingFields::new(editing.as_ref()
+                                                                  .and_then(|agent| {
+                                                                      agent.schedule.as_ref()
+                                                                  }),
+                                                           editing.as_ref()
+                                                                  .map(|agent| agent.idle_policy)
+                                                                  .or(prefill.idle_policy)
+                                                                  .unwrap_or_default(),
+                                                           window,
+                                                           cx);
+              let view = cx.new(|cx| {
+                               let mut scheduling = scheduling;
+                               scheduling.subscribe(window, cx);
+                               let avatar_subscription = cx.subscribe_in(
                 &avatar_input,
                 window,
                 |this: &mut AgentEditor, avatar_input, event, window, cx| {
@@ -148,24 +151,24 @@ pub(crate) fn open_agent_editor(store: Arc<Mutex<knot_agents::AgentStore>>,
                     }
                 },
             );
-                                   let name_subscription =
-                                       cx.subscribe(&name_input,
-                                                    |_: &mut AgentEditor, _, event, cx| {
-                                                        if matches!(event, InputEvent::Change) {
-                                                            cx.notify();
-                                                        }
-                                                    });
-                                   let startup_subscription =
-                                       cx.subscribe(&startup_custom_input,
-                                                    |_: &mut AgentEditor, _, event, cx| {
-                                                        if matches!(event, InputEvent::Change) {
-                                                            cx.notify();
-                                                        }
-                                                    });
-                                   let persona_id = editing.as_ref()
-                                                           .map(|a| a.persona_id)
-                                                           .unwrap_or(prefill.persona_id);
-                                   AgentEditor { store,
+                               let name_subscription =
+                                   cx.subscribe(&name_input,
+                                                |_: &mut AgentEditor, _, event, cx| {
+                                                    if matches!(event, InputEvent::Change) {
+                                                        cx.notify();
+                                                    }
+                                                });
+                               let startup_subscription =
+                                   cx.subscribe(&startup_custom_input,
+                                                |_: &mut AgentEditor, _, event, cx| {
+                                                    if matches!(event, InputEvent::Change) {
+                                                        cx.notify();
+                                                    }
+                                                });
+                               let persona_id = editing.as_ref()
+                                                       .map(|a| a.persona_id)
+                                                       .unwrap_or(prefill.persona_id);
+                               AgentEditor { store,
                                          workspace_id,
                                          name_input,
                                          shell_command_input,
@@ -205,9 +208,10 @@ pub(crate) fn open_agent_editor(store: Arc<Mutex<knot_agents::AgentStore>>,
                                          edit_target,
                                          on_created: Box::new(on_created),
                                          error: None }
-                               });
-                  cx.new(|cx| Root::new(view, window, cx))
-              });
+                           });
+              cx.new(|cx| Root::new(view, window, cx))
+          });
+    crate::window_registry::open_unregistered("agent editor", opening, cx);
 }
 
 pub(crate) struct AgentEditor {

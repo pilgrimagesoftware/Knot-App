@@ -20,6 +20,7 @@ use super::style::{PanelStyle, RiskLevel};
 use super::summary_row::render_tool_run_summary;
 use super::tool_call::render_tool_call_card;
 use crate::panel_state::{ToolCallCard, ToolRunSummary};
+use crate::tests::support::opened;
 
 fn style() -> PanelStyle {
     PanelStyle { permission_risk:    RiskLevel::Neutral,
@@ -90,15 +91,15 @@ impl Render for Probe {
 
 /// How many next-frame callbacks each of three consecutive frames scheduled.
 fn frames_requested(row: Row, cx: &mut TestAppContext) -> [usize; 3] {
-    let window = cx.update(|cx| {
-                       gpui_kit::init(cx);
-                       cx.open_window(WindowOptions::default(), |window, cx| {
-                             let list = ListState::new(1, ListAlignment::Top, px(100.));
-                             let view = cx.new(|_| Probe { list, row });
-                             cx.new(|cx| Root::new(view, window, cx))
-                         })
-                         .expect("the probe window should open")
-                   });
+    let window = opened(cx.update(|cx| {
+                              gpui_kit::init(cx);
+                              cx.open_window(WindowOptions::default(), move |window, cx| {
+                                    let list = ListState::new(1, ListAlignment::Top, px(100.));
+                                    let view = cx.new(|_| Probe { list, row });
+                                    cx.new(|cx| Root::new(view, window, cx))
+                                })
+                          }),
+                        cx);
     let mut cx = VisualTestContext::from_window(window.into(), cx);
     cx.run_until_parked();
     std::array::from_fn(|_| {

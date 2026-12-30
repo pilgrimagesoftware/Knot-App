@@ -94,10 +94,10 @@ pub(in crate::workspace_window) fn body(request: &ConfirmationRequest) -> String
 /// dialog's builder runs on every frame, so the request sits behind a shared
 /// slot that the first answer empties.
 ///
-/// Only a click on **Allow** allows. The dialog's own Enter (its Confirm
-/// action) and Escape (its Cancel action) both deny, and so does closing it
-/// any other way: an agent can raise this dialog while the user is typing,
-/// and a keystroke meant for something else must not approve a command
+/// Only a click on **Allow** allows. Deny has the focus and is the only button
+/// that can take it, so Enter and Space deny, and so do Escape and closing the
+/// dialog any other way: an agent can raise this dialog while the user is
+/// typing, and a keystroke meant for something else must not approve a command
 /// (review of #522).
 ///
 /// If the call stops waiting while the dialog is open, the dialog says so
@@ -161,8 +161,9 @@ fn watch_for_expiry(slot: std::sync::Weak<Mutex<Option<PendingConfirmation>>>,
           .detach();
 }
 
-/// Deny and Allow, Deny first and the default; Allow answers only to a
-/// click, and not at all once the request has `expired`.
+/// Deny and Allow, Deny first and the default. Allow answers only to a click,
+/// and not at all once the request has `expired`: it is not a tab stop, since
+/// the focused button takes Enter and Space.
 fn footer(slot: Arc<Mutex<Option<PendingConfirmation>>>, expired: bool)
           -> impl gpui_kit::IntoElement {
     let deny = Arc::clone(&slot);
@@ -181,6 +182,7 @@ fn footer(slot: Arc<Mutex<Option<PendingConfirmation>>>, expired: bool)
                                                    .label(knot_core::l10n::t("mcp_confirm.allow"))
                                                    .with_variant(ButtonVariant::Danger)
                                                    .disabled(expired)
+                                                   .tab_stop(false)
                                                    .on_click(move |_, window, cx| {
                                                        answer(&slot, true);
                                                        window.close_dialog(cx);

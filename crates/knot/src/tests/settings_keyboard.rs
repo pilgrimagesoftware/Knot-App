@@ -6,8 +6,6 @@
 //! edit persists the preferences document, and a `Settings::default()` would
 //! write over the developer's own.
 
-use std::cell::RefCell;
-use std::rc::Rc;
 use std::sync::Arc;
 
 use gpui_kit::component::Root;
@@ -31,14 +29,16 @@ struct Fixture {
 fn settings_window(cx: &mut TestAppContext) -> Fixture {
     let dir = TempDir::new().expect("a temporary settings root");
     let store = Arc::new(Mutex::new(knot_agents::AgentStore::new()));
-    let handle: Rc<RefCell<Option<AnyWindowHandle>>> = Rc::new(RefCell::new(None));
+    cx.update(|cx| {
+          gpui_kit::init(cx);
+          let settings = knot_core::Settings::with_store_root(dir.path());
+          crate::settings_global::install(settings.clone(), cx);
+          install_actions_and_keys(&settings, Arc::clone(&store), cx);
+          open_settings_window(cx);
+      });
+    cx.run_until_parked();
     let (window, view) = cx.update(|cx| {
-                               gpui_kit::init(cx);
-                               let settings = knot_core::Settings::with_store_root(dir.path());
-                               crate::settings_global::install(settings.clone(), cx);
-                               install_actions_and_keys(&settings, Arc::clone(&store), cx);
-                               open_settings_window(&handle, cx);
-                               let window = handle.borrow().expect("the settings window opened");
+                               let window = cx.windows()[0];
                                let view = window.downcast::<Root>()
                                                 .expect("the settings window's root is a Root")
                                                 .read(cx)

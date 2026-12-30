@@ -19,6 +19,12 @@ fn store() -> Arc<Mutex<knot_agents::AgentStore>> {
     Arc::new(Mutex::new(knot_agents::AgentStore::new()))
 }
 
+/// The window opened last, once every open requested has finished.
+fn last_window(cx: &mut TestAppContext) -> gpui_kit::AnyWindowHandle {
+    cx.run_until_parked();
+    cx.update(|cx| *cx.windows().last().expect("the library window"))
+}
+
 fn messages() -> Arc<Mutex<knot_messaging::MessageStore>> {
     Arc::new(Mutex::new(knot_messaging::MessageStore::new()))
 }
@@ -111,24 +117,24 @@ fn a_used_by_link_opens_the_agent(cx: &mut TestAppContext) {
     let workspace_id = ws.id;
     agents.add_workspace(ws);
     let store = Arc::new(Mutex::new(agents));
-    let window = cx.update(|cx| {
-                       gpui_kit::init(cx);
-                       WindowRegistry::install(cx);
-                       install_settings(cx);
-                       crate::settings_global::write(cx, |settings| {
-                           settings.restore_default_personas()
-                                   .expect("the built-in personas restore");
-                       });
-                       let persona = crate::settings_global::read(cx).active_personas()[0].id;
-                       store.lock().create("~/alpha",
-                                knot_agents::CreateOptions { persona_id: Some(persona),
-                                                             workspace_id: Some(workspace_id),
-                                                             agent_type:
-                                                                 Some("library-test-inert".into()),
-                                                             ..Default::default() });
-                       open_library_window(Library::Personas, Arc::clone(&store), messages(), cx);
-                       *cx.windows().first().expect("the Personas window")
-                   });
+    cx.update(|cx| {
+          gpui_kit::init(cx);
+          WindowRegistry::install(cx);
+          install_settings(cx);
+          crate::settings_global::write(cx, |settings| {
+              settings.restore_default_personas()
+                      .expect("the built-in personas restore");
+          });
+          let persona = crate::settings_global::read(cx).active_personas()[0].id;
+          store.lock().create("~/alpha",
+                              knot_agents::CreateOptions { persona_id: Some(persona),
+                                                           workspace_id: Some(workspace_id),
+                                                           agent_type:
+                                                               Some("library-test-inert".into()),
+                                                           ..Default::default() });
+          open_library_window(Library::Personas, Arc::clone(&store), messages(), cx);
+      });
+    let window = last_window(cx);
     let agent = store.lock().agents()[0].id;
     let mut window = gpui_kit::VisualTestContext::from_window(window, cx);
     window.run_until_parked();
@@ -174,15 +180,19 @@ fn a_repeat_request_raises_the_open_library_window_rather_than_opening_another(c
           install_settings(cx);
 
           open_library_window(Library::Personas, store(), messages(), cx);
-          assert_eq!(cx.windows().len(), 1);
+      });
+    cx.run_until_parked();
+    assert_eq!(cx.update(|cx| cx.windows().len()), 1);
 
+    cx.update(|cx| {
           for _ in 0..9 {
               open_library_window(Library::Personas, store(), messages(), cx);
           }
-          assert_eq!(cx.windows().len(),
-                     1,
-                     "ten requests for the Personas window should leave one window");
       });
+    cx.run_until_parked();
+    assert_eq!(cx.update(|cx| cx.windows().len()),
+               1,
+               "ten requests for the Personas window should leave one window");
 }
 
 /// Each library opens its own window: Personas, Prompts and Bench do not
@@ -197,8 +207,9 @@ fn each_library_gets_its_own_window(cx: &mut TestAppContext) {
           for library in Library::ALL {
               open_library_window(library, store(), messages(), cx);
           }
-          assert_eq!(cx.windows().len(), Library::ALL.len());
       });
+    cx.run_until_parked();
+    assert_eq!(cx.update(|cx| cx.windows().len()), Library::ALL.len());
 }
 
 /// The Personas and Prompts windows' "Import from Library…" button
@@ -206,17 +217,14 @@ fn each_library_gets_its_own_window(cx: &mut TestAppContext) {
 /// it opens the Import window exactly as the menu item would.
 #[gpui_kit::test]
 fn import_from_library_opens_the_import_window(cx: &mut TestAppContext) {
-    let window = cx.update(|cx| {
-                       gpui_kit::init(cx);
-                       WindowRegistry::install(cx);
-                       install_settings(cx);
-                       crate::import_window::register_import_action(store(), cx);
-                       open_library_window(Library::Personas, store(), messages(), cx);
-                       cx.windows()
-                         .last()
-                         .copied()
-                         .expect("the Personas window opened")
-                   });
+    cx.update(|cx| {
+          gpui_kit::init(cx);
+          WindowRegistry::install(cx);
+          install_settings(cx);
+          crate::import_window::register_import_action(store(), cx);
+          open_library_window(Library::Personas, store(), messages(), cx);
+      });
+    let window = last_window(cx);
 
     cx.update(|cx| {
           window.update(cx, |_, window, app| {
@@ -224,6 +232,7 @@ fn import_from_library_opens_the_import_window(cx: &mut TestAppContext) {
                 })
                 .expect("the Personas window is open");
       });
+    cx.run_until_parked();
 
     assert_eq!(cx.update(|cx| cx.windows().len()),
                2,
@@ -234,19 +243,14 @@ fn import_from_library_opens_the_import_window(cx: &mut TestAppContext) {
 /// live-store reads `personas`, `prompts` and `bench` each make.
 #[gpui_kit::test]
 fn every_library_window_renders(cx: &mut TestAppContext) {
-    let windows = cx.update(|cx| {
-                        gpui_kit::init(cx);
-                        WindowRegistry::install(cx);
-                        install_settings(cx);
-                        Library::ALL.map(|library| {
-                                        open_library_window(library, store(), messages(), cx);
-                                        cx.windows()
-                                .last()
-                                .copied()
-                                .unwrap_or_else(|| panic!("{library:?}'s window did not open"))
-                                    })
-                    });
-    for window in windows {
+    cx.update(|cx| {
+          gpui_kit::init(cx);
+          WindowRegistry::install(cx);
+          install_settings(cx);
+      });
+    for library in Library::ALL {
+        cx.update(|cx| open_library_window(library, store(), messages(), cx));
+        let window = last_window(cx);
         let mut probe = VisualTestContext::from_window(window, cx);
         probe.run_until_parked();
         probe.update(|window, cx| {
@@ -260,16 +264,13 @@ fn every_library_window_renders(cx: &mut TestAppContext) {
 /// starts within a small gap of where the one before it ends.
 #[gpui_kit::test]
 fn the_personas_toolbar_buttons_sit_together(cx: &mut TestAppContext) {
-    let window = cx.update(|cx| {
-                       gpui_kit::init(cx);
-                       WindowRegistry::install(cx);
-                       install_settings(cx);
-                       open_library_window(Library::Personas, store(), messages(), cx);
-                       cx.windows()
-                         .last()
-                         .copied()
-                         .expect("the Personas window opened")
-                   });
+    cx.update(|cx| {
+          gpui_kit::init(cx);
+          WindowRegistry::install(cx);
+          install_settings(cx);
+          open_library_window(Library::Personas, store(), messages(), cx);
+      });
+    let window = last_window(cx);
     let mut probe = VisualTestContext::from_window(window, cx);
     probe.run_until_parked();
     probe.update(|window, cx| {
@@ -299,28 +300,28 @@ fn a_row_offers_to_submit_its_item_to_knot_library(cx: &mut TestAppContext) {
     for (library, selector) in [(Library::Prompts, "prompt-submit-0"),
                                 (Library::Personas, "persona-submit-0")]
     {
-        let window = cx.update(|cx| {
-                           gpui_kit::init(cx);
-                           WindowRegistry::install(cx);
-                           install_settings(cx);
-                           // An empty folder: the lookup fails offline and
-                           // the item goes as new.
-                           let folder = tempfile::tempdir().expect("a library folder");
-                           cx.set_global(crate::library_window::LookupLocation(
+        cx.update(|cx| {
+              gpui_kit::init(cx);
+              WindowRegistry::install(cx);
+              install_settings(cx);
+              // An empty folder: the lookup fails offline and
+              // the item goes as new.
+              let folder = tempfile::tempdir().expect("a library folder");
+              cx.set_global(crate::library_window::LookupLocation(
                                knot_library::Location::Folder { path: folder.path().to_owned() },
                            ));
-                           std::mem::forget(folder);
-                           crate::settings_global::write(cx, |settings| {
-                               settings.restore_default_personas()
-                                       .expect("the built-in personas restore");
-                               let id = settings.add_prompt("Review", "Review it.")
-                                                .expect("the prompt is added");
-                               settings.set_prompt_description(id, "Reviews the branch.")
-                                       .expect("the description is kept");
-                           });
-                           open_library_window(library, store(), messages(), cx);
-                           cx.windows().last().copied().expect("the library window")
-                       });
+              std::mem::forget(folder);
+              crate::settings_global::write(cx, |settings| {
+                  settings.restore_default_personas()
+                          .expect("the built-in personas restore");
+                  let id = settings.add_prompt("Review", "Review it.")
+                                   .expect("the prompt is added");
+                  settings.set_prompt_description(id, "Reviews the branch.")
+                          .expect("the description is kept");
+              });
+              open_library_window(library, store(), messages(), cx);
+          });
+        let window = last_window(cx);
         let mut window = VisualTestContext::from_window(window, cx);
         window.run_until_parked();
 
@@ -359,17 +360,17 @@ fn a_row_offers_to_submit_its_item_to_knot_library(cx: &mut TestAppContext) {
 /// prompt right after it and opens the prompt editor on the copy.
 #[gpui_kit::test]
 fn a_prompt_row_duplicates_its_prompt(cx: &mut TestAppContext) {
-    let (window, original) = cx.update(|cx| {
-                                   gpui_kit::init(cx);
-                                   WindowRegistry::install(cx);
-                                   install_settings(cx);
-                                   let id =
-                                       crate::settings_global::write_persisting(cx, |settings| {
-                                           settings.add_prompt("Review", "Review it.")
-                                       }).expect("the prompt is added");
-                                   open_library_window(Library::Prompts, store(), messages(), cx);
-                                   (cx.windows().last().copied().expect("the library window"), id)
-                               });
+    let original = cx.update(|cx| {
+                         gpui_kit::init(cx);
+                         WindowRegistry::install(cx);
+                         install_settings(cx);
+                         let id = crate::settings_global::write_persisting(cx, |settings| {
+                                      settings.add_prompt("Review", "Review it.")
+                                  }).expect("the prompt is added");
+                         open_library_window(Library::Prompts, store(), messages(), cx);
+                         id
+                     });
+    let window = last_window(cx);
     let mut window = VisualTestContext::from_window(window, cx);
     window.run_until_parked();
 

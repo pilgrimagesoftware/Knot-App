@@ -27,6 +27,8 @@ use gpui_kit::component::WindowExt;
 use gpui_kit::div;
 use uuid::Uuid;
 
+use crate::tests::support::Slot;
+use crate::tests::support::opened;
 use crate::workspace_window::pane_focus::FocusTarget;
 use crate::workspace_window::pane_focus::SelectedAgentFacts;
 use crate::workspace_window::pane_focus::focus_target;
@@ -49,20 +51,20 @@ impl Render for FocusProbe {
 
 /// A window holding a [`FocusProbe`], and the probe itself.
 fn probe_window(cx: &mut TestAppContext) -> (VisualTestContext, Entity<FocusProbe>) {
-    let mut probe = None;
+    let probe = Slot::new();
+    let probe_slot = probe.clone();
     let window = {
-        let probe = &mut probe;
-        cx.update(|cx| {
-              gpui_kit::init(cx);
-              cx.open_window(WindowOptions::default(), |window, cx| {
-                    let view = cx.new(|cx| FocusProbe { root: cx.focus_handle(), });
-                    *probe = Some(view.clone());
-                    cx.new(|cx| Root::new(view, window, cx))
-                })
-                .expect("the probe window should open")
-          })
+        opened(cx.update(|cx| {
+                     gpui_kit::init(cx);
+                     cx.open_window(WindowOptions::default(), move |window, cx| {
+                           let view = cx.new(|cx| FocusProbe { root: cx.focus_handle(), });
+                           probe_slot.set(view.clone());
+                           cx.new(|cx| Root::new(view, window, cx))
+                       })
+                 }),
+               cx)
     };
-    (VisualTestContext::from_window(window.into(), cx), probe.expect("the probe was built"))
+    (VisualTestContext::from_window(window.into(), cx), probe.take())
 }
 
 /// Through gpui-kit 0.6 the dialog layer was drawn by Knot's own root views,

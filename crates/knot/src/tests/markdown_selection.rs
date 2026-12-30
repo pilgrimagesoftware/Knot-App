@@ -25,6 +25,8 @@ use gpui_kit::point;
 use gpui_kit::px;
 
 use crate::markdown_view::{MarkdownStyle, markdown_view_for};
+use crate::tests::support::Slot;
+use crate::tests::support::opened;
 
 struct SelectionProbe {
     state: Entity<TextViewState>,
@@ -41,18 +43,19 @@ impl Render for SelectionProbe {
 /// What a drag from the view's top-left corner to its bottom-right copies
 /// from `source`, drawn as a response draws it.
 fn drag_across(source: &'static str, cx: &mut TestAppContext) -> String {
-    let mut state = None;
-    let window = cx.update(|cx| {
-                       gpui_kit::init(cx);
-                       cx.open_window(WindowOptions::default(), |window, cx| {
-                             let text = cx.new(|cx| TextViewState::markdown(source, cx));
-                             state = Some(text.clone());
-                             let view = cx.new(|_| SelectionProbe { state: text });
-                             cx.new(|cx| Root::new(view, window, cx))
-                         })
-                         .expect("the probe window should open")
-                   });
-    let state = state.expect("the probe built its state");
+    let state = Slot::new();
+    let state_slot = state.clone();
+    let window = opened(cx.update(|cx| {
+                              gpui_kit::init(cx);
+                              cx.open_window(WindowOptions::default(), move |window, cx| {
+                                    let text = cx.new(|cx| TextViewState::markdown(source, cx));
+                                    state_slot.set(text.clone());
+                                    let view = cx.new(|_| SelectionProbe { state: text });
+                                    cx.new(|cx| Root::new(view, window, cx))
+                                })
+                          }),
+                        cx);
+    let state = state.take();
     let mut cx = VisualTestContext::from_window(window.into(), cx);
     cx.run_until_parked();
     let bounds = state.read_with(&cx, |state, _| state.bounds());

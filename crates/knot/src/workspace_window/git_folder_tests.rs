@@ -71,21 +71,23 @@ fn fixture(cx: &mut TestAppContext) -> Fixture {
     let store = Arc::new(Mutex::new(store));
     let messages = Arc::new(Mutex::new(knot_messaging::MessageStore::new()));
     let settings = TempDir::new().expect("a temporary settings root");
-    let view =
-        cx.update(|cx| {
-              gpui_kit::init(cx);
-              WindowRegistry::install(cx);
-              crate::settings_global::install(knot_core::Settings::with_store_root(settings.path()),
-                                                     cx);
-              WorkspaceWindow::open_with_selection(Arc::clone(&store),
-                                                   messages,
-                                                   workspace_id,
-                                                   Some(agent),
-                                                   crate::workspace_window::OpenRoute::Manager,
-                                                   cx);
-              WindowRegistry::workspace_view(WindowKey::Workspace(workspace_id), cx)
+    cx.update(|cx| {
+          gpui_kit::init(cx);
+          WindowRegistry::install(cx);
+          crate::settings_global::install(knot_core::Settings::with_store_root(settings.path()),
+                                          cx);
+          WorkspaceWindow::open_with_selection(Arc::clone(&store),
+                                               messages,
+                                               workspace_id,
+                                               Some(agent),
+                                               crate::workspace_window::OpenRoute::Manager,
+                                               cx);
+      });
+    cx.run_until_parked();
+    let view = cx.update(|cx| {
+                     WindowRegistry::workspace_view(WindowKey::Workspace(workspace_id), cx)
                          .expect("opening a workspace registers its view")
-          });
+                 });
     let handle = cx.update(|cx| *cx.windows().first().expect("the workspace window"));
     Fixture { window: VisualTestContext::from_window(handle, cx),
               view,

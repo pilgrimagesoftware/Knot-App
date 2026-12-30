@@ -102,17 +102,20 @@ pub(super) fn open_as(spec: &Spec, agent_type: &str, cx: &mut TestAppContext) ->
     let settings = knot_core::Settings::with_store_root(dir.path());
     // The directory has to outlive the test; the OS reaps it.
     std::mem::forget(dir);
+    cx.update(|cx| {
+          gpui_kit::init(cx);
+          WindowRegistry::install(cx);
+          cx.set_global(crate::menu_bar::MenuBarState::default());
+          crate::settings_global::install(settings, cx);
+          crate::keymap::register_global_handlers(Arc::clone(&store), cx);
+          WorkspaceWindow::open(Arc::clone(&store),
+                                messages,
+                                workspace,
+                                crate::workspace_window::OpenRoute::Manager,
+                                cx);
+      });
+    cx.run_until_parked();
     let view = cx.update(|cx| {
-                     gpui_kit::init(cx);
-                     WindowRegistry::install(cx);
-                     cx.set_global(crate::menu_bar::MenuBarState::default());
-                     crate::settings_global::install(settings, cx);
-                     crate::keymap::register_global_handlers(Arc::clone(&store), cx);
-                     WorkspaceWindow::open(Arc::clone(&store),
-                                           messages,
-                                           workspace,
-                                           crate::workspace_window::OpenRoute::Manager,
-                                           cx);
                      WindowRegistry::workspace_view(WindowKey::Workspace(workspace), cx)
                          .expect("opening a workspace registers its view")
                  });

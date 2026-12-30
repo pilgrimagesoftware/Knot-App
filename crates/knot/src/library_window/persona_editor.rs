@@ -55,7 +55,7 @@ pub(crate) fn open_persona_editor(parent: WeakEntity<LibraryWindow>,
                               .map(|p| p.instructions.clone())
                               .unwrap_or_default();
     let options = persona_editor_window_options(title, cx);
-    let _ = cx.open_window(options, move |window, cx| {
+    let opening = cx.open_window(options, move |window, cx| {
                   // Every window tracks the OS appearance, so a light/dark flip
                   // re-resolves the system palette and repaints.
                   observe_system_appearance(window);
@@ -76,6 +76,7 @@ pub(crate) fn open_persona_editor(parent: WeakEntity<LibraryWindow>,
                                                         error: None });
                   cx.new(|cx| Root::new(view, window, cx))
               });
+    crate::window_registry::open_unregistered("persona editor", opening, cx);
 }
 
 pub(crate) struct PersonaEditor {

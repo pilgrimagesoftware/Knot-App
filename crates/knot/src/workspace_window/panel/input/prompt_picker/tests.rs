@@ -75,19 +75,22 @@ fn window_with_library(cx: &mut TestAppContext, library: Vec<Prompt>) -> Fixture
     let mut settings = knot_core::Settings::with_store_root(settings_dir.path());
     settings.prompts = library;
     let opened_prompts = Rc::new(Cell::new(0));
+    cx.update(|cx| {
+          gpui_kit::init(cx);
+          WindowRegistry::install(cx);
+          crate::settings_global::install(settings, cx);
+          let opened = Rc::clone(&opened_prompts);
+          cx.on_action(move |_: &crate::app_bootstrap::OpenPrompts, _| {
+                opened.set(opened.get() + 1)
+            });
+          WorkspaceWindow::open(store,
+                                messages,
+                                workspace_id,
+                                crate::workspace_window::OpenRoute::Manager,
+                                cx);
+      });
+    cx.run_until_parked();
     let view = cx.update(|cx| {
-                     gpui_kit::init(cx);
-                     WindowRegistry::install(cx);
-                     crate::settings_global::install(settings, cx);
-                     let opened = Rc::clone(&opened_prompts);
-                     cx.on_action(move |_: &crate::app_bootstrap::OpenPrompts, _| {
-                           opened.set(opened.get() + 1)
-                       });
-                     WorkspaceWindow::open(store,
-                                           messages,
-                                           workspace_id,
-                                           crate::workspace_window::OpenRoute::Manager,
-                                           cx);
                      WindowRegistry::workspace_view(WindowKey::Workspace(workspace_id), cx)
                          .expect("opening a workspace registers its view")
                  });

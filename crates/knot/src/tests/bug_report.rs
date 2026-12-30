@@ -11,6 +11,7 @@ use postillion::{LogSource, Report, logs};
 
 use crate::app_bootstrap::ReportIssue;
 use crate::bug_report::{context, lookup, register_report_issue_action_with};
+use crate::tests::support::opened;
 
 struct Blank;
 
@@ -21,17 +22,16 @@ impl Render for Blank {
 }
 
 fn app_with_one_window(cx: &mut TestAppContext) -> AnyWindowHandle {
-    cx.update(|cx| {
-          gpui_kit::init(cx);
-          register_report_issue_action_with(String::new, cx);
-          cx.open_window(WindowOptions::default(), |window, cx| {
-                window.activate_window();
-                let view = cx.new(|_| Blank);
-                cx.new(|cx| Root::new(view, window, cx))
-            })
-            .expect("failed to open the test window")
-            .into()
-      })
+    opened(cx.update(|cx| {
+                 gpui_kit::init(cx);
+                 register_report_issue_action_with(String::new, cx);
+                 cx.open_window(WindowOptions::default(), |window, cx| {
+                       window.activate_window();
+                       let view = cx.new(|_| Blank);
+                       cx.new(|cx| Root::new(view, window, cx))
+                   })
+             }),
+           cx).into()
 }
 
 #[gpui_kit::test]

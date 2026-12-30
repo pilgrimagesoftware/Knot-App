@@ -27,6 +27,7 @@ use super::message::render_message;
 use super::style::PanelStyle;
 use super::style::RiskLevel;
 use crate::panel_state::PanelState;
+use crate::tests::support::opened;
 
 pub(super) fn panel_style() -> PanelStyle {
     PanelStyle { permission_risk:    RiskLevel::Neutral,
@@ -78,17 +79,18 @@ fn message_timestamp_bounds(cmd_held: bool, cx: &mut TestAppContext)
                             -> Option<gpui_kit::Bounds<gpui_kit::Pixels>> {
     let mut state = PanelState::new();
     state.push_user_message("hi".to_owned());
-    let window = cx.update(|cx| {
-                       gpui_kit::init(cx);
-                       cx.open_window(WindowOptions::default(), |window, cx| {
-                             let list = ListState::new(1, ListAlignment::Top, px(LIST_OVERDRAW));
-                             let view = cx.new(|_| MessageProbe { state,
-                                                                  list,
-                                                                  cmd_held });
-                             cx.new(|cx| Root::new(view, window, cx))
-                         })
-                         .expect("the probe window should open")
-                   });
+    let window = opened(cx.update(|cx| {
+                              gpui_kit::init(cx);
+                              cx.open_window(WindowOptions::default(), move |window, cx| {
+                                    let list =
+                                        ListState::new(1, ListAlignment::Top, px(LIST_OVERDRAW));
+                                    let view = cx.new(|_| MessageProbe { state,
+                                                                         list,
+                                                                         cmd_held });
+                                    cx.new(|cx| Root::new(view, window, cx))
+                                })
+                          }),
+                        cx);
     let mut cx = VisualTestContext::from_window(window.into(), cx);
     cx.run_until_parked();
     cx.debug_bounds("panel-message-timestamp")
@@ -122,18 +124,17 @@ fn a_prompt_saves_to_the_prompt_library(cx: &mut TestAppContext) {
     let mut state = PanelState::new();
     state.push_user_message("run the gate".to_owned());
     let window =
-        cx.update(|cx| {
+        opened(cx.update(|cx| {
               gpui_kit::init(cx);
               crate::settings_global::install(knot_core::Settings::with_store_root(dir.path()), cx);
-              cx.open_window(WindowOptions::default(), |window, cx| {
+              cx.open_window(WindowOptions::default(), move |window, cx| {
                     let list = ListState::new(1, ListAlignment::Top, px(LIST_OVERDRAW));
                     let view = cx.new(|_| MessageProbe { state,
                                                          list,
                                                          cmd_held: false });
                     cx.new(|cx| Root::new(view, window, cx))
                 })
-                .expect("the probe window should open")
-          });
+          }), cx);
     let mut probe = VisualTestContext::from_window(window.into(), cx);
     probe.run_until_parked();
     let save = probe.debug_bounds("panel-save-prompt-0")

@@ -202,7 +202,7 @@ pub(crate) fn is_item_available(action: &dyn Action, action_context: Option<&Foc
                                 window: &Window, cx: &mut App)
                                 -> bool {
     let in_window = match action_context {
-        Some(handle) => window.is_action_available_in(action, handle),
+        Some(handle) => window.is_action_available_in(action, handle, cx),
         None => window.is_action_available(action, cx),
     };
     in_window || cx.is_action_available(action)
