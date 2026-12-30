@@ -40,6 +40,12 @@ and dialogs; follow them for any new pane, dialog, or window in `crates/knot`.
   `ButtonVariants` is a single mutually-exclusive field).
 - Destructive/restore actions: always confirm via `window.open_alert_dialog`
   before applying (delete persona, restore defaults, delete workspace, etc).
+  Build it with `.confirm_destructive()` (`controls::ConfirmDestructive`), not
+  gpui-kit's `.confirm()`: that one focuses OK, so a stray Enter deletes.
+- Opening a window: `App::open_window` returns a task and the window exists
+  only later. Go through `window_registry` (`activate_or_open` for a
+  single-instance window, `open_unregistered` otherwise). Dropping the task
+  cancels the open. In tests, use `tests::support::opened`.
 - Monospace: use `cx.theme().mono_font_family` (or `SettingsWindow::mono_text`)
   for anything code/identifier-like - API keys, model names, URLs, commands.
 - Flex overflow: any text/row meant to wrap or scroll inside a flex row needs
