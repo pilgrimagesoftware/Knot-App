@@ -3072,8 +3072,8 @@ dependencies = [
 
 [[package]]
 name = "gpui-terminal"
-version = "0.5.0"
-source = "git+https://github.com/pilgrimagesoftware/gpui-terminal?rev=44244a6d703bf0b951253a0a928b090eab8f39a9#44244a6d703bf0b951253a0a928b090eab8f39a9"
+version = "0.6.0"
+source = "git+https://github.com/pilgrimagesoftware/gpui-terminal?tag=v0.6.0#f6f098252f8c4c448b343c254e3dcd14d37d3b04"
 dependencies = [
  "alacritty_terminal",
  "async-channel",
@@ -6253,8 +6253,8 @@ dependencies = [
 
 [[package]]
 name = "postillion"
-version = "0.3.1"
-source = "git+https://github.com/pilgrimagesoftware/Postillion?rev=e535549c981ebad6d2495a46772c37115e45d2e3#e535549c981ebad6d2495a46772c37115e45d2e3"
+version = "0.4.0"
+source = "git+https://github.com/pilgrimagesoftware/Postillion?tag=v0.4.0#70d62d4270556921726e8e3a7f51335bfe9c713c"
 dependencies = [
  "gpui-kit",
  "libc",

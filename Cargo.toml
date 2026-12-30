@@ -103,8 +103,7 @@ markdown = "1.0.0"
 # the standalone build against crates.io with no `[patch]`. It pins
 # `gpui-kit = "=1.2.0"` exactly, so bump it together with `crates/knot`'s
 # pin: two `gpui` versions in one build are two incompatible `Entity` types.
-# Pinned by revision only until its next release, whose tag replaces this.
-gpui-terminal = { git = "https://github.com/pilgrimagesoftware/gpui-terminal", rev = "44244a6d703bf0b951253a0a928b090eab8f39a9" }
+gpui-terminal = { git = "https://github.com/pilgrimagesoftware/gpui-terminal", tag = "v0.6.0" }
 
 # `gpui-base` fork, branch `knot/fork-1.2.0`, on `v1.2.0`: auto-grow and row
 # sizing on any multi-line input mode (the panel composer is an
