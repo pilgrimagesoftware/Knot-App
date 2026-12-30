@@ -30,8 +30,7 @@ use knot_agents::{Agent, AgentState};
 use uuid::Uuid;
 
 use super::idle::{AgentIdle, idle_start};
-use super::prompt_queue::PromptOrigin;
-use super::{WorkspaceWindow, workspace_agent_ids};
+use super::{WorkspaceWindow, prompt_queue, workspace_agent_ids};
 use crate::consts::FRESH_CONTEXT_REPLY_GRACE;
 use crate::panel_session::PanelSessionSlot;
 
@@ -83,11 +82,12 @@ impl WorkspaceWindow {
     /// channel later, so an agent the user has just answered still reads
     /// Idle, and the restart would discard their answer (#589).
     ///
-    /// Only what a session will still get to counts. A failed prompt waits
-    /// for the user, and a session that ended or never connected sends
-    /// nothing: waiting on those would hold the task for good (#625).
+    /// Only what a session will still get to counts: not a failed prompt or
+    /// one behind it, not one its usage limit holds, and nothing in a session
+    /// that ended or never connected. Waiting on those would hold the task
+    /// for good (#625), and the restart keeps the queue, so none is lost.
     fn user_prompt_under_way(&self, id: Uuid) -> bool {
-        let turn_active = match self.panel_sessions.get(&id).map(|slot| slot.lock()) {
+        let limited = match self.panel_sessions.get(&id).map(|slot| slot.lock()) {
             Some(slot) => match &*slot {
                 PanelSessionSlot::Connecting(_) => false,
                 PanelSessionSlot::Ready(handle) => {
@@ -96,19 +96,18 @@ impl WorkspaceWindow {
                     if state.ended.is_some() {
                         return false;
                     }
-                    state.turn_active
+                    if state.turn_active {
+                        return true;
+                    }
+                    state.held_by_session_limit(SystemTime::now())
                 }
                 PanelSessionSlot::Failed(_) | PanelSessionSlot::Retired => return false,
             },
             None => return false,
         };
-        turn_active
-        || self.panel_prompt_queues.get(&id).is_some_and(|queue| {
-                                                queue.iter().any(|prompt| {
-                                                                prompt.origin == PromptOrigin::User
-                                                                && !prompt.failed
-                                                            })
-                                            })
+        self.panel_prompt_queues
+            .get(&id)
+            .is_some_and(|queue| prompt_queue::sends_a_user_prompt(queue, limited))
     }
 }
 

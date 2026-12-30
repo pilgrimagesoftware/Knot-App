@@ -240,7 +240,7 @@ impl WorkspaceWindow {
                                                             startup_prompt,
                                                             times,
                                                             notices };
-                        panel_session::connect_into(&slot, request, &progress, |session_id| {
+                        panel_session::connect_into(&slot, request, &progress, |opened| {
                             // Written out straight away, not left for the next
                             // roster change: with conversations restored, this
                             // id is what the next launch loads, and nothing
@@ -251,9 +251,10 @@ impl WorkspaceWindow {
                             // before it, as `persist_agents` does.
                             let installed = {
                                 let mut store = store.lock();
-                                if !store.set_acp_session_id_if_current(id,
-                                                                        restart_token,
-                                                                        session_id.to_string())
+                                if !store.record_opened_session(id,
+                                                                restart_token,
+                                                                opened.id.to_string(),
+                                                                opened.resumed)
                                 {
                                     return;
                                 }

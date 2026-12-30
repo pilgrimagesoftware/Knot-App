@@ -66,7 +66,7 @@ impl WorkspaceWindow {
 
     /// Adds `key`'s text to `id`'s conversation as a notice, when it has
     /// one. A Terminal-mode agent has no conversation to add it to.
-    fn autopilot_notice(&self, id: Uuid, key: &str) {
+    pub(super) fn autopilot_notice(&self, id: Uuid, key: &str) {
         let Some(slot) = self.panel_sessions.get(&id)
         else {
             return;
@@ -108,6 +108,13 @@ impl WorkspaceWindow {
                 false
             }
         }
+    }
+
+    /// Sends the go-ahead the user chose in Autopilot's dialog. Their own
+    /// answer, so it ends a hold rather than being dropped by it (#589).
+    pub(super) fn continue_from_autopilot(&mut self, id: Uuid) {
+        self.release_agent(id);
+        self.deliver_autopilot_reply(id, "yes, continue");
     }
 
     /// Drains the entries this window owns, applying each. Entries for
@@ -176,9 +183,7 @@ impl WorkspaceWindow {
                         let view = view.clone();
                         move |_window: &mut gpui_kit::Window, app: &mut gpui_kit::App| {
                             view.update(app, |view, cx| {
-                                // The user's own answer, so it ends a hold.
-                                view.release_agent(id);
-                                view.deliver_autopilot_reply(id, "yes, continue");
+                                view.continue_from_autopilot(id);
                                 cx.notify();
                             });
                         }

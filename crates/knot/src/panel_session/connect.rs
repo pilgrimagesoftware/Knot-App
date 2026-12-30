@@ -85,18 +85,27 @@ pub struct StartupRequest {
     pub context: ContextSource,
 }
 
+/// The session a connect opened.
+#[derive(Debug, Clone, Copy)]
+pub struct OpenedSession<'a> {
+    pub id:      &'a str,
+    /// Whether it is the prior session, loaded. `false` for a new one, also
+    /// when a prior one was asked for and could not be loaded.
+    pub resumed: bool,
+}
+
 /// Connects `request`'s adapter and drives `slot` through the connection
-/// lifecycle, calling `on_session_id` with the opened session id so the
-/// caller can persist it for a later resume.
+/// lifecycle, calling `on_opened` with the opened session so the caller
+/// can persist its id for a later resume.
 ///
 /// Gives way to a retired slot at every step (#382): retiring it while the
 /// adapter is starting drops the half-made connection - and the adapter
 /// with it - and a retire that lands after the connection is made stops
-/// it. Either way nothing is published and `on_session_id` is not called,
+/// it. Either way nothing is published and `on_opened` is not called,
 /// so a torn-down attempt can neither leave an adapter running beside the
 /// next one nor write its session id over the one that replaced it.
 pub async fn connect_into(slot: &Arc<Mutex<PanelSessionSlot>>, mut request: ConnectRequest<'_>,
-                          progress: &ConnectProgress, on_session_id: impl FnOnce(&str)) {
+                          progress: &ConnectProgress, on_opened: impl FnOnce(OpenedSession<'_>)) {
     // Taken under the lock, so an attempt that starts after its slot was
     // retired - or a second task handed the same slot - does nothing.
     let Some(retired) = slot.lock().take_retire_signal()
@@ -139,7 +148,8 @@ pub async fn connect_into(slot: &Arc<Mutex<PanelSessionSlot>>, mut request: Conn
         handle.stop().await;
         return;
     }
-    on_session_id(handle.session_id());
+    on_opened(OpenedSession { id:      handle.session_id(),
+                              resumed: handle.session().resumed(), });
     for notice in notices {
         handle.record_notice(notice);
     }

@@ -106,3 +106,28 @@ fn a_duplicate_is_not_held() {
     assert!(!held(&store, copy));
     assert!(held(&store, id), "the source still is");
 }
+
+/// A window closed on a held agent and opened again: the hold lasts as long as
+/// the conversation it was set on.
+#[test]
+fn a_reopened_session_keeps_it_only_if_the_conversation_resumed() {
+    for resumed in [true, false] {
+        let (mut store, id) = held_agent();
+        let token = store.agent(id).unwrap().restart_token;
+
+        assert!(store.record_opened_session(id, token, "s1".into(), resumed));
+
+        assert_eq!(held(&store, id), resumed);
+        assert_eq!(store.agent(id).unwrap().acp_session_id.as_deref(),
+                   Some("s1"));
+    }
+}
+
+/// A connection from before a restart says nothing about the session the user
+/// is holding now.
+#[test]
+fn a_late_connection_leaves_it() {
+    let (mut store, id) = held_agent();
+    assert!(!store.record_opened_session(id, Uuid::new_v4(), "old".into(), false));
+    assert!(held(&store, id));
+}

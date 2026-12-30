@@ -2,14 +2,13 @@
 //!
 //! The session is a real handshake against a fake adapter that never answers
 //! a prompt, so a turn runs until a test ends it. What a hold stops is here;
-//! `restart` has the fresh-context restart and `controls` what the user
-//! clicks and types.
+//! `autopilot` has its replies, `restart` the fresh-context restart and
+//! `controls` what the user clicks and types.
 
 use std::sync::Arc;
 
 use gpui_kit::{Entity, Modifiers, TestAppContext, VisualTestContext};
 use knot_core::schedule::SkipReason;
-use knot_mcp_tools::AutopilotEffect;
 use knot_messaging::Message;
 use parking_lot::Mutex;
 use tempfile::TempDir;
@@ -21,6 +20,7 @@ use crate::window_registry::{WindowKey, WindowRegistry};
 use crate::workspace_window::WorkspaceWindow;
 use crate::workspace_window::prompt_queue::PromptOrigin;
 
+mod autopilot;
 mod controls;
 mod restart;
 
@@ -283,12 +283,28 @@ fn a_queued_nudge_is_withdrawn_and_sent_after_release(cx: &mut TestAppContext) {
     assert_eq!(fixture.delivered(), [inbox_prompt()]);
 }
 
-/// A nudge the agent already has is not repeated by a hold and release.
+/// The hold kept the message from the turn its nudge started, so the release
+/// owes another nudge (#589 review).
 #[gpui_kit::test]
-fn a_delivered_nudge_is_not_sent_again(cx: &mut TestAppContext) {
+fn a_message_withheld_from_its_own_turn_is_nudged_again(cx: &mut TestAppContext) {
     let mut fixture = fixture(cx);
     fixture.receive("one");
     fixture.nudge();
+    fixture.hold();
+    fixture.release();
+    fixture.end_turn();
+    fixture.nudge();
+    fixture.nudge();
+    assert_eq!(fixture.delivered(), [inbox_prompt(), inbox_prompt()]);
+}
+
+/// One the agent read before the hold is not.
+#[gpui_kit::test]
+fn a_message_read_before_the_hold_is_not_nudged_again(cx: &mut TestAppContext) {
+    let mut fixture = fixture(cx);
+    fixture.receive("one");
+    fixture.nudge();
+    fixture.messages.lock().mark_read(fixture.agent);
     fixture.hold();
     fixture.release();
     fixture.end_turn();
@@ -350,6 +366,16 @@ fn deleting_the_queued_answer_leaves_it_held(cx: &mut TestAppContext) {
     assert!(fixture.held());
 }
 
+/// A broadcast is the user's prompt to each agent it reaches.
+#[gpui_kit::test]
+fn a_broadcast_ends_the_hold(cx: &mut TestAppContext) {
+    let mut fixture = fixture(cx);
+    fixture.hold();
+    fixture.update(|view, _| view.broadcast_to_agents("everyone, stop"));
+    assert!(!fixture.held());
+    assert_eq!(fixture.delivered(), ["everyone, stop"]);
+}
+
 /// Only the user's prompts end a hold.
 #[gpui_kit::test]
 fn a_prompt_knot_sends_leaves_it_held(cx: &mut TestAppContext) {
@@ -376,22 +402,4 @@ fn a_held_agent_is_busy_to_the_schedule(cx: &mut TestAppContext) {
     fixture.hold();
     assert_eq!(fixture.update(|view, _| view.scheduled_run_blocker(agent)),
                Some(SkipReason::Held));
-}
-
-/// "A reply lands during a hold": not sent, then or after the release.
-#[gpui_kit::test]
-fn autopilot_does_not_answer_for_a_held_agent(cx: &mut TestAppContext) {
-    let mut fixture = fixture(cx);
-    let agent = fixture.agent;
-    fixture.hold();
-
-    fixture.update(|view, cx| {
-               view.apply_autopilot_effect(agent, AutopilotEffect::InjectText("go on".into()), cx);
-           });
-    fixture.release();
-    fixture.end_turn();
-
-    assert_eq!(fixture.delivered(), [""; 0]);
-    assert_eq!(fixture.state.lock().messages.last(),
-               Some(&PanelMessage::Notice(knot_core::l10n::t("autopilot.notice.held"))));
 }
