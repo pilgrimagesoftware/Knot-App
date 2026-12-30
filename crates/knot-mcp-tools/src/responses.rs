@@ -22,6 +22,9 @@ pub struct AgentInfo {
     /// Locked against messaging (#310): a message to it, or from it, is
     /// refused.
     pub locked:        bool,
+    /// Held by the user, who is reading its conversation (#589): a message
+    /// to it is accepted and waits until they release it.
+    pub held:          bool,
     pub description:   String,
     pub capabilities:  Vec<String>,
     pub tools:         Vec<String>,
@@ -99,7 +102,8 @@ pub struct SendMessageResponse {
 #[derive(Debug, Serialize)]
 pub struct CheckMessagesResponse {
     pub messages: Vec<MessageInfo>,
-    /// Said when a task is held back from `messages` (#627).
+    /// Said when something is held back from `messages`: a task (#627), or
+    /// everything unread while the user holds the agent (#589).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub notice:   Option<&'static str>,
 }
