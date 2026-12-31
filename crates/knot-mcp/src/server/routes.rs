@@ -292,6 +292,7 @@ async fn mcp_rpc(State(state): State<AppState>, Extension(principal): Extension<
         return refused;
     }
 
+    let sent_session = session_id.clone();
     let (caller, response_session_id) = connection(&state,
                                                    request.method == "initialize",
                                                    session_id,
@@ -305,6 +306,11 @@ async fn mcp_rpc(State(state): State<AppState>, Extension(principal): Extension<
     }
 
     if request.method.starts_with("notifications/") {
+        if request.method == "notifications/cancelled"
+           && let Some(id) = cancelled_id(&request)
+        {
+            state.in_flight.cancel(&(principal, sent_session, id));
+        }
         return StatusCode::ACCEPTED.into_response();
     }
 
@@ -316,10 +322,21 @@ async fn mcp_rpc(State(state): State<AppState>, Extension(principal): Extension<
     if let Some(log) = state.log.as_ref() {
         log.info(Subject::Request, format!("[{who}] {}", request.method));
     }
-    let response = rpc::dispatch(&request,
+    let dispatch = rpc::dispatch(&request,
                                  state.catalog.as_ref(),
                                  state.log.as_ref(),
-                                 &caller).await;
+                                 &caller);
+    let response = match request.id.clone() {
+        Some(id) if request.method == "tools/call" => {
+            let key = (principal, sent_session, id);
+            match state.in_flight.unless_cancelled(key, dispatch).await {
+                Some(response) => response,
+                // The client no longer wants an answer.
+                None => return StatusCode::ACCEPTED.into_response(),
+            }
+        }
+        _ => dispatch.await,
+    };
     let outcome = if response.error.is_some() {
         "error"
     }
@@ -344,6 +361,12 @@ async fn mcp_rpc(State(state): State<AppState>, Extension(principal): Extension<
         resp.headers_mut().insert(SESSION_HEADER, value);
     }
     resp
+}
+
+/// The request a `notifications/cancelled` names.
+fn cancelled_id(request: &JsonRpcRequest) -> Option<JsonRpcId> {
+    let id = request.params.as_ref()?.get("requestId")?;
+    serde_json::from_value(id.clone()).ok()
 }
 
 fn json_rpc_error_response(code: i64, message: String) -> Response {

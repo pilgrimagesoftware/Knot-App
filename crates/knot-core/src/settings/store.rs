@@ -103,6 +103,9 @@ pub struct Settings {
     pub reopen_workspaces_on_launch:    bool,
     pub mcp_server_enabled:             bool,
     pub mcp_server_port:                u16,
+    /// Ask before an MCP `create-agent` or `create-worktree` call that runs a
+    /// command or leaves the repository's parent folder. Off by default.
+    pub mcp_confirm_creation:           bool,
     pub source_base_folder:             String,
     #[serde(rename = "sourceBaseFolderInitialized")]
     pub source_folder_detected:         bool,
@@ -211,6 +214,7 @@ impl Default for Settings {
                reopen_workspaces_on_launch:    true,
                mcp_server_enabled:             true,
                mcp_server_port:                MCP_PORT_DEFAULT,
+               mcp_confirm_creation:           false,
                source_base_folder:             String::new(),
                source_folder_detected:         false,
                desktop_notifications_enabled:  true,

@@ -18,6 +18,7 @@ use crate::consts::MCP_CONFIRM_ALLOW_DELAY;
 use crate::workspace_window::WorkspaceWindow;
 use crate::workspace_window::shortcuts_tests::{Fixture, window_with_agents};
 
+mod notify;
 mod typing;
 
 fn request(requester: Uuid) -> ConfirmationRequest {

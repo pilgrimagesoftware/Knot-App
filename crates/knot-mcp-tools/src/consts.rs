@@ -20,11 +20,6 @@ pub const DISPATCH_TASK: &str = "dispatch-task";
 pub const COMPLETE_TASK: &str = "complete-task";
 pub const TASK_STATUS: &str = "task-status";
 
-/// How long an MCP call waits for the user to confirm it (D9) before it is
-/// refused. Long enough to read the dialog; short enough that an agent
-/// whose user is away gets an answer it can act on.
-pub const CONFIRMATION_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(120);
-
 /// What `check-messages` says while it holds back a task that is to start on
 /// a fresh conversation (#627). It has to stop the agent polling: only its
 /// turn ending lets the restart happen.

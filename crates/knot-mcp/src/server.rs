@@ -22,6 +22,8 @@ struct AppState {
     agents:      AgentsSnapshotFn,
     hooks:       Option<Arc<dyn AgentHookHandler>>,
     sessions:    McpSessionManager,
+    /// Tool calls a client can still cancel.
+    in_flight:   inflight::InFlight,
     /// Requests served since the heartbeat last reported. Read with
     /// `swap(0)`, so a request arriving mid-tick is counted in exactly one
     /// interval rather than in both or neither.
@@ -70,6 +72,7 @@ impl McpServer {
                                  agents,
                                  hooks: None,
                                  sessions: McpSessionManager::new(),
+                                 in_flight: inflight::InFlight::default(),
                                  served: Arc::new(AtomicU64::new(0)),
                                  log: None,
                                  credentials: CredentialRegistry::new(),
@@ -252,6 +255,7 @@ impl McpServer {
 }
 
 mod guard;
+mod inflight;
 mod routes;
 
 #[cfg(test)]

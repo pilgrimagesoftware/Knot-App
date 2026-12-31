@@ -18,6 +18,8 @@
 
 use gpui_kit::{Context, SystemNotification};
 use knot_agents::AgentState;
+use knot_git::visible;
+use knot_mcp_tools::ConfirmationRequest;
 use uuid::Uuid;
 
 use crate::app_state::{notification_body, should_notify, should_show_awaiting_notice};
@@ -50,6 +52,27 @@ impl WorkspaceWindow {
               tag:     MCP_FAILURE_NOTIFICATION_TAG.into(),
               title:   knot_core::l10n::t("mcp_server.failure_title").into(),
               body:    knot_core::l10n::t("mcp_server.failure_body").into(),
+              actions: Vec::new(),
+          });
+    }
+
+    /// Says an MCP call is waiting for the user to allow it, unless they are
+    /// already looking at the window that shows the dialog. The tag is the
+    /// requesting agent's id, so a click opens that agent.
+    pub(in crate::workspace_window) fn notify_mcp_confirmation(&self,
+                                                               request: &ConfirmationRequest,
+                                                               cx: &mut Context<Self>) {
+        let on_screen = cx.active_window()
+                          .is_some_and(|active| active == self.window_handle);
+        if !should_notify(crate::settings_global::read(cx).desktop_notifications_enabled,
+                          !on_screen)
+        {
+            return;
+        }
+        cx.show_system_notification(SystemNotification {
+              tag:     request.requester.to_string().into(),
+              title:   format!("Knot - {}", visible(&request.requester_name)).into(),
+              body:    knot_core::l10n::t("mcp_confirm.notification_body").into(),
               actions: Vec::new(),
           });
     }

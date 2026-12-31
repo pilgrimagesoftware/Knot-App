@@ -6,9 +6,13 @@
 //! window that owns the requesting agent claims it on its repaint poll and
 //! shows one dialog at a time, the next once the last is gone. Allow answers
 //! yes; Deny, Escape, or the dialog going away unanswered answers no, and the
-//! call fails with nothing created. The call's own timeout answers no if nobody
-//! does; a request the call has stopped waiting for is never opened, and a
-//! dialog already open for one says it expired and stops offering Allow.
+//! call fails with nothing created. Knot sets no time limit: the request waits
+//! until the user answers or the calling client gives up. A request the call
+//! has stopped waiting for is never opened, and a dialog already open for one
+//! says it expired and stops offering Allow.
+//!
+//! Only reached when `mcp_confirm_creation` is on. A desktop notification says
+//! a request is waiting unless this window is the active one.
 //!
 //! The dialog can open while the user is typing, so Space and Return deny only
 //! after a pause in the typing ([`TypingGuard`]).
@@ -147,7 +151,7 @@ impl WorkspaceWindow {
     /// workspace, unless this window is still showing one. Requests from
     /// another workspace's agents are left for that window; one from an agent
     /// no window knows is claimed by the first window to look, so it is never
-    /// left to time out unseen.
+    /// left waiting unseen.
     ///
     /// The rest stay on the queue in order, where they can still expire and
     /// where closing this window doesn't take them along.
@@ -188,6 +192,7 @@ impl WorkspaceWindow {
         else {
             return;
         };
+        self.notify_mcp_confirmation(&pending.request, cx);
         let slot: Slot = Arc::new(Mutex::new(Some(pending)));
         self.mcp_confirmation = Arc::downgrade(&slot);
         let window = self.window_handle;
