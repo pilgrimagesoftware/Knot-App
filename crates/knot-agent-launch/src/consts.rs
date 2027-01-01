@@ -162,3 +162,11 @@ pub const CLAUDE_ARGV_DELIVERY_ENV: &str = "CLAUDE_CODE_EXECUTABLE";
 
 /// The Claude options that do the same when present in `extraArgs`.
 pub const CLAUDE_ARGV_DELIVERY_OPTIONS: &[&str] = &["settings", "sdk-url"];
+
+/// Claude Code's own limit on an MCP tool call, which a user may set in the
+/// environment or a settings file.
+pub const CLAUDE_MCP_TOOL_TIMEOUT_ENV: &str = "MCP_TOOL_TIMEOUT";
+
+/// How long Claude waits on a Knot tool while Knot asks the user to confirm
+/// creations. Without it an HTTP request ends after 60 seconds.
+pub const CONFIRM_TOOL_TIMEOUT: std::time::Duration = std::time::Duration::from_hours(1);

@@ -28,3 +28,20 @@ Knot SHALL raise a notification naming the requesting agent. A
 
 - **WHEN** the client sends `notifications/cancelled` for a waiting call
 - **THEN** the call is dropped and its request can no longer be allowed
+
+### Requirement: A launched Claude agent waits for the answer
+
+A Claude session started while the setting is on SHALL be given a one-hour
+tool call limit for Knot's MCP server only. A `MCP_TOOL_TIMEOUT` the user set
+in the environment or a Claude settings file SHALL be left in charge. Other
+agent types keep their client's limit, which Knot cannot set per server.
+
+#### Scenario: The user answers late
+
+- **WHEN** the setting is on and the user answers after six minutes
+- **THEN** a Claude agent's call is still waiting and receives the answer
+
+#### Scenario: The user chose a limit
+
+- **WHEN** `MCP_TOOL_TIMEOUT` is set
+- **THEN** Knot adds no limit of its own

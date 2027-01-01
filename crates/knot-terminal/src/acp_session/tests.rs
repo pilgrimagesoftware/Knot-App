@@ -152,7 +152,8 @@ done"#,
     let env = [("KNOT_TEST_LOG".to_owned(), log.display().to_string())];
     let url = "http://127.0.0.1:9/mcp?agent=agent-7";
     let target = SessionTarget { prior_session_id: Some("thread-7"),
-                                 mcp: Some(knot_acp::McpEndpoint { url,
+                                 mcp: Some(knot_acp::McpEndpoint { claude_tool_timeout: None,
+                                                                   url,
                                                                    bearer: Some("knot_a_test") }),
                                  env: &env,
                                  ..project() };

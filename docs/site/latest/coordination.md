@@ -78,7 +78,16 @@ If an agent's adapter stops sending its credential, its calls to Knot's tools ar
 
 By default agents create agents and worktrees without asking. To approve the risky ones yourself, turn on **Settings → MCP → Ask before agents create risky things**. Two kinds of call then wait for a dialog that names the agent asking, the command and the folder: `create-agent` for a shell agent that runs a command, and a worktree (from `create-worktree`, or `create-agent` with `createWorktree: true`) placed outside the repository's parent folder. A plain shell, and a worktree beside its repository, still go ahead without asking. **Deny** or closing the dialog fails the call and creates nothing. Control, bidirectional and zero-width characters in the command or folder are shown written out (for example `\u{202e}`), never obeyed; the repository trust banner shows git settings the same way.
 
-Knot sets no time limit on the wait, and posts a desktop notification if the window isn't active (with desktop notifications on). The agent's own client can still give up: Claude Code limits each HTTP MCP request to 60 seconds and an idle tool call to five minutes by default. When it does, the call creates nothing and the dialog says the request expired. To wait longer, set `MCP_TOOL_TIMEOUT` (milliseconds) in the environment the agent starts in.
+Knot sets no time limit on the wait, and posts a desktop notification if the window isn't active (with desktop notifications on). The agent's own client can still give up. When it does, the call creates nothing and the dialog says the request expired.
+
+| Agent | Waits | To change it |
+| --- | --- | --- |
+| Claude Code | 1 hour | `MCP_TOOL_TIMEOUT` (milliseconds) |
+| opencode | 10 minutes | Fixed |
+| Gemini CLI | 10 minutes | Fixed |
+| Codex | 5 minutes | Fixed |
+
+Claude Code on its own gives up after 60 seconds, so Knot raises the limit for its own server, and no other, on sessions started while the setting is on. Restart an agent that was already running when you turned it on. If you set `MCP_TOOL_TIMEOUT` in the environment Knot starts in, or under `env` in a Claude settings file, Knot leaves your value in charge; 60000 or less keeps the 60-second limit. The other values are each client's default for the servers Knot hands it.
 
 ### Status and display
 

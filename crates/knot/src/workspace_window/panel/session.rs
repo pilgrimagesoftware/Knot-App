@@ -172,7 +172,21 @@ impl WorkspaceWindow {
         let resume_registration_prompt =
             knot_agent_launch::resume_registration_prompt(&agent.agent_type, mcp_url.is_some());
         let agent_type = agent.agent_type.clone();
+        // Only while creations wait on the user, and only with MCP on.
+        let confirming = mcp_url.is_some() && crate::settings_global::read(cx).mcp_confirm_creation;
         self.runtime.spawn(async move {
+                        let claude_tool_timeout = if confirming {
+                            let cwd = std::path::PathBuf::from(&cwd);
+                            let agent_type = agent_type.clone();
+                            tokio::task::spawn_blocking(move || {
+                                knot_agent_launch::claude_tool_timeout(&agent_type, &cwd)
+                            }).await
+                              .ok()
+                              .flatten()
+                        }
+                        else {
+                            None
+                        };
                         // Reads the agent CLI's settings files, so off the
                         // UI thread and off the runtime's workers. A join
                         // failure costs only the default, not the session.
@@ -226,6 +240,7 @@ impl WorkspaceWindow {
                                                                 knot_acp::McpEndpoint {
                                                                     url,
                                                                     bearer: credentials.as_ref().map(|pair| pair.tool.expose()),
+                                                                    claude_tool_timeout,
                                                                 }
                                                             }),
                                                             registration_prompt,
