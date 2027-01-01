@@ -17,7 +17,7 @@ when it opens. Switching tabs preserves in-progress text.
 
 | Tab | Sections and controls |
 |---|---|
-| General | Appearance (Auto/System/Light/Dark); Startup ("Restore agents on launch", "Restore last conversation" - enabled only while agent restore is on, keeping its value when off, "Re-open workspaces on launch" - on by default, enabled only while agent restore is on); Notifications ("Desktop notifications"); Agent Panel ("Shift+Enter to send" - when off, Enter sends and Shift+Enter adds a newline) |
+| General | Appearance (Auto/System/Light/Dark); Startup ("Restore agents on launch", "Restore last conversation" - enabled only while agent restore is on, keeping its value when off, "Re-open workspaces on launch" - on by default, enabled only while agent restore is on); Notifications ("Desktop notifications"); [Error reporting](#error-reporting); Agent Panel ("Shift+Enter to send" - when off, Enter sends and Shift+Enter adds a newline) |
 | Coding | Source Folder (current folder, folder picker, clear with confirmation); a tab per agent type, each with one group holding that agent's options field and, for Claude and Codex, its adapter's command, version and Update action |
 | Autopilot | Enable autopilot, AI Provider picker, API key, Action picker, and custom prompt configuration (see [Autopilot]({{ '/latest/autopilot/' | relative_url }})) |
 | Voice | "Enable voice input"; engine picker (Apple SpeechAnalyzer only, disabled); read-only push-to-talk key, not changeable here; "Auto-insert transcription"; controls disabled while voice input is off |
@@ -119,6 +119,18 @@ reports, and not for an agent already awaiting input or one currently visible
 in the active workspace. Clicking a notification brings Knot to the front and
 takes you to that agent: its workspace's window opens, or comes forward if it is
 already open, with the agent selected.
+
+## Error reporting
+
+**General → Send error reports** sends Knot's crashes, errors, timings and own log messages to Sentry. It's off until you turn it on, and turning it off stops sending at once.
+
+Reports carry the Knot version, OS and stack traces. They never carry agent prompts, terminal output, file paths, tokens, your machine's name or a panic's message.
+
+The switch appears only in a build that has a Sentry DSN. Release builds have one compiled in and ignore `SENTRY_DSN` at run time. To use your own with a build from source, set it when building (a debug build also reads it when running):
+
+```bash
+SENTRY_DSN="<your project's DSN>" make run
+```
 
 ## Autopilot
 

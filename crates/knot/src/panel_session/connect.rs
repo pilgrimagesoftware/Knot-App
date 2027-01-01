@@ -135,6 +135,8 @@ pub async fn connect_into(slot: &Arc<Mutex<PanelSessionSlot>>, mut request: Conn
         }
         Err(error) => {
             eprintln!("adapter failed to connect: agent {agent_id}: {error}");
+            // The error text stays local: it can quote paths and output.
+            tracing::error!("agent adapter failed to connect");
             // Retired in the meantime: a failure nobody is waiting to see.
             let _ = PanelSessionSlot::publish(slot, PanelSessionSlot::Failed(error));
             return;
@@ -199,6 +201,7 @@ struct Prepared {
 /// Its own future so that dropping it is the cancellation: the adapter
 /// subprocess belongs to the transport this future owns until it returns,
 /// and the transport kills it on drop.
+#[tracing::instrument(name = "agent.connect", skip_all)]
 async fn prepare(request: ConnectRequest<'_>, progress: &ConnectProgress)
                  -> std::result::Result<Prepared, String> {
     let target = SessionTarget { cwd:              request.cwd,

@@ -204,6 +204,10 @@ pub(crate) fn run() {
     if let Err(err) = settings.install_default_personas() {
         eprintln!("failed to install default personas: {err}");
     }
+    // Before any thread starts, so each inherits the client. Held until the
+    // app stops; sends nothing unless the user turned reporting on.
+    let _reporting = knot_telemetry::init(settings.error_reporting);
+    tracing::info!("Knot started");
     // Before anything runs git: a repository whose own configuration names
     // programs runs no git until the user trusts it.
     crate::repository_trust::install(settings.trusted_repositories.clone());

@@ -110,6 +110,9 @@ pub struct Settings {
     #[serde(rename = "sourceBaseFolderInitialized")]
     pub source_folder_detected:         bool,
     pub desktop_notifications_enabled:  bool,
+    /// Send errors, crashes, traces and Knot's own log lines to Sentry. Off
+    /// by default. See `openspec/changes/sentry-error-reporting`.
+    pub error_reporting:                bool,
     /// Check the release feed shortly after launch and then daily. On by
     /// default. See `openspec/changes/in-app-updater` (`app-updates`).
     pub auto_check_updates:             bool,
@@ -218,6 +221,7 @@ impl Default for Settings {
                source_base_folder:             String::new(),
                source_folder_detected:         false,
                desktop_notifications_enabled:  true,
+               error_reporting:                false,
                auto_check_updates:             true,
                skipped_update_version:         None,
                announced_update_version:       None,

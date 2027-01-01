@@ -49,6 +49,7 @@ pub(crate) fn start_mcp_server(agents: Arc<Mutex<knot_agents::AgentStore>>,
             Ok(rt) => rt,
             Err(err) => {
                 eprintln!("failed to start MCP server runtime: {err}");
+                tracing::error!("MCP server runtime failed to start");
                 return;
             }
         };

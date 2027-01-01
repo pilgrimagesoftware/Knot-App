@@ -297,6 +297,33 @@ impl SettingsWindow {
                     ))
     }
 
+    /// Whether Knot reports its errors. Offered only by a build that has
+    /// somewhere to send them.
+    fn reporting_group(cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let settings_window = cx.entity();
+        let enabled = crate::settings_global::read(cx).error_reporting;
+        crate::controls::group(knot_core::l10n::t("settings.general.reporting"))
+            .child(Self::row(
+                knot_core::l10n::t("settings.general.error_reporting"),
+                Switch::new("error-reporting")
+                    .checked(enabled)
+                    .on_click(move |checked, _, app| {
+                        let checked = *checked;
+                        settings_window.update(app, |view, cx| {
+                            crate::settings_global::write(cx, |settings| {
+                                settings.error_reporting = checked;
+                            });
+                            knot_telemetry::set_enabled(checked);
+                            view.persist(cx);
+                        });
+                    }),
+            ))
+            .child(Self::hint(
+                cx,
+                knot_core::l10n::t("settings.general.error_reporting_hint"),
+            ))
+    }
+
     pub(crate) fn render_general(&self, cx: &mut Context<Self>) -> impl IntoElement {
         v_flex().gap_3()
                 .child(self.appearance_group(cx))
@@ -306,5 +333,6 @@ impl SettingsWindow {
                 .child(Self::updates_group(cx))
                 .child(self.agent_panel_group(cx))
                 .child(self.idle_group(cx))
+                .children(knot_telemetry::available().then(|| Self::reporting_group(cx)))
     }
 }
