@@ -16,6 +16,7 @@ mod default_mode;
 mod escape;
 mod handoff;
 mod instructions;
+mod mcp_wait;
 mod registration;
 mod startup;
 mod user_inputs;
@@ -38,6 +39,7 @@ pub use instructions::{
     DeliveryRequest, InstructionCarrier, InstructionDelivery, InstructionsFile,
     instruction_carrier, instruction_delivery, merge_session_meta, standing_instructions,
 };
+pub use mcp_wait::claude_tool_timeout;
 pub use registration::{
     acp_registration_prompt, knot_instructions, registration_prompt, registration_user_prompt,
     resume_registration_prompt,

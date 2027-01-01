@@ -170,7 +170,8 @@ async fn session_new_carries_the_knot_mcp_server_when_enabled_and_supported() {
 
 fn endpoint(bearer: Option<&str>) -> McpEndpoint<'_> {
     McpEndpoint { url: "http://127.0.0.1:8767/mcp",
-                  bearer }
+                  bearer,
+                  claude_tool_timeout: None }
 }
 
 /// `mcp-auth` D3: the agent's tool credential rides in the entry's
@@ -236,6 +237,37 @@ async fn logged_session_new(client: &AcpClient, log: &std::path::Path) -> Value 
                   .find(|line| line.contains("session/new"))
                   .expect("session/new request logged");
     serde_json::from_str(line).expect("a JSON request")
+}
+
+/// ACP has no timeout field, so a timed server goes to Claude as an SDK
+/// option - and only there, or the adapter's ACP entry would replace it.
+#[tokio::test]
+async fn a_tool_timeout_moves_the_server_into_the_claude_options() {
+    let log = tempfile::NamedTempFile::new().unwrap();
+    let meta = json!({ "claudeCode": { "options": { "model": "opus" } } });
+    let (client, _events) =
+        AcpClient::connect(logging_fake_agent(log.path(), true)).await
+                                                                .expect("connect");
+    let client = client.with_session_meta(Some(meta));
+    let endpoint = McpEndpoint { claude_tool_timeout: Some(std::time::Duration::from_secs(3600)),
+                                 ..endpoint(Some("knot_a_test-credential")) };
+
+    client.session_new("/tmp/project", Some(endpoint))
+          .await
+          .expect("session");
+
+    let log = std::fs::read_to_string(log.path()).unwrap();
+    let request: Value = log.lines()
+                            .find(|line| line.contains("session/new"))
+                            .and_then(|line| serde_json::from_str(line).ok())
+                            .expect("session/new logged");
+    assert_eq!(request["params"]["mcpServers"], json!([]));
+    assert_eq!(request["params"]["_meta"]["claudeCode"]["options"],
+               json!({ "model": "opus",
+                       "mcpServers": { "knot": {
+                           "type": "http", "url": "http://127.0.0.1:8767/mcp",
+                           "timeout": 3_600_000,
+                           "headers": { "Authorization": "Bearer knot_a_test-credential" } } } }));
 }
 
 #[tokio::test]

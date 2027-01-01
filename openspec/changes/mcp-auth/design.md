@@ -198,7 +198,8 @@ drops the whole registry.
 ### D9: Confirmation for MCP-created commands and worktrees (in scope)
 
 Authentication establishes *which* agent is calling, not that the user wants
-the effect. These calls wait for a user confirmation that shows the requesting
+the effect. Since `opt-in-mcp-confirmation` the gate is off unless the user
+turns it on, and has no timeout. When on, these calls wait for a user confirmation that shows the requesting
 agent, the command and the folder:
 
 - `create-agent` with `agentType: shell` and a non-empty `shellCommand`;
@@ -206,8 +207,7 @@ agent, the command and the folder:
   destination is outside the repository's parent directory after
   canonicalisation.
 
-A denial, or no answer within the confirmation timeout, returns a tool error
-and creates nothing. The same applies to any agent type whose launch command
+A denial returns a tool error and creates nothing. The same applies to any agent type whose launch command
 becomes user-definable over MCP in future; none is today (`shellCommand` is
 honoured only for `shell`). A shell agent with no command (a plain
 interactive shell) and a worktree beside the repository need no confirmation.

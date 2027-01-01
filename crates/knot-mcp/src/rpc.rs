@@ -6,7 +6,7 @@ use crate::log::{Logger, Subject, describe_call, describe_caller};
 use crate::protocol_version;
 use crate::tools::{Caller, ToolCatalog};
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum JsonRpcId {
     String(String),

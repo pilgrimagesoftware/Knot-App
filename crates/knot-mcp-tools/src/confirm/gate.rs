@@ -12,7 +12,8 @@ use crate::consts;
 
 impl McpToolCatalog {
     /// The error to answer `tool` with instead of running it when it needs
-    /// the user's confirmation and did not get it; `None` to run it.
+    /// the user's confirmation and did not get it; `None` to run it. Always
+    /// `None` unless the user turned confirmation on.
     ///
     /// The request is worked out again after the answer, and the call is
     /// refused if it changed: what runs is exactly what the user saw - a
@@ -31,6 +32,10 @@ impl McpToolCatalog {
     pub(crate) async fn unconfirmed(&self, tool: &str, arguments: &serde_json::Value,
                                     bound: Option<Uuid>)
                                     -> Option<ToolCallResult> {
+        let settings = self.settings.lock().clone();
+        if !settings.is_some_and(|settings| settings.read().mcp_confirm_creation) {
+            return None;
+        }
         let requester = self.requester(tool, arguments, bound);
         let Some(requester) = requester
         else {
@@ -56,8 +61,7 @@ impl McpToolCatalog {
         // Copied out first: a guard alive across the await would hold the
         // lock until the user answers.
         let queue = self.confirmations.lock().clone();
-        let timeout = *self.confirmation_timeout.lock();
-        let confirmed = await_confirmation(queue.as_ref(), request.clone(), timeout).await;
+        let confirmed = await_confirmation(queue.as_ref(), request.clone()).await;
         if !confirmed {
             return Some(ToolCallResult::error(
                 "Refused: the user did not confirm this call, so nothing was created. Ask the user \
@@ -113,8 +117,8 @@ impl McpToolCatalog {
 }
 
 /// An agent's place in line for a confirmation, released when the call
-/// stops waiting however it stops - answered, timed out, or the tool call
-/// itself dropped.
+/// stops waiting however it stops - answered, or the tool call itself
+/// dropped.
 struct Waiting<'a> {
     waiting:   &'a parking_lot::Mutex<std::collections::HashSet<Uuid>>,
     requester: Uuid,

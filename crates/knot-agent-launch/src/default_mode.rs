@@ -52,7 +52,7 @@ pub(crate) fn default_mode_with(agent_type: &str, cwd: &Path, config_dir: Option
 
 /// Claude Code's user config directory: `$CLAUDE_CONFIG_DIR`, else
 /// `~/.claude`.
-fn claude_config_dir() -> Option<PathBuf> {
+pub(crate) fn claude_config_dir() -> Option<PathBuf> {
     if let Some(dir) = std::env::var_os(CLAUDE_CONFIG_DIR_ENV).filter(|dir| !dir.is_empty()) {
         return Some(PathBuf::from(dir));
     }

@@ -23,12 +23,13 @@ another connection presenting `x`'s credential.
 
 ### Requirement: MCP-created commands and distant worktrees need confirmation
 
-An MCP call to `create-agent` with `agentType: shell` and a non-empty
+While the user has confirmation turned on (off by default, see
+`opt-in-mcp-confirmation`), an MCP call to `create-agent` with `agentType: shell` and a non-empty
 `shellCommand`, or one that creates a worktree (via `create-worktree` or
 `createWorktree: true`) whose canonical destination is outside the
 repository's parent directory, SHALL wait for the user to confirm a dialog
-naming the requesting agent, the command and the folder. A denial or timeout
-SHALL return a tool error and create nothing.
+naming the requesting agent, the command and the folder. A denial SHALL
+return a tool error and create nothing. Knot SHALL NOT time the wait out.
 
 Every value the dialog shows SHALL be escaped so that control, line-separator,
 format (bidirectional and zero-width) and otherwise invisible characters
@@ -40,9 +41,9 @@ agent the call names, by name or by id. A call that needs confirmation and
 names no agent SHALL be refused without a dialog.
 
 A request whose call has stopped waiting SHALL NOT be offered for approval: it
-SHALL leave the queue when it times out, SHALL NOT be opened afterwards, and a
-dialog already open for it SHALL say that the request expired and SHALL NOT
-accept Allow.
+SHALL leave the queue when the client cancels it or disconnects, SHALL NOT be
+opened afterwards, and a dialog already open for it SHALL say that the request
+expired and SHALL NOT accept Allow.
 
 #### Scenario: The user confirms a shell command
 
@@ -56,11 +57,11 @@ accept Allow.
 - **THEN** the call fails with a tool error and no agent, worktree or folder
   is created
 
-#### Scenario: The call times out while the dialog is open
+#### Scenario: The client gives up while the dialog is open
 
-- **WHEN** the confirmation's timeout passes with its dialog still open
-- **THEN** the call fails with a tool error, the dialog says the request
-  expired, and clicking Allow neither answers nor closes it
+- **WHEN** the client cancels the call, or disconnects, with its dialog still open
+- **THEN** nothing is created, the dialog says the request expired, and
+  clicking Allow neither answers nor closes it
 
 #### Scenario: The requester named by name
 

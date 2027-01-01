@@ -428,6 +428,8 @@ settings:
     blurb: "Knot runs a local MCP server so coding agents can coordinate with each other and control the app."
     server_settings: "Server Settings"
     enable: "Enable MCP server"
+    confirm_creation: "Ask before agents create risky things"
+    confirm_creation_hint: "Shows a dialog before an agent starts a shell command, or creates a worktree outside the repository's folder. The agent waits until you answer or its client gives up."
     port: "Port"
     url: "URL"
     install_command: "Installation Command"
@@ -1552,8 +1554,9 @@ mcp_confirm:
   distant_note: "This folder is a new worktree outside the repository's folder."
   allow: "Allow"
   deny: "Deny"
+  notification_body: "Waiting for you to allow a request."
   # Shown in place of the request once the agent's call stopped waiting
-  # for an answer (it timed out); Allow is disabled.
+  # for an answer (it cancelled or disconnected); Allow is disabled.
   expired: "This request expired: the agent stopped waiting for an answer, so nothing will run."
 markdown:
   # A link in rendered Markdown (a reply, the Markdown pane) that is not a web
