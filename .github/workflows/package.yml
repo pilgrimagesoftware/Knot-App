@@ -86,6 +86,9 @@ jobs:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          # Compiled in; without it the app offers no error reporting. A DSN
+          # only allows sending events, so it is a variable, not a secret.
+          SENTRY_DSN: ${{ vars.SENTRY_DSN }}
           # `before-packaging-command` runs a plain `cargo build` with no
           # `--target`, which would write to target/release while packaging
           # looks under target/<triple>/release.

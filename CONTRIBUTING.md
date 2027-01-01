@@ -76,6 +76,10 @@ workflow is used at a full commit SHA with its version in a comment
 updates move both. A new `uses:` must follow the same form, or
 `make pins-check` fails.
 
+### Error reporting
+
+`SENTRY_DSN` turns on the error reporting setting, at run time or compiled in at build time. Without it the app has no reporting. Release builds take it from the `SENTRY_DSN` repository variable (`package.yml`).
+
 ## Commit messages
 
 [Conventional Commits](https://www.conventionalcommits.org/). Use the crate name
