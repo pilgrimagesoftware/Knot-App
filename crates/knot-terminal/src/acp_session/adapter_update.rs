@@ -219,14 +219,13 @@ mod tests {
     #[cfg(unix)]
     #[tokio::test]
     async fn unparsable_npm_list_output_reports_the_exit_status_and_stderr() {
-        use std::os::unix::fs::PermissionsExt;
+        use knot_core::test_script::write_script;
 
         let dir = tempfile::tempdir().expect("tempdir");
         let npm = dir.path().join("npm");
-        std::fs::write(&npm,
-                       "#!/bin/sh\necho 'not json'\necho 'npm error cb() never called' >&2\nexit 7\n")
+        write_script(&npm,
+                     "#!/bin/sh\necho 'not json'\necho 'npm error cb() never called' >&2\nexit 7\n")
             .expect("write npm");
-        std::fs::set_permissions(&npm, std::fs::Permissions::from_mode(0o755)).expect("chmod");
         let env = AdapterEnv::new(None, &format!("{}:/usr/bin:/bin", dir.path().display()));
         let install = InstallMethod { command: "npm",
                                       package: "fake-acp-pkg", };

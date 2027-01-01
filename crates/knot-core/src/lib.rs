@@ -23,6 +23,8 @@ pub mod mcp_token_path;
 pub mod pull_request_url;
 pub mod schedule;
 pub mod settings;
+#[cfg(all(unix, any(test, feature = "test-support")))]
+pub mod test_script;
 
 pub use adapter_prefix::adapter_prefix;
 pub use app_data_dir::app_data_dir;

@@ -10,6 +10,7 @@ use std::time::Duration;
 use knot_acp::AcpError;
 use knot_agent_launch::{AdapterConfig, AdapterEnv, InstallMethod};
 use knot_core::exec_path::resolve_program_on;
+use knot_core::test_script::write_script;
 use parking_lot::Mutex;
 
 use super::{NpmCall, stderr_tail};
@@ -39,13 +40,10 @@ impl Sandbox {
 
     /// Writes an executable script at `dir/name`, returning its path.
     fn script(&self, dir: &str, name: &str, body: &str) -> PathBuf {
-        use std::os::unix::fs::PermissionsExt;
-
         let dir = self.path(dir);
         std::fs::create_dir_all(&dir).expect("mkdir");
         let path = dir.join(name);
-        std::fs::write(&path, body).expect("write script");
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).expect("chmod");
+        write_script(&path, body).expect("write script");
         path
     }
 
