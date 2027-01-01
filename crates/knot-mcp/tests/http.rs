@@ -18,6 +18,8 @@ mod support;
 
 #[path = "http/auth.rs"]
 mod auth;
+#[path = "http/cancel.rs"]
+mod cancel;
 #[path = "http/hook_scripts.rs"]
 mod hook_scripts;
 #[path = "http/origin.rs"]

@@ -1,7 +1,7 @@
-//! D9 through the catalog (`mcp-auth` task 5.1): a shell command or a
-//! distant worktree waits for the user; confirmed it runs, denied or timed
-//! out it is a tool error and nothing is created; a plain shell and a
-//! sibling worktree go through without asking.
+//! D9 through the catalog. With `mcp_confirm_creation` on, a shell command
+//! or a distant worktree waits for the user: confirmed it runs, denied it is
+//! a tool error and nothing is created; a plain shell and a sibling worktree
+//! go through without asking. With it off, the default, nothing asks.
 
 use std::path::Path;
 use std::sync::Arc;
@@ -27,7 +27,7 @@ struct Fixture {
     dir:     tempfile::TempDir,
 }
 
-fn fixture(timeout: Duration) -> Fixture {
+fn fixture(confirm: bool) -> Fixture {
     let mut store = AgentStore::new();
     let caller = store.create("/tmp/caller",
                               CreateOptions { name: Some("Builder".into()),
@@ -35,10 +35,13 @@ fn fixture(timeout: Duration) -> Fixture {
     let store = Arc::new(Mutex::new(store));
     let (_tx, repos) = watch::channel(Vec::new());
     let queue = ConfirmationQueue::default();
-    let catalog = McpToolCatalog::new(Arc::clone(&store), repos, Arc::new(NoopNotifier))
-        .with_confirmation_queue(Arc::clone(&queue))
-        .with_confirmation_timeout(timeout);
     let dir = tempfile::tempdir().expect("a temporary directory");
+    let mut settings = knot_core::Settings::with_store_root(dir.path());
+    settings.mcp_confirm_creation = confirm;
+    let catalog =
+        McpToolCatalog::new(Arc::clone(&store), repos, Arc::new(NoopNotifier))
+            .with_settings(knot_core::SharedSettings::new(settings))
+            .with_confirmation_queue(Arc::clone(&queue));
     init_repo(&dir.path().join("repo"));
     Fixture { catalog: Arc::new(catalog),
               store,
@@ -114,7 +117,7 @@ impl Fixture {
                 shown = Some(pending.request.clone());
                 match answer {
                     Some(confirmed) => pending.answer(confirmed),
-                    // Held, unanswered, until the call times out.
+                    // Held, unanswered.
                     None => std::mem::forget(pending),
                 }
                 break;
@@ -131,7 +134,7 @@ impl Fixture {
 
 #[tokio::test]
 async fn a_confirmed_shell_command_creates_its_agent() {
-    let fixture = fixture(Duration::from_secs(30));
+    let fixture = fixture(true);
     let (result, shown) = fixture.call("create-agent",
                                        fixture.shell_agent(Some("make test")),
                                        Some(true))
@@ -148,7 +151,7 @@ async fn a_confirmed_shell_command_creates_its_agent() {
 
 #[tokio::test]
 async fn a_denied_shell_command_creates_nothing() {
-    let fixture = fixture(Duration::from_secs(30));
+    let fixture = fixture(true);
     let (result, shown) = fixture.call("create-agent",
                                        fixture.shell_agent(Some("make test")),
                                        Some(false))
@@ -159,21 +162,50 @@ async fn a_denied_shell_command_creates_nothing() {
     assert_eq!(fixture.agents(), 1, "no agent was created");
 }
 
+#[test]
+fn confirmation_is_off_by_default() {
+    assert!(!knot_core::Settings::default().mcp_confirm_creation);
+}
+
 #[tokio::test]
-async fn an_unanswered_confirmation_times_out_and_creates_nothing() {
-    let fixture = fixture(Duration::from_millis(200));
-    let (result, shown) =
+async fn when_off_a_shell_command_and_a_distant_worktree_run_unasked() {
+    let fixture = fixture(false);
+    let elsewhere = tempfile::tempdir().expect("another directory");
+    let destination = elsewhere.path().join("wt");
+
+    let (agent, asked_agent) =
         fixture.call("create-agent", fixture.shell_agent(Some("make test")), None)
                .await;
+    let (worktree, asked_worktree) =
+        fixture.call("create-worktree",
+                     json!({ "agentId": fixture.caller.to_string(), "repoPath": fixture.repo(),
+                             "branchName": "feature", "path": destination }),
+                     None)
+               .await;
 
-    assert!(shown.is_some());
-    assert_eq!(result.is_error, Some(true));
-    assert_eq!(fixture.agents(), 1);
+    assert!(asked_agent.is_none() && asked_worktree.is_none());
+    assert_eq!(agent.is_error, None, "{:?}", agent.content);
+    assert_eq!(worktree.is_error, None, "{:?}", worktree.content);
+    assert_eq!(fixture.agents(), 2);
+    assert!(destination.is_dir());
+}
+
+#[tokio::test]
+async fn when_off_no_confirmation_queue_is_needed() {
+    let fixture = fixture(false);
+    let (_tx, repos) = watch::channel(Vec::new());
+    let unattended = McpToolCatalog::new(Arc::clone(&fixture.store), repos, Arc::new(NoopNotifier));
+
+    let result = unattended.call("create-agent", fixture.shell_agent(Some("make test")))
+                           .await;
+
+    assert_eq!(result.is_error, None, "{:?}", result.content);
+    assert_eq!(fixture.agents(), 2);
 }
 
 #[tokio::test]
 async fn a_plain_shell_needs_no_confirmation() {
-    let fixture = fixture(Duration::from_secs(30));
+    let fixture = fixture(true);
     for command in [None, Some(""), Some("   ")] {
         let (result, shown) = fixture.call("create-agent", fixture.shell_agent(command), None)
                                      .await;
@@ -184,7 +216,7 @@ async fn a_plain_shell_needs_no_confirmation() {
 
 #[tokio::test]
 async fn a_sibling_worktree_needs_no_confirmation() {
-    let fixture = fixture(Duration::from_secs(30));
+    let fixture = fixture(true);
     let (result, shown) =
         fixture.call("create-worktree",
                      json!({ "agentId": fixture.caller.to_string(), "repoPath": fixture.repo(),
@@ -199,7 +231,7 @@ async fn a_sibling_worktree_needs_no_confirmation() {
 
 #[tokio::test]
 async fn a_distant_worktree_waits_and_a_denial_creates_no_folder() {
-    let fixture = fixture(Duration::from_secs(30));
+    let fixture = fixture(true);
     let elsewhere = tempfile::tempdir().expect("another directory");
     let destination = elsewhere.path().join("far/away");
     let (result, shown) =
@@ -218,7 +250,7 @@ async fn a_distant_worktree_waits_and_a_denial_creates_no_folder() {
 
 #[tokio::test]
 async fn a_distant_worktree_for_a_new_agent_is_confirmed_too() {
-    let fixture = fixture(Duration::from_secs(30));
+    let fixture = fixture(true);
     let elsewhere = tempfile::tempdir().expect("another directory");
     let destination = elsewhere.path().join("wt");
     let mut arguments = fixture.shell_agent(None);
@@ -236,9 +268,12 @@ async fn a_distant_worktree_for_a_new_agent_is_confirmed_too() {
 
 #[tokio::test]
 async fn with_no_ui_to_ask_the_call_is_refused() {
-    let fixture = fixture(Duration::from_secs(30));
+    let fixture = fixture(true);
     let (_tx, repos) = watch::channel(Vec::new());
-    let unattended = McpToolCatalog::new(Arc::clone(&fixture.store), repos, Arc::new(NoopNotifier));
+    let mut settings = knot_core::Settings::with_store_root(fixture.dir.path());
+    settings.mcp_confirm_creation = true;
+    let unattended = McpToolCatalog::new(Arc::clone(&fixture.store), repos, Arc::new(NoopNotifier))
+        .with_settings(knot_core::SharedSettings::new(settings));
 
     let result = unattended.call("create-agent", fixture.shell_agent(Some("make test")))
                            .await;
@@ -264,7 +299,7 @@ fn a_path_climbing_out_of_the_parent_is_distant() {
 /// user is asked.
 #[tokio::test]
 async fn an_invalid_call_is_refused_without_a_dialog() {
-    let fixture = fixture(Duration::from_secs(30));
+    let fixture = fixture(true);
     let elsewhere = tempfile::tempdir().expect("another directory");
     let not_a_repo = elsewhere.path().join("plain");
     std::fs::create_dir(&not_a_repo).unwrap();
@@ -287,7 +322,7 @@ async fn an_invalid_call_is_refused_without_a_dialog() {
 /// again.
 #[tokio::test]
 async fn an_agent_has_at_most_one_call_waiting() {
-    let fixture = fixture(Duration::from_secs(30));
+    let fixture = fixture(true);
     let catalog = Arc::clone(&fixture.catalog);
     let first_arguments = fixture.shell_agent(Some("make test"));
     let first = tokio::spawn(async move { catalog.call("create-agent", first_arguments).await });
@@ -327,23 +362,23 @@ fn plain_request(requester: Uuid) -> ConfirmationRequest {
                           distant_worktree: false }
 }
 
-/// A request that timed out is gone from the queue: no window can show it
-/// afterwards, and unanswered requests do not pile up. One still waited on
-/// stays.
+/// A call dropped while it waits leaves its request abandoned, so the UI
+/// removes it instead of showing it.
 #[tokio::test]
-async fn a_timed_out_request_leaves_the_queue() {
+async fn a_cancelled_call_abandons_its_request() {
     let queue = ConfirmationQueue::default();
-    let (waiting, _answered) = PendingConfirmation::new(plain_request(Uuid::new_v4()));
-    queue.lock().push(waiting);
+    let waiting = Arc::clone(&queue);
+    let call = tokio::spawn(async move {
+        await_confirmation(Some(&waiting), plain_request(Uuid::new_v4())).await
+    });
+    while queue.lock().is_empty() {
+        tokio::task::yield_now().await;
+    }
 
-    let confirmed = await_confirmation(Some(&queue),
-                                       plain_request(Uuid::new_v4()),
-                                       Duration::from_millis(20)).await;
+    call.abort();
+    assert!(call.await.is_err(), "aborted");
 
-    assert!(!confirmed);
-    let left = queue.lock();
-    assert_eq!(left.len(), 1, "only the request still waited on");
-    assert!(!left[0].is_abandoned());
+    assert!(queue.lock()[0].is_abandoned());
 }
 
 #[test]
@@ -360,7 +395,7 @@ fn a_request_nobody_waits_for_is_abandoned() {
 /// dialog - not the nil id, which named nobody (security pass 12-08, LOW 2).
 #[tokio::test]
 async fn an_agent_named_by_name_is_the_requester() {
-    let fixture = fixture(Duration::from_secs(30));
+    let fixture = fixture(true);
     let mut arguments = fixture.shell_agent(Some("make test"));
     arguments["agentId"] = json!("Builder");
     let (_, shown) = fixture.call("create-agent", arguments, Some(false)).await;
@@ -373,7 +408,7 @@ async fn an_agent_named_by_name_is_the_requester() {
 /// A bound connection is the requester whatever the arguments say.
 #[tokio::test]
 async fn a_bound_connection_is_the_requester() {
-    let fixture = fixture(Duration::from_secs(30));
+    let fixture = fixture(true);
     let mut arguments = fixture.shell_agent(Some("make test"));
     arguments.as_object_mut()
              .expect("an object")
@@ -388,7 +423,7 @@ async fn a_bound_connection_is_the_requester() {
 /// dialog for nobody and nothing created.
 #[tokio::test]
 async fn a_call_naming_no_agent_is_refused_without_asking() {
-    let fixture = fixture(Duration::from_secs(30));
+    let fixture = fixture(true);
     for agent_id in [None, Some(json!(Uuid::nil().to_string()))] {
         let mut arguments = fixture.shell_agent(Some("make test"));
         match &agent_id {

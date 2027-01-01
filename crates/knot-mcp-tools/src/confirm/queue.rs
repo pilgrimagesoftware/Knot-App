@@ -1,7 +1,6 @@
 //! Carrying a confirmation request to the UI and its answer back.
 
 use std::sync::Arc;
-use std::time::Duration;
 
 use parking_lot::Mutex;
 use tokio::sync::oneshot;
@@ -22,8 +21,8 @@ impl PendingConfirmation {
         (Self { request, answer }, answered)
     }
 
-    /// Whether the call that asked has stopped waiting: it timed out or was
-    /// cancelled, and has already answered itself no. An answer now would
+    /// Whether the call that asked has stopped waiting: the client cancelled
+    /// it or went away. An answer now would
     /// reach nobody, so the request must not be shown as if it could.
     pub fn is_abandoned(&self) -> bool {
         self.answer.is_closed()
@@ -31,7 +30,7 @@ impl PendingConfirmation {
 
     /// Answers the request. Dropping it unanswered counts as a denial.
     pub fn answer(self, confirmed: bool) {
-        // The tool call may have timed out and gone; then nobody is waiting.
+        // The tool call may have been cancelled; then nobody is waiting.
         let _ = self.answer.send(confirmed);
     }
 }
@@ -41,19 +40,16 @@ impl PendingConfirmation {
 /// activation queue is.
 pub type ConfirmationQueue = Arc<Mutex<Vec<PendingConfirmation>>>;
 
-/// Whether the user confirms `request`: queued on `queue`, then awaited up
-/// to `timeout`.
+/// Whether the user confirms `request`: queued on `queue`, then awaited for
+/// as long as the user takes.
 ///
 /// `false` when there is no queue - no UI to ask, so nothing that needs
-/// asking may happen - when the user denies, when the dialog is dropped
-/// unanswered, and when `timeout` passes first. Holds no lock while it
-/// waits.
+/// asking may happen - when the user denies, and when the dialog is dropped
+/// unanswered. Holds no lock while it waits.
 ///
-/// A request that timed out leaves the queue as it gives up, so no window
-/// shows it afterwards and the queue cannot grow with requests nobody waits
-/// for. A call cancelled mid-wait skips this; the UI's drain drops those.
-pub async fn await_confirmation(queue: Option<&ConfirmationQueue>, request: ConfirmationRequest,
-                                timeout: Duration)
+/// There is no timeout. A caller that gives up drops this future, and the
+/// UI's drain removes the abandoned request.
+pub async fn await_confirmation(queue: Option<&ConfirmationQueue>, request: ConfirmationRequest)
                                 -> bool {
     let Some(queue) = queue
     else {
@@ -61,11 +57,5 @@ pub async fn await_confirmation(queue: Option<&ConfirmationQueue>, request: Conf
     };
     let (pending, answered) = PendingConfirmation::new(request);
     queue.lock().push(pending);
-    // The receiver is dropped with the timeout future, so this request is
-    // abandoned by the time the queue is swept.
-    let confirmed = matches!(tokio::time::timeout(timeout, answered).await, Ok(Ok(true)));
-    if !confirmed {
-        queue.lock().retain(|pending| !pending.is_abandoned());
-    }
-    confirmed
+    matches!(answered.await, Ok(true))
 }

@@ -95,8 +95,6 @@ pub struct McpToolCatalog {
     /// Where calls that need the user's confirmation are sent (D9). `None`
     /// with no UI to ask, and then those calls are refused.
     confirmations:         Mutex<Option<ConfirmationQueue>>,
-    /// How long such a call waits for an answer before it is refused.
-    confirmation_timeout:  Mutex<std::time::Duration>,
     /// The agents with a call waiting on the user, at most one each.
     awaiting_confirmation: Mutex<std::collections::HashSet<Uuid>>,
 }
@@ -121,7 +119,6 @@ impl McpToolCatalog {
                graphs: Mutex::new(tasks::GraphStore::new()),
                subagents: None,
                confirmations: Mutex::new(None),
-               confirmation_timeout: Mutex::new(consts::CONFIRMATION_TIMEOUT),
                awaiting_confirmation: Mutex::new(std::collections::HashSet::new()) }
     }
 
@@ -143,13 +140,6 @@ impl McpToolCatalog {
     /// Sends calls that need the user's confirmation to `queue` (D9).
     pub fn with_confirmation_queue(self, queue: ConfirmationQueue) -> Self {
         *self.confirmations.lock() = Some(queue);
-        self
-    }
-
-    /// Waits `timeout` for a confirmation instead of the default
-    /// [`consts::CONFIRMATION_TIMEOUT`] - for tests.
-    pub fn with_confirmation_timeout(self, timeout: std::time::Duration) -> Self {
-        *self.confirmation_timeout.lock() = timeout;
         self
     }
 

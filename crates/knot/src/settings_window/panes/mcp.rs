@@ -77,6 +77,7 @@ impl SettingsWindow {
     pub(crate) fn render_mcp(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let settings_window = cx.entity();
         let mcp_server_enabled = crate::settings_global::read(cx).mcp_server_enabled;
+        let confirm_creation = crate::settings_global::read(cx).mcp_confirm_creation;
         let server_url = Self::mcp_server_url(crate::settings_global::read(cx).mcp_server_port);
         let agent_type_label = Self::agent_type_label(&self.mcp_selected_agent_type);
         // The same text shown and copied: it names the token's variable, not
@@ -121,6 +122,24 @@ impl SettingsWindow {
                                 }
                             }),
                     ))
+                    .child(Self::row(
+                        knot_core::l10n::t("settings.mcp.confirm_creation"),
+                        Switch::new("mcp-confirm-creation")
+                            .checked(confirm_creation)
+                            .on_click({
+                                let settings_window = settings_window.clone();
+                                move |checked, _, app| {
+                                    let checked = *checked;
+                                    settings_window.update(app, |view, cx| {
+                                        crate::settings_global::write(cx, |settings| {
+                                            settings.mcp_confirm_creation = checked;
+                                        });
+                                        view.persist(cx);
+                                    })
+                                }
+                            }),
+                    ))
+                    .child(Self::hint(cx, knot_core::l10n::t("settings.mcp.confirm_creation_hint")))
                     .child(Self::row(
                         knot_core::l10n::t("settings.mcp.port"),
                         Input::new(&self.mcp_port_input).w(px(100.)),

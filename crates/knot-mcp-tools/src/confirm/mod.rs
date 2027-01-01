@@ -3,11 +3,12 @@
 //! (`openspec/changes/mcp-auth/design.md` D9).
 //!
 //! Authentication says *which* agent is calling, not that the user wants
-//! the effect. So `create-agent` with a shell command, and any worktree
-//! created outside the repository's parent directory, wait for the user to
-//! confirm a dialog naming the requesting agent, the command and the
-//! folder. A denial, or no answer within the timeout, is a tool error and
-//! nothing is created.
+//! the effect. A user who turns `mcp_confirm_creation` on makes
+//! `create-agent` with a shell command, and any worktree created outside the
+//! repository's parent directory, wait for them to confirm a dialog naming
+//! the requesting agent, the command and the folder. A denial is a tool
+//! error and nothing is created. It is off by default, and then these calls
+//! run at once (`openspec/changes/opt-in-mcp-confirmation`).
 //!
 //! [`rule`] decides which calls need it, [`queue`] carries a request to the
 //! UI and its answer back, and [`gate`] holds a call until it has one.
