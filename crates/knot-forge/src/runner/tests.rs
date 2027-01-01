@@ -114,11 +114,8 @@ fn write_executable(dir: &std::path::Path, name: &str) -> std::path::PathBuf {
 
 #[cfg(unix)]
 fn write_script(dir: &std::path::Path, name: &str, body: &str) -> std::path::PathBuf {
-    use std::os::unix::fs::PermissionsExt;
-
     let path = dir.join(name);
-    std::fs::write(&path, format!("#!/bin/sh\n{body}\n")).expect("write");
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).expect("chmod");
+    knot_core::test_script::write_script(&path, &format!("#!/bin/sh\n{body}\n")).expect("write");
     path
 }
 

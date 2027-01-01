@@ -26,6 +26,7 @@ knot-core = { path = "../knot-core" }
 knot-processes = { path = "../knot-processes" }
 
 [dev-dependencies]
+knot-core = { path = "../knot-core", features = ["test-support"] }
 tempfile.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }
 
