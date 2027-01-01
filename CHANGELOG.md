@@ -1,4 +1,15 @@
 
+## 1.51.0 - 2027-01-01
+
+### Added
+- Make MCP creation confirmation opt-in
+
+
+### Fixed
+- Let Claude wait for an MCP creation confirmation
+
+
+
 ## 1.50.0 - 2026-12-30
 
 ### Added
