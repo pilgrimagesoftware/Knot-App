@@ -4,7 +4,7 @@
 - [x] `error_reporting` setting, General pane switch, catalogue strings
 - [x] Events at start, MCP runtime failure and adapter connect failure; `agent.connect` span
 - [x] `SENTRY_DSN` in `package.yml`; docs
-- [ ] Verify an event arrives from the running app
+- [x] Verify an event arrives from the running app
 
 ## 2. Later
 
