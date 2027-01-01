@@ -6,3 +6,4 @@
 - [x] 1.4 Desktop notification for a waiting request
 - [x] 1.5 MCP settings toggle and strings
 - [x] 1.6 Tests for both states; docs
+- [x] Give launched Claude agents a one-hour limit on Knot's server; document the other clients

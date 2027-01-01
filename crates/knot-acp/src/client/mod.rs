@@ -171,8 +171,7 @@ impl AcpClient {
     }
 
     pub async fn session_new(&self, cwd: &str, mcp: Option<McpEndpoint<'_>>) -> Result<NewSession> {
-        let params = self.session_params(json!({ "cwd": cwd,
-                                                 "mcpServers": self.mcp_servers(mcp) }));
+        let params = self.session_params(json!({ "cwd": cwd }), mcp);
         let raw = self.transport.request("session/new", Some(params)).await?;
         let session_id = session_id_from(&raw)?;
         self.pending.open_session(&session_id);
@@ -189,8 +188,7 @@ impl AcpClient {
         if !self.capabilities.supports_resume {
             return Err(AcpError::ResumeNotSupported);
         }
-        let params = self.session_params(json!({ "sessionId": session_id, "cwd": cwd,
-                                                 "mcpServers": self.mcp_servers(mcp) }));
+        let params = self.session_params(json!({ "sessionId": session_id, "cwd": cwd }), mcp);
         let raw = self.transport.request("session/load", Some(params)).await?;
         // ACP's `LoadSessionResponse` carries no `sessionId`: a loaded
         // session keeps the id it was asked for. `codex-acp` 2.0.0 answers
@@ -206,10 +204,17 @@ impl AcpClient {
                         config_options })
     }
 
-    /// `params` with the session's `_meta`, when it has one.
-    fn session_params(&self, mut params: Value) -> Value {
+    /// `params` with the session's `_meta`, when it has one, and Knot's MCP
+    /// server.
+    fn session_params(&self, mut params: Value, mcp: Option<McpEndpoint<'_>>) -> Value {
         if let (Some(meta), Some(object)) = (&self.session_meta, params.as_object_mut()) {
             object.insert("_meta".to_owned(), meta.clone());
+        }
+        match mcp.and_then(|endpoint| Some((endpoint, endpoint.claude_tool_timeout?))) {
+            Some((endpoint, timeout)) if self.capabilities.mcp_capabilities.http => {
+                endpoint.add_claude_server(&mut params, timeout);
+            }
+            _ => params["mcpServers"] = self.mcp_servers(mcp),
         }
         params
     }
