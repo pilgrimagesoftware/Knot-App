@@ -126,7 +126,7 @@ already open, with the agent selected.
 
 Reports carry the Knot version, OS and stack traces. They never carry agent prompts, terminal output, file paths, tokens, your machine's name or a panic's message.
 
-The switch appears only in a build that has a Sentry DSN. Release builds have one; to use your own with a build from source, set `SENTRY_DSN` when building or running:
+The switch appears only in a build that has a Sentry DSN. Release builds have one compiled in and ignore `SENTRY_DSN` at run time. To use your own with a build from source, set it when building (a debug build also reads it when running):
 
 ```bash
 SENTRY_DSN="<your project's DSN>" make run

@@ -1,4 +1,5 @@
-/// Read at run time first, then at build time (release builds).
+/// Compiled in by a release build; a debug build without one reads it at run
+/// time.
 pub(crate) const DSN_ENV: &str = "SENTRY_DSN";
 
 /// `tracing` targets forwarded to Sentry start with this: Knot's own crates.

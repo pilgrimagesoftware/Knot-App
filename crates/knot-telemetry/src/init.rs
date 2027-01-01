@@ -21,11 +21,19 @@ pub struct Guard {
 }
 
 fn dsn() -> Option<Dsn> {
-    std::env::var(DSN_ENV).ok()
-                          .or_else(|| option_env!("SENTRY_DSN").map(str::to_owned))?
-                          .trim()
-                          .parse()
-                          .ok()
+    pick_dsn(option_env!("SENTRY_DSN"),
+             std::env::var(DSN_ENV).ok().as_deref(),
+             cfg!(debug_assertions))
+}
+
+/// The compiled-in DSN, which nothing at run time can redirect: a user may
+/// have `SENTRY_DSN` exported for their own project. A debug build with none
+/// reads the environment.
+pub(crate) fn pick_dsn(built_in: Option<&str>, environment: Option<&str>, debug: bool)
+                       -> Option<Dsn> {
+    let parse = |dsn: &str| dsn.trim().parse().ok();
+    built_in.and_then(parse)
+            .or_else(|| environment.filter(|_| debug).and_then(parse))
 }
 
 /// Whether this build knows where to report to. Without a DSN there is no

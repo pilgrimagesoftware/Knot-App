@@ -5,6 +5,7 @@ use sentry::protocol::{Event, Exception, Frame, Stacktrace};
 use sentry::{ClientOptions, Envelope, Transport, TransportFactory};
 
 use crate::gate::Gated;
+use crate::init::pick_dsn;
 use crate::scrub;
 
 static SENT: AtomicUsize = AtomicUsize::new(0);
@@ -72,4 +73,22 @@ fn an_event_loses_the_panic_message_host_and_file_paths() {
     for private in ["someone", "what the user typed"] {
         assert!(!sent.contains(private), "{private} in {sent}");
     }
+}
+
+#[test]
+fn the_environment_cannot_redirect_a_build() {
+    const BUILT: &str = "https://built@example.invalid/1";
+    const THEIRS: &str = "https://theirs@example.invalid/2";
+    let pick = |built, environment, debug| {
+        pick_dsn(built, environment, debug).map(|dsn| dsn.public_key().to_owned())
+    };
+
+    for debug in [true, false] {
+        assert_eq!(pick(Some(BUILT), Some(THEIRS), debug).as_deref(),
+                   Some("built"));
+    }
+    // An unset CI variable compiles in as an empty string.
+    assert_eq!(pick(Some(""), Some(THEIRS), false), None);
+    assert_eq!(pick(None, Some(THEIRS), false), None);
+    assert_eq!(pick(None, Some(THEIRS), true).as_deref(), Some("theirs"));
 }

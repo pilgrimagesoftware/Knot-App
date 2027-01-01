@@ -13,8 +13,14 @@ sending without a restart.
 
 #### Scenario: No DSN
 
-- **WHEN** the build has no DSN and `SENTRY_DSN` is unset
-- **THEN** the setting is not shown and nothing is sent
+- **WHEN** a release build has no compiled-in DSN
+- **THEN** the setting is not shown and nothing is sent, whatever `SENTRY_DSN`
+  holds
+
+#### Scenario: A user's own SENTRY_DSN
+
+- **WHEN** a build has a compiled-in DSN and `SENTRY_DSN` is exported
+- **THEN** reports go to the compiled-in DSN
 
 ### Requirement: Reports carry nothing the user or an agent wrote
 
