@@ -78,7 +78,7 @@ updates move both. A new `uses:` must follow the same form, or
 
 ### Error reporting
 
-`SENTRY_DSN` compiled in at build time turns on the error reporting setting. A debug build without one reads it at run time; a release build never does, so a variable you export for your own project can't redirect Knot's reports. Release builds take it from the `SENTRY_DSN` repository variable (`package.yml`).
+`SENTRY_DSN` compiled in at build time turns on the error reporting setting. A debug build without one reads it at run time; a release build never does, so a variable you export for your own project can't redirect Knot's reports. Release builds take it from the `SENTRY_DSN` secret, and `package.yml` uploads the dSYM for a tagged build with `SENTRY_AUTH_TOKEN`.
 
 ## Commit messages
 

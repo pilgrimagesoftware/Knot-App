@@ -22,6 +22,12 @@ dbg_macro = "deny"
 todo = "deny"
 unimplemented = "deny"
 
+# Line tables in a separate file (a dSYM on macOS), uploaded to Sentry by
+# `package.yml` so release stack traces name files and lines.
+[profile.release]
+debug = "line-tables-only"
+split-debuginfo = "packed"
+
 [workspace.dependencies]
 # Time zones for a session limit's reset time (#368): reads the system's
 # zone database, so "5:20pm (America/Los_Angeles)" resolves to an instant.

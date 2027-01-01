@@ -8,4 +8,5 @@
 
 ## 2. Later
 
-- [ ] dSYM upload in CI (needs the `SENTRY_AUTH_TOKEN` secret)
+- [x] dSYM upload in CI for tagged builds
+- [ ] Confirm the upload on the first release

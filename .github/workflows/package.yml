@@ -86,9 +86,8 @@ jobs:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-          # Compiled in; without it the app offers no error reporting. A DSN
-          # only allows sending events, so it is a variable, not a secret.
-          SENTRY_DSN: ${{ vars.SENTRY_DSN }}
+          # Compiled in; without it the app offers no error reporting.
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
           # `before-packaging-command` runs a plain `cargo build` with no
           # `--target`, which would write to target/release while packaging
           # looks under target/<triple>/release.
@@ -134,6 +133,31 @@ jobs:
           trap 'hdiutil detach "$mnt" -quiet || true' EXIT
           codesign --verify --deep --strict --verbose=2 "$mnt/Knot.app"
           codesign -dv "$mnt/Knot.app"
+
+      # Release stack traces are only readable with the dSYM on Sentry. A
+      # failed upload leaves the release itself intact, so it doesn't stop it.
+      - name: Upload debug symbols to Sentry
+        if: inputs.tag != ''
+        continue-on-error: true
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_CLI_VERSION: "3.8.4"
+          SENTRY_CLI_SHA256: "fb14923cff95ee5192459e56169b1278bcea575817702b549d3f9c34c25e09f4"
+        run: |
+          set -euo pipefail
+          if [ -z "$SENTRY_AUTH_TOKEN" ]; then
+            echo "::warning::SENTRY_AUTH_TOKEN is not set; debug symbols not uploaded"
+            exit 0
+          fi
+          cli="$RUNNER_TEMP/sentry-cli"
+          curl -fsSL -o "$cli" \
+            "https://github.com/getsentry/sentry-cli/releases/download/$SENTRY_CLI_VERSION/sentry-cli-Darwin-arm64"
+          echo "$SENTRY_CLI_SHA256  $cli" | shasum -a 256 -c -
+          chmod +x "$cli"
+          out=target/aarch64-apple-darwin/release
+          "$cli" debug-files upload \
+            --org pilgrimage-software --project knot-app \
+            "$out/knot" "$out/knot.dSYM/"
 
       # The SBOM describes the `knot` crate, which depends on every other
       # workspace crate, so it lists everything compiled into the app. It is
@@ -237,6 +261,8 @@ jobs:
           cache-key: archive-${{ matrix.target }}
 
       - name: Build
+        env:
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
         run: cargo build --locked --release --package knot --target ${{ matrix.target }}
 
       - name: Archive and checksum
